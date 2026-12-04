@@ -17,14 +17,32 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: node --check app.js
-      - name: Validate manifest and local assets
+      - name: Validate manifest, PNG files, assets and DOM references
         run: |
           node --input-type=commonjs <<'NODE'
           const fs = require('node:fs');
           const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
           if (manifest.display !== 'standalone') throw new Error('PWA display must be standalone');
-          for (const icon of manifest.icons || []) {
-            if (!fs.existsSync(icon.src.replace(/^\.\//, ''))) throw new Error('Missing icon: ' + icon.src);
+          if (!manifest.id || !manifest.start_url || !manifest.scope) throw new Error('PWA identity/start/scope missing');
+          const origin = 'https://ozzkkk.github.io';
+          const scope = new URL(manifest.scope, origin).href;
+          const start = new URL(manifest.start_url, origin).href;
+          if (!start.startsWith(scope)) throw new Error('start_url is outside manifest scope');
+          for (const expected of ['192x192', '512x512']) {
+            const icon = (manifest.icons || []).find(item => item.sizes === expected && item.purpose !== 'maskable');
+            if (!icon) throw new Error('Missing install icon size ' + expected);
+            const file = icon.src.replace(/^\.\//, '');
+            const data = fs.readFileSync(file);
+            if (data.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new Error('Invalid PNG signature: ' + file);
+            let offset = 8, foundEnd = false;
+            while (offset + 12 <= data.length) {
+              const length = data.readUInt32BE(offset);
+              const type = data.toString('ascii', offset + 4, offset + 8);
+              if (offset + 12 + length > data.length) throw new Error('Corrupt PNG chunk bounds: ' + file);
+              offset += 12 + length;
+              if (type === 'IEND') { foundEnd = true; break; }
+            }
+            if (!foundEnd || offset !== data.length) throw new Error('Incomplete PNG: ' + file);
           }
           const html = fs.readFileSync('index.html', 'utf8');
           const app = fs.readFileSync('app.js', 'utf8');
@@ -39,5 +57,5 @@ jobs:
           for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest']) {
             if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
           }
-          console.log('PWA manifest, assets, cache versions and DOM references are valid.');
+          console.log('PWA manifest, PNG structure, icons, cache versions and DOM references are valid.');
           NODE
