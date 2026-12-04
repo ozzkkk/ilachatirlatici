@@ -22,3 +22,8 @@
 .pagination button:disabled{opacity:.4;cursor:not-allowed}
 .page-ellipsis{padding:0 3px;color:#777}
 @media(max-width:560px){.medicine-row{padding-top:8px;padding-bottom:8px}.row-head{gap:8px}.medicine-title{font-size:17px;line-height:1.25}.medicine-meta{font-size:14px;line-height:1.35;margin-top:4px}.pagination{gap:4px;padding:10px 5px 14px}.pagination button{min-width:32px;min-height:34px;padding:0 8px;font-size:13px}}
+
+.medicine-alerts{margin:10px 14px 12px;display:flex;flex-direction:column;gap:7px}
+.medicine-alert{padding:12px 14px;border:1px solid #e4bd72;border-left:4px solid #d18a13;border-radius:8px;background:#fff8e8;color:#67440b;font-size:14px;line-height:1.45}
+#enableNotifications:disabled{opacity:.7;cursor:default}
+@media(max-width:560px){#enableNotifications{font-size:13px;padding:8px 10px}.medicine-alerts{margin:8px}.medicine-alert{font-size:13px;padding:10px 11px}}
