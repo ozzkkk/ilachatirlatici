@@ -35,3 +35,8 @@ button:disabled{opacity:.48;cursor:not-allowed}
 
 /* Keep the add menu inside the visible phone viewport. */
 .add-menu button,.menu-upload{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+
+
+/* In-app notification when a new PWA build is ready or has been applied. */
+.app-update-notice{position:sticky;top:0;z-index:2000;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 12px;padding:12px 14px;border:1px solid #9bc8b7;border-left:4px solid #176b52;border-radius:9px;background:#eef8f3;color:#174b3b;box-shadow:0 3px 12px #00000012;font-size:14px;line-height:1.4}
+.app-update-notice button{flex:0 0 auto;border:0;border-radius:7px;padding:9px 12px;background:#176b52;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
