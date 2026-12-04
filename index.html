@@ -11,11 +11,11 @@
   <link rel="manifest" href="./manifest.webmanifest?v=3">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=17">
+  <link rel="stylesheet" href="./styles.css?v=18">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=19" defer></script>
+  <script src="./app.js?v=20" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -39,9 +39,9 @@
   </nav>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
-    <section class="section-title"><label class="select-all-wrap"><input id="selectAll" type="checkbox"> <span>Tümünü seç</span></label><h1>İlaç Listesi</h1></section>
+    <section class="section-title"><label class="select-all-wrap"><input id="selectAll" type="checkbox"> <span>Bu sayfayı seç</span></label><h1>İlaç Listesi</h1></section>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
-    <p id="status" class="status" role="status">Reçete ekranı görüntüsü veya ilaç listesini yükleyerek başlayın.</p>
+    <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
     <section id="review" class="review hidden">
       <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
       <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>
