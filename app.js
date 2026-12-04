@@ -70,6 +70,7 @@ const normalizeMedicine = m => ({
 try {
   const stored=JSON.parse(localStorage.getItem(STORE)||"[]");
   medicines=Array.isArray(stored)?stored.filter(m=>m&&typeof m==="object").map(normalizeMedicine):[];
+  if(medicines.length)localStorage.setItem(STORE,JSON.stringify(medicines));
 } catch {medicines=[];}
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));}
@@ -485,7 +486,7 @@ async function importSpreadsheet(file) {
     const findHeader=re=>headers.findIndex(h=>re.test(h));
     let nameCol=findHeader(/ILAC\s*(ADI|ISMI)|^ILAC$/),prescriptionCol=findHeader(/RECETE.*TARIHI/),endCol=findHeader(/DOZ.*BITIS.*TARIHI|DOZ.*BITIS/),stockCol=findHeader(/MEVCUT.*MIKTAR|STOK/),dailyCol=findHeader(/GUNLUK.*KULLANIM|GUNLUK.*DOZ/);
     if(nameCol<0){if(headerIndex>=0)throw new Error("'İlaç Adı' sütunu bulunamadı.");nameCol=0;prescriptionCol=1;endCol=2;stockCol=3;dailyCol=4;}
-    const first=headerIndex>=0?headerIndex+1:1,imported=[];
+    const first=headerIndex>=0?headerIndex+1:0,imported=[];
     for(const row of rows.slice(first)){
       const name=String(row[nameCol]??"").trim();if(!name)continue;
       imported.push({name,prescriptionDate:prescriptionCol>=0?spreadsheetCellDate(row[prescriptionCol]):"",prescribedEndDate:endCol>=0?spreadsheetCellDate(row[endCol]):"",stock:stockCol>=0?Number(row[stockCol])||0:0,dailyUse:dailyCol>=0?Number(row[dailyCol])||0:0});
