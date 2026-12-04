@@ -57,7 +57,8 @@ function actualEnd(m) {
   if(!Number.isFinite(stock)||!Number.isFinite(daily)||daily<=0)return null;
   const start=parseDateValue(m.stockUpdatedAt)||parseDateValue(todayKey());
   const d=new Date(start.getFullYear(),start.getMonth(),start.getDate());
-  d.setDate(d.getDate()+Math.ceil(Math.max(0,stock)/daily)-1);
+  const daysOfSupply=Math.ceil(Math.max(0,stock)/daily);
+  d.setDate(d.getDate()+Math.max(0,daysOfSupply-1));
   return d;
 }
 function dateKey(date) {
@@ -221,8 +222,9 @@ function render() {
 }
 $("selectAll").addEventListener("change", event => {
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  if(event.target.checked) visible.forEach(m => selectedIds.add(m.id));
-  else visible.forEach(m => selectedIds.delete(m.id));
+  const pageItems=visible.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
+  if(event.target.checked) pageItems.forEach(m => selectedIds.add(m.id));
+  else pageItems.forEach(m => selectedIds.delete(m.id));
   render();
 });
 $("archiveView").addEventListener("click", () => {
@@ -318,6 +320,12 @@ $("medicineForm").addEventListener("submit",event=>{
   }
   if(!Number.isFinite(data.stock)||data.stock<0||!Number.isFinite(data.dailyUse)||data.dailyUse<0){
     $("status").textContent="Mevcut miktar ve günlük kullanım sıfır veya daha büyük olmalıdır.";return;
+  }
+  const normalizedName=normalizeMedicineName(data.name);
+  const duplicate=medicines.find(m=>m.id!==editingId&&normalizeMedicineName(m.name)===normalizedName);
+  if(duplicate){
+    $("status").textContent="Bu ilaç zaten listede"+(duplicate.archived?" (arşivde)":"")+" bulunuyor. Mevcut kaydı düzenleyebilir veya arşivden çıkarabilirsiniz.";
+    form.elements.name.focus();return;
   }
   const old=medicines.find(m=>m.id===editingId);
   if(old){
@@ -556,7 +564,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.04.1";
+const APP_BUILD = "2026.12.04.2";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -585,7 +593,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=19", document.baseURI).href,
+        new URL("./sw.js?v=20", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
