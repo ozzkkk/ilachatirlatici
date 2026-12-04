@@ -18,6 +18,7 @@
   </header>
   <nav class="toolbar">
     <div class="toolbar-actions">
+      <button id="enableNotifications" type="button" class="secondary">Bildirimleri aç</button>
       <div class="add-menu-wrap">
       <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
       <div id="addMenu" class="add-menu hidden">
@@ -33,6 +34,7 @@
   </nav>
   <main>
     <section class="section-title"><label class="select-all-wrap"><input id="selectAll" type="checkbox"> <span>Tümünü seç</span></label><h1>İlaç Listesi</h1></section>
+    <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
     <p id="status" class="status" role="status">Reçete ekranı görüntüsü veya ilaç listesini yükleyerek başlayın.</p>
     <section id="review" class="review hidden">
       <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
