@@ -1,13 +1,17 @@
 {
-  "id": "./",
+  "id": "/ilachatirlatici/",
   "name": "İlaç Takip",
   "short_name": "İlaç Takip",
   "description": "İlaç listesi, reçete tarihleri, stok ve bitiş hatırlatıcıları",
   "lang": "tr",
   "dir": "ltr",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/ilachatirlatici/?source=pwa",
+  "scope": "/ilachatirlatici/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#f5f6f8",
   "theme_color": "#f5f6f8",
@@ -24,6 +28,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

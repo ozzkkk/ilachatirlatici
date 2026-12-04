@@ -527,7 +527,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=15",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
+    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=16",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }

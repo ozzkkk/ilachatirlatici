@@ -1,9 +1,9 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v10";
+const CACHE = "ilac-takip-shell-v11";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest",
+  "./manifest.webmanifest?v=2",
   "./styles.css?v=15",
   "./app.js?v=15",
   "./icons/icon-192.png",
