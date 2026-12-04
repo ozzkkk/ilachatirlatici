@@ -5,6 +5,8 @@ const STORE = "ilac-hatirlatici-v1";
 let medicines = [];
 let pending = [];
 let editingId = null;
+let showingArchive = false;
+let selectedIds = new Set();
 
 try { medicines = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { medicines = []; }
 const save = () => { localStorage.setItem(STORE, JSON.stringify(medicines)); render(); };
@@ -18,25 +20,74 @@ function actualEnd(m) {
 }
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
-  if (!medicines.length) {
-    root.innerHTML = '<p class="status">Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.</p>'; return;
+  const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
+  selectedIds = new Set([...selectedIds].filter(id => visible.some(m => m.id === id)));
+  $("archiveView").textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
+  $("bulkArchive").textContent = showingArchive ? "Arşivden çıkar" : "Arşive kaldır";
+  $("bulkDelete").disabled = selectedIds.size === 0;
+  $("bulkArchive").disabled = selectedIds.size === 0;
+  $("selectAll").checked = visible.length > 0 && visible.every(m => selectedIds.has(m.id));
+  $("selectAll").indeterminate = visible.some(m => selectedIds.has(m.id)) && !$("selectAll").checked;
+  if (!visible.length) {
+    root.innerHTML = '<p class="status">'+(showingArchive?'Arşivde ilaç bulunmuyor.':'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.')+'</p>'; return;
   }
-  medicines.forEach(m => {
+  visible.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m);
-    row.innerHTML = '<div class="row-head"><div style="min-width:0;flex:1"><div class="medicine-title">İlaç Adı　'+esc(m.name)+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Fiili Doz Bitiş Tarihi　'+fmt(actual)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları">⌄</button></div><div class="details hidden"><div><span>Mevcut miktar</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button><button type="button" class="delete danger">Sil</button></div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title">İlaç Adı　'+esc(m.name)+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Fiili Doz Bitiş Tarihi　'+fmt(actual)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları">⌄</button></div><div class="details hidden"><div><span>Mevcut miktar</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
+    row.querySelector(".medicine-check").addEventListener("change", event => {
+      if(event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
+      render();
+    });
     row.querySelector(".expand").addEventListener("click", () => details.classList.toggle("hidden"));
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
-    row.querySelector(".delete").addEventListener("click", () => {
-      if (!window.confirm(m.name + " adlı ilacı listeden silmek istediğinize emin misiniz?")) return;
-      medicines = medicines.filter(item => item.id !== m.id);
-      save();
-      $("status").textContent = m.name + " listeden silindi.";
-    });
+    if(showingArchive) {
+      row.querySelector(".restore").addEventListener("click", () => {
+        medicines = medicines.map(item => item.id === m.id ? {...item,archived:false} : item);
+        selectedIds.delete(m.id); save();
+      });
+    } else {
+      row.querySelector(".delete").addEventListener("click", () => {
+        if (!window.confirm(m.name + " adlı ilacı kalıcı olarak silmek istediğinize emin misiniz?")) return;
+        medicines = medicines.filter(item => item.id !== m.id);
+        selectedIds.delete(m.id); save();
+        $("status").textContent = m.name + " listeden silindi.";
+      });
+    }
     root.append(row);
   });
 }
+$("selectAll").addEventListener("change", event => {
+  const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
+  if(event.target.checked) visible.forEach(m => selectedIds.add(m.id));
+  else visible.forEach(m => selectedIds.delete(m.id));
+  render();
+});
+$("archiveView").addEventListener("click", () => {
+  showingArchive = !showingArchive;
+  selectedIds.clear();
+  $("selectAll").checked = false;
+  $("sectionTitleText")?.replaceChildren();
+  render();
+});
+$("bulkDelete").addEventListener("click", () => {
+  const chosen = medicines.filter(m => selectedIds.has(m.id));
+  if(!chosen.length) return;
+  const message = showingArchive ? chosen.length+" arşivlenmiş ilaç kalıcı olarak silinsin mi?" : chosen.length+" ilaç kalıcı olarak silinsin mi?";
+  if(!window.confirm(message)) return;
+  medicines = medicines.filter(m => !selectedIds.has(m.id));
+  selectedIds.clear(); save();
+  $("status").textContent = chosen.length+" ilaç silindi.";
+});
+$("bulkArchive").addEventListener("click", () => {
+  const chosen = medicines.filter(m => selectedIds.has(m.id));
+  if(!chosen.length) return;
+  const nextArchived = !showingArchive;
+  medicines = medicines.map(m => selectedIds.has(m.id) ? {...m,archived:nextArchived} : m);
+  selectedIds.clear(); save();
+  $("status").textContent = chosen.length+(nextArchived?" ilaç arşive kaldırıldı.":" ilaç arşivden çıkarıldı.");
+});
 function openMedicine(id = null) {
   editingId = id;
   const m = medicines.find(x => x.id === id) || {name:"",prescriptionDate:"",prescribedEndDate:"",stock:0,dailyUse:0};
@@ -236,7 +287,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("./sw.js?v=6",{updateViaCache:"none"});await registration.update();}
+    try {const registration=await navigator.serviceWorker.register("./sw.js?v=7",{updateViaCache:"none"});await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
