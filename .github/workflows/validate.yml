@@ -1,0 +1,43 @@
+name: Validate İlaç Takip PWA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: node --check app.js
+      - name: Validate manifest and local assets
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+          if (manifest.display !== 'standalone') throw new Error('PWA display must be standalone');
+          for (const icon of manifest.icons || []) {
+            if (!fs.existsSync(icon.src.replace(/^\.\//, ''))) throw new Error('Missing icon: ' + icon.src);
+          }
+          const html = fs.readFileSync('index.html', 'utf8');
+          const app = fs.readFileSync('app.js', 'utf8');
+          const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+          const missing = [...new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]).filter(id => !ids.has(id)))];
+          if (missing.length) throw new Error('Missing HTML IDs: ' + missing.join(', '));
+          const appVersion = html.match(/app\.js\?v=(\d+)/)?.[1];
+          const cssVersion = html.match(/styles\.css\?v=(\d+)/)?.[1];
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          if (!appVersion || !sw.includes('app.js?v=' + appVersion)) throw new Error('Service worker app.js cache version mismatch');
+          if (!cssVersion || !sw.includes('styles.css?v=' + cssVersion)) throw new Error('Service worker CSS cache version mismatch');
+          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest']) {
+            if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
+          }
+          console.log('PWA manifest, assets, cache versions and DOM references are valid.');
+          NODE
