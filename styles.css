@@ -40,3 +40,15 @@ button:disabled{opacity:.48;cursor:not-allowed}
 /* In-app notification when a new PWA build is ready or has been applied. */
 .app-update-notice{position:sticky;top:0;z-index:2000;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 12px;padding:12px 14px;border:1px solid #9bc8b7;border-left:4px solid #176b52;border-radius:9px;background:#eef8f3;color:#174b3b;box-shadow:0 3px 12px #00000012;font-size:14px;line-height:1.4}
 .app-update-notice button{flex:0 0 auto;border:0;border-radius:7px;padding:9px 12px;background:#176b52;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+
+
+/* Branded green launch screen */
+.app-splash{position:fixed;inset:0;z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:28px 22px calc(28px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 38%,#fbfffc 0,#f0fcf5 48%,#e6f8ed 100%);color:#124a2b;opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
+.app-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.splash-mark{width:min(66vw,280px);aspect-ratio:1;display:grid;place-items:center}
+.splash-art{width:100%;height:100%;overflow:visible}
+.splash-orbit-active{transform-origin:120px 120px;animation:splashOrbit 2.8s linear infinite}
+.app-splash h1{margin:18px 0 5px;font-size:clamp(32px,8vw,44px);line-height:1.12;letter-spacing:-1.2px;color:#123f27;font-weight:750}
+.app-splash p{margin:7px 0 0;text-align:center;font-size:clamp(16px,4.3vw,21px);line-height:1.4;color:#285d3d}
+@keyframes splashOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.splash-orbit-active{animation:none}.app-splash{transition:none}}
