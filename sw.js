@@ -1,16 +1,18 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v13";
+const CACHE = "ilac-takip-shell-v14";
+let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=3",
-  "./styles.css?v=16",
-  "./app.js?v=17",
+  "./styles.css?v=17",
+  "./app.js?v=18",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);
 
 self.addEventListener("install", event => {
+  hadPreviousWorker = Boolean(self.registration.active);
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
@@ -20,6 +22,10 @@ self.addEventListener("activate", event => {
       .filter(key => (key.startsWith("ilac-hatirlatici-shell-") || key.startsWith("ilac-takip-pwa-") || key.startsWith("ilac-takip-shell-")) && key !== CACHE)
       .map(key => caches.delete(key)));
     await self.clients.claim();
+    if (hadPreviousWorker) {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) client.postMessage({ type: "APP_UPDATE_READY", version: CACHE });
+    }
   })());
 });
 self.addEventListener("fetch", event => {
