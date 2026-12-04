@@ -18,7 +18,6 @@
   </header>
   <nav class="toolbar">
     <div class="toolbar-actions">
-      <button id="enableNotifications" type="button" class="secondary">Bildirimleri aç</button>
       <div class="add-menu-wrap">
       <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
       <div id="addMenu" class="add-menu hidden">
@@ -45,6 +44,17 @@
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
+  <dialog id="notificationPermissionDialog" aria-labelledby="notificationPermissionTitle">
+    <div class="notification-prompt">
+      <h2 id="notificationPermissionTitle">İlaç hatırlatıcı bildirimleri</h2>
+      <p>İlaçlarınızın tahmini bitiş tarihinden 3 gün önce bildirim alabilmek için bildirim izni verin.</p>
+      <p class="hint">Bu soru bu tarayıcıda yalnızca bir kez gösterilir. Daha sonra cihaz ayarlarından bildirimleri yönetebilirsiniz.</p>
+      <div class="review-actions">
+        <button id="skipNotificationPermission" type="button" class="secondary">Şimdi değil</button>
+        <button id="allowNotificationPermission" type="button" class="primary">İzin ver</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="medicineDialog">
     <form method="dialog" id="medicineForm">
       <h2 id="dialogTitle">İlaç ekle</h2>
