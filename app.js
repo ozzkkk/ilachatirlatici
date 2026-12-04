@@ -1,6 +1,39 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
+
+let deferredInstallPrompt = null;
+const installButton = $("installApp");
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if (installButton) installButton.classList.remove("hidden");
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (installButton) installButton.classList.add("hidden");
+  $("status").textContent = "İlaç Takip uygulaması başarıyla yüklendi.";
+});
+if (installButton) installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    $("status").textContent = "Chrome henüz gerçek uygulama kurulum istemi sunmadı. Kısayol oluşturma seçeneğini kullanmayın.";
+    return;
+  }
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    $("status").textContent = choice?.outcome === "accepted"
+      ? "Uygulama yükleniyor…"
+      : "Uygulama kurulumu iptal edildi.";
+  } catch (error) {
+    $("status").textContent = "Kurulum başlatılamadı: " + (error.message || error);
+  } finally {
+    installButton.classList.add("hidden");
+  }
+});
+
 const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 let notificationRegistration = null;
@@ -417,7 +450,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("/ilachatirlatici/sw.js?v=13",{scope:"/ilachatirlatici/",updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
+    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=14",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }

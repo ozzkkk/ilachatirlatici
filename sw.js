@@ -1,48 +1,65 @@
-const BASE="/ilachatirlatici/";
-const CACHE="ilac-takip-pwa-v8";
-const ASSETS=[BASE,BASE+"index.html",BASE+"styles.css?v=13",BASE+"app.js?v=13",BASE+"manifest.webmanifest",BASE+"icons/icon-192.png",BASE+"icons/icon-512.png"];
-self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));
-  self.skipWaiting();
+const BASE = self.registration.scope;
+const CACHE = "ilac-takip-shell-v9";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./styles.css?v=14",
+  "./app.js?v=14",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
+].map(path => new URL(path, BASE).href);
+
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
-self.addEventListener("activate",event=>{
-  event.waitUntil((async()=>{
-    const keys=await caches.keys();
-    await Promise.all(keys.filter(key=>(key.startsWith("ilac-hatirlatici-shell-")||key.startsWith("ilac-takip-pwa-"))&&key!==CACHE).map(key=>caches.delete(key)));
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter(key => (key.startsWith("ilac-hatirlatici-shell-") || key.startsWith("ilac-takip-pwa-") || key.startsWith("ilac-takip-shell-")) && key !== CACHE)
+      .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
-self.addEventListener("fetch",event=>{
-  if(event.request.method!=="GET")return;
-  const url=new URL(event.request.url);
-  if(url.origin!==self.location.origin)return;
-  if(event.request.mode==="navigate"){
-    event.respondWith((async()=>{
-      try{
-        const response=await fetch(event.request,{cache:"no-store"});
-        if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(BASE+"index.html",copy));}
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(BASE)) return;
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE).then(cache => cache.put(new URL("index.html", BASE).href, copy)));
+        }
         return response;
-      }catch(error){
-        return (await caches.match(BASE+"index.html"))||Response.error();
+      } catch {
+        return (await caches.match(new URL("index.html", BASE).href)) || Response.error();
       }
     })());
     return;
   }
-  event.respondWith((async()=>{
-    const cached=await caches.match(event.request);
-    try{
-      const response=await fetch(event.request,{cache:"no-store"});
-      if(response.ok)caches.open(CACHE).then(cache=>cache.put(event.request,response.clone()));
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    try {
+      const response = await fetch(request, { cache: "no-store" });
+      if (response.ok) event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, response.clone())));
       return response;
-    }catch(error){return cached||Response.error();}
+    } catch {
+      return cached || Response.error();
+    }
   })());
 });
-self.addEventListener("notificationclick",event=>{
+self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const target=new URL(event.notification.data?.url||"./",self.location.origin).href;
-  event.waitUntil((async()=>{
-    const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
-    for(const client of windows){if("focus" in client){await client.focus();return;}}
-    if(self.clients.openWindow)await self.clients.openWindow(target);
+  const target = new URL(event.notification.data?.url || "./", BASE).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) { await client.focus(); return; }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
 });
