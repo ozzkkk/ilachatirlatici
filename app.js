@@ -82,30 +82,54 @@ $("medicineForm").addEventListener("submit", event => {
   else medicines.push({id:uid(),...data});
   save(); $("medicineDialog").close(); form.reset(); editingId = null;
 });
-function extractRows(text) {
-  const lines = text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  const records=[]; let current=null;
-  const datePattern=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
-  for (const line of lines) {
-    if (/İlaç\s*Adı/i.test(line)) {
-      if (current) records.push(current);
-      current={name:line.replace(/.*?İlaç\s*Adı\s*/i,"").trim(),prescriptionDate:"",prescribedEndDate:""};
-    }
-    const dates=line.match(datePattern)||[];
-    if (/Reçete\s*Tarihi/i.test(line) && dates.length) {
-      current ||= {name:"",prescriptionDate:"",prescribedEndDate:""}; current.prescriptionDate=dates[0];
-    } else if (/Doz\s*Bitiş\s*Tarihi/i.test(line) && dates.length) {
-      current ||= {name:"",prescriptionDate:"",prescribedEndDate:""}; current.prescribedEndDate=dates[0];
+function normalizeOcrText(value) {
+  return String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
+}
+function findMedicineAnchors(data, imageWidth) {
+  const words = data.words || [];
+  const anchors = [];
+  for (let i=0;i<words.length;i++) {
+    const current=words[i], next=words[i+1];
+    if (!current || !next) continue;
+    const a=normalizeOcrText(current.text), b=normalizeOcrText(next.text);
+    const sameLine=Math.abs((current.bbox?.y0||0)-(next.bbox?.y0||0))<Math.max(18,(current.bbox?.y1-current.bbox?.y0||18));
+    if (a==="ILAC" && b==="ADI" && (current.bbox?.x0||0)<imageWidth*0.25 && sameLine) {
+      anchors.push(Math.max(0,current.bbox.y0-14));
     }
   }
-  if (current) records.push(current);
-  return records.filter(r=>r.name || r.prescriptionDate || r.prescribedEndDate);
+  return [...new Set(anchors)].sort((a,b)=>a-b);
+}
+function parseMedicineCrop(text) {
+  const lines=String(text||"").split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);
+  const joined=lines.join(" ");
+  const normalized=normalizeOcrText(joined);
+  const nameMatch=joined.match(/İ?la[cç]?\\s+Ad[ıi]\\s+(.+?)(?=\\s+Re[cç]ete\\s+Tarihi|$)/i);
+  let name=nameMatch?nameMatch[1].replace(/[vV][vV]$/,"").trim():"";
+  if (!name) {
+    const header=lines.find(line=>/ILAC\\s+ADI/.test(normalizeOcrText(line)));
+    if(header) name=header.replace(/^.*?ILAC\\s+ADI\\s*/i,"").trim();
+  }
+  const datePattern=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/g;
+  let prescriptionDate="",prescribedEndDate="";
+  for(const line of lines){
+    const n=normalizeOcrText(line), dates=line.match(datePattern)||[];
+    if(n.includes("RECETE") && n.includes("TARIHI") && dates.length) prescriptionDate=dates[0].replace(/[/-]/g,".");
+    else if(n.includes("DOZ") && n.includes("BITIS") && n.includes("TARIHI") && dates.length) prescribedEndDate=dates[0].replace(/[/-]/g,".");
+  }
+  if(!name && !prescriptionDate && !prescribedEndDate) return null;
+  return {name:name.replace(/\\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
 }
 function showReview() {
-  $("review").classList.remove("hidden"); $("ocrCount").textContent=pending.length+" kayıt"; $("reviewRows").innerHTML="";
+  $("review").classList.remove("hidden");
+  $("ocrCount").textContent=pending.length+" kayıt";
+  $("reviewRows").innerHTML="";
   pending.forEach((m,i)=>{
     const item=document.createElement("div"); item.className="ocr-row";
-    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label>';
+    const missing=[];
+    if(!m.name) missing.push("ilaç adı");
+    if(!m.prescriptionDate) missing.push("reçete tarihi");
+    if(!m.prescribedEndDate) missing.push("doz bitiş tarihi");
+    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label>'+(missing.length?'<p class="hint ocr-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
     $("reviewRows").append(item);
   });
 }
@@ -120,16 +144,51 @@ $("saveReview").addEventListener("click",()=>{
   save(); pending=[]; $("review").classList.add("hidden"); $("status").textContent=valid.length+" ilaç kaydedildi.";
 });
 async function recognizeImage(file) {
-  $("status").textContent="Görsel okunuyor…";
+  $("status").textContent="Görsel okunuyor; ilaç satırları ayrı ayrı inceleniyor…";
   if (!window.Tesseract) {$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  let worker;
+  let worker,bitmap;
   try {
-    worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{if(m.status==="recognizing text")$("status").textContent="Metin okunuyor: %"+Math.round((m.progress||0)*100);}});
-    const result=await worker.recognize(file); pending=extractRows(result.data.text);
-    if(!pending.length){$("status").textContent="İlaç satırları bulunamadı. Daha net bir görsel deneyin.";return;}
-    showReview(); $("status").textContent="OCR tamamlandı. "+pending.length+" olası kayıt bulundu.";
-  } catch(error) {$("status").textContent="OCR hatası: "+(error.message||error);}
-  finally {if(worker) await worker.terminate();}
+    bitmap=await createImageBitmap(file);
+    worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
+      if(m.status==="recognizing text") $("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
+    }});
+    await worker.setParameters({tessedit_pageseg_mode:"6"});
+    const full=await worker.recognize(bitmap);
+    const anchors=findMedicineAnchors(full.data,bitmap.width);
+    if(!anchors.length) {
+      $("status").textContent="İlaç satırlarının başlangıcı bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";
+      return;
+    }
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+    canvas.width=bitmap.width; canvas.height=bitmap.height;
+    ctx.drawImage(bitmap,0,0);
+    pending=[];
+    for(let i=0;i<anchors.length;i++) {
+      const top=Math.max(0,anchors[i]);
+      const bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):bitmap.height;
+      const rowCanvas=document.createElement("canvas");
+      rowCanvas.width=bitmap.width*2; rowCanvas.height=(bottom-top)*2;
+      const rowCtx=rowCanvas.getContext("2d");
+      rowCtx.imageSmoothingEnabled=true; rowCtx.imageSmoothingQuality="high";
+      rowCtx.drawImage(canvas,0,top,bitmap.width,bottom-top,0,0,rowCanvas.width,rowCanvas.height);
+      const rowResult=await worker.recognize(rowCanvas);
+      const parsed=parseMedicineCrop(rowResult.data.text);
+      if(parsed) pending.push(parsed);
+      $("status").textContent="İlaç satırları okunuyor: "+(i+1)+"/"+anchors.length;
+    }
+    if(!pending.length) {
+      $("status").textContent="İlaç bilgileri okunamadı. Daha net veya yakınlaştırılmış bir görsel deneyin.";
+      return;
+    }
+    showReview();
+    const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
+    $("status").textContent=anchors.length+" ilaç satırı bulundu; "+pending.length+" kayıt hazır."+(incomplete?" "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"");
+  } catch(error) {
+    $("status").textContent="OCR hatası: "+(error.message||error);
+  } finally {
+    if(worker) await worker.terminate();
+    if(bitmap) bitmap.close();
+  }
 }
 $("fileInput").addEventListener("change",async event=>{
   hideAddMenu(); const file=event.target.files[0]; if(!file)return;
