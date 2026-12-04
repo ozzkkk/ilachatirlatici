@@ -63,6 +63,7 @@ $("saveReview").addEventListener("click",()=>{
  persist();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" ilaç kaydedildi. Stok ve günlük kullanım bilgilerini ayrıntılardan girin.";
 });
 $("cancelReview").addEventListener("click",()=>{$("review").classList.add("hidden");pending=[]});
+$("fileInput").addEventListener("change",async e=>{addMenu.classList.add("hidden");$("addMedicine").setAttribute("aria-expanded","false");const f=e.target.files[0];if(!f)return;if(f.type==="application/pdf"){$("status").textContent="PDF OCR henüz etkin değil. PDF sayfasını PNG/JPG olarak dışa aktarıp yükleyebilirsiniz.";return}await recognizeImage(f);e.target.value=""});
 
 $("pasteImage").addEventListener("click",async()=>{try{const items=await navigator.clipboard.read();for(const item of items){const type=item.types.find(t=>t.startsWith("image/"));if(type){await recognizeImage(await item.getType(type));return}}$("status").textContent="Panoda görsel bulunamadı."}catch(e){$("status").textContent="Pano erişimi için tarayıcı izni veya HTTPS gerekir."}});
 function openMedicine(id=null){editingId=id;const m=medicines.find(x=>x.id===id)||{name:"",prescriptionDate:"",prescribedEndDate:"",stock:0,dailyUse:0};const f=$("medicineForm");f.elements.name.value=m.name;f.elements.prescriptionDate.value=m.prescriptionDate;f.elements.prescribedEndDate.value=m.prescribedEndDate;f.elements.stock.value=m.stock;f.elements.dailyUse.value=m.dailyUse;$("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal()}
@@ -72,7 +73,7 @@ $("manualAdd").addEventListener("click",()=>{addMenu.classList.add("hidden");$("
 $("cancelMedicine").addEventListener("click",()=>{$("medicineDialog").close();$("medicineForm").reset();editingId=null});
 $("medicineDialog").addEventListener("click",e=>{if(e.target===$("medicineDialog"))$("medicineDialog").close()});
 document.addEventListener("click",e=>{if(!e.target.closest(".add-menu-wrap")){addMenu.classList.add("hidden");$("addMedicine").setAttribute("aria-expanded","false")}});
-$("fileInput").addEventListener("change",async e=>{addMenu.classList.add("hidden");$("addMedicine").setAttribute("aria-expanded","false");const f=e.target.files[0];if(!f)return;if(f.type==="application/pdf"){$("status").textContent="PDF OCR henüz etkin değil. PDF sayfasını PNG/JPG olarak dışa aktarıp yükleyebilirsiniz.";return}await recognizeImage(f);e.target.value=""});
+
 $("medicineForm").addEventListener("submit",e=>{if(e.submitter?.value!=="save")return;e.preventDefault();const f=e.currentTarget,m={name:f.elements.name.value.trim(),prescriptionDate:f.elements.prescriptionDate.value.trim(),prescribedEndDate:f.elements.prescribedEndDate.value.trim(),stock:Number(f.elements.stock.value),dailyUse:Number(f.elements.dailyUse.value)};if(!m.name)return;if(editingId){medicines=medicines.map(x=>x.id===editingId?{...x,...m}:x)}else medicines.push({id:uid(),...m});persist();$("medicineDialog").close()});
 
 (() => {
@@ -149,10 +150,9 @@ $("manualAdd").addEventListener("click",()=>{addMenu.classList.add("hidden");$("
 $("cancelMedicine").addEventListener("click",()=>{$("medicineDialog").close();$("medicineForm").reset();editingId=null});
 $("medicineDialog").addEventListener("click",e=>{if(e.target===$("medicineDialog"))$("medicineDialog").close()});
 document.addEventListener("click",e=>{if(!e.target.closest(".add-menu-wrap")){addMenu.classList.add("hidden");$("addMedicine").setAttribute("aria-expanded","false")}});
-$("fileInput").addEventListener("change",async e=>{addMenu.classList.add("hidden");$("addMedicine").setAttribute("aria-expanded","false");const f=e.target.files[0];if(!f)return;if(f.type==="application/pdf"){$("status").textContent="PDF OCR henüz etkin değil. PDF sayfasını PNG/JPG olarak dışa aktarıp yükleyebilirsiniz.";return}await recognizeImage(f);e.target.value=""});
+
 $("medicineForm").addEventListener("submit",e=>{if(e.submitter?.value!=="save")return;e.preventDefault();const f=e.currentTarget,m={name:f.elements.name.value.trim(),prescriptionDate:f.elements.prescriptionDate.value.trim(),prescribedEndDate:f.elements.prescribedEndDate.value.trim(),stock:Number(f.elements.stock.value),dailyUse:Number(f.elements.dailyUse.value)};if(!m.name)return;if(editingId){medicines=medicines.map(x=>x.id===editingId?{...x,...m}:x)}else medicines.push({id:uid(),...m});persist();$("medicineDialog").close()});
 
-$("exportCsv").addEventListener("click",()=>{const rows=[["İlaç Adı","Reçete Tarihi","Doz Bitiş Tarihi","Fiili Doz Bitiş Tarihi","Mevcut Miktar","Günlük Kullanım"],...medicines.map(m=>[m.name,m.prescriptionDate,m.prescribedEndDate,fmt(actualEnd(m)),m.stock,m.dailyUse])];const csv="\\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\\r\\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="ilac-listem.csv";a.click();URL.revokeObjectURL(a.href)});
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
 render();
 })();
