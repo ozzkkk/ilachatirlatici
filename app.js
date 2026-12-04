@@ -48,7 +48,7 @@ if(medicines.length) {
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
-  render();checkMedicineAlerts();
+  render();checkMedicineAlerts();setupNotificationPermissionPrompt();
 };
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -80,7 +80,8 @@ function setupNotificationPermissionPrompt() {
   const dialog=$("notificationPermissionDialog");
   const allow=$("allowNotificationPermission");
   const skip=$("skipNotificationPermission");
-  if(!dialog||!allow||!skip)return;
+  if(!dialog||!allow||!skip||dialog.open)return;
+  if(!medicines.some(m=>!m.archived&&actualEnd(m)))return;
   if(!("Notification" in window)) {
     try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
     return;
@@ -564,7 +565,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.04.2";
+const APP_BUILD = "2026.12.04.3";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
