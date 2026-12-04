@@ -374,8 +374,7 @@ function parseMedicineCrop(text) {
     if(/\bILAC\s*ADI\b/.test(normalized)) {
       const match=line.match(/(?:İlaç|Ilac|ILAC)\s*(?:Adı|Adi|ADI)\s*/i);
       name=(match?line.slice(match.index+match[0].length):"").trim();
-      if(!name)expectName=true;
-      expectName=false;
+      expectName=!name;
     } else if(expectName && !date && !/RECETE|TARIHI|DOZ|BITIS/.test(normalized)) {
       name=line;expectName=false;
     }
