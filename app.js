@@ -24,10 +24,16 @@ function render() {
   medicines.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m);
-    row.innerHTML = '<div class="row-head"><div style="min-width:0;flex:1"><div class="medicine-title">İlaç Adı　'+esc(m.name)+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Fiili Doz Bitiş Tarihi　'+fmt(actual)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları">⌄</button></div><div class="details hidden"><div><span>Mevcut miktar</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div><span></span><button type="button" class="edit secondary">Düzenle</button></div></div>';
+    row.innerHTML = '<div class="row-head"><div style="min-width:0;flex:1"><div class="medicine-title">İlaç Adı　'+esc(m.name)+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Fiili Doz Bitiş Tarihi　'+fmt(actual)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları">⌄</button></div><div class="details hidden"><div><span>Mevcut miktar</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button><button type="button" class="delete danger">Sil</button></div></div>';
     const details = row.querySelector(".details");
     row.querySelector(".expand").addEventListener("click", () => details.classList.toggle("hidden"));
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
+    row.querySelector(".delete").addEventListener("click", () => {
+      if (!window.confirm(m.name + " adlı ilacı listeden silmek istediğinize emin misiniz?")) return;
+      medicines = medicines.filter(item => item.id !== m.id);
+      save();
+      $("status").textContent = m.name + " listeden silindi.";
+    });
     root.append(row);
   });
 }
