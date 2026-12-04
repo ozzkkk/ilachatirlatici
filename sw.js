@@ -1,5 +1,5 @@
-const CACHE="ilac-hatirlatici-shell-v4";
-const ASSETS=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest"];
+const CACHE="ilac-hatirlatici-shell-v5";
+const ASSETS=["./","./index.html","./styles.css?v=10","./app.js?v=10","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));
   self.skipWaiting();
