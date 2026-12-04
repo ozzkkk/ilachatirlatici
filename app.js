@@ -83,7 +83,7 @@ $("medicineForm").addEventListener("submit", event => {
   save(); $("medicineDialog").close(); form.reset(); editingId = null;
 });
 function normalizeOcrText(value) {
-  return String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
+  return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
 }
 function findMedicineAnchors(data, imageWidth) {
   const anchors=[];
@@ -91,7 +91,7 @@ function findMedicineAnchors(data, imageWidth) {
   // Prefer Tesseract's line-level boxes: "İlaç Adı" may be one OCR word or two.
   for(const line of (data.lines||[])) {
     const text=normalizeOcrText(line.text);
-    if(/\\bILAC\\s*ADI\\b/.test(text) && (line.bbox?.x0??0)<imageWidth*0.45) addAnchor(line.bbox?.y0??0);
+    if(/\bILAC\s*ADI\b/.test(text) && (line.bbox?.x0??0)<imageWidth*0.45) addAnchor(line.bbox?.y0??0);
   }
   // Fallback: combine words that share approximately the same baseline.
   if(!anchors.length) {
@@ -105,28 +105,28 @@ function findMedicineAnchors(data, imageWidth) {
     for(const row of rows) {
       row.words.sort((a,b)=>a.bbox.x0-b.bbox.x0);
       const text=normalizeOcrText(row.words.map(w=>w.text).join(" "));
-      if(/\\bILAC\\s*ADI\\b/.test(text)&&row.x<imageWidth*0.45)addAnchor(row.y);
+      if(/\bILAC\s*ADI\b/.test(text)&&row.x<imageWidth*0.45)addAnchor(row.y);
     }
   }
   return anchors.sort((a,b)=>a-b).filter((y,i,list)=>i===0||y-list[i-1]>12);
 }
 function parseMedicineCrop(text) {
-  const lines=String(text||"").split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);
+  const lines=String(text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   let name="",prescriptionDate="",prescribedEndDate="";
-  const datePattern=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/;
+  const datePattern=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/;
   for(const line of lines) {
     const normalized=normalizeOcrText(line);
     const date=line.match(datePattern)?.[0]?.replace(/[/-]/g,".")||"";
-    if(!name && /\\bILAC\\s*ADI\\b/.test(normalized)) {
-      name=line.replace(/^.*?İ?la[cç]?\\s*Ad[ıi]?\\s*/i,"").trim();
-      if(!name) name=line.replace(/^.*?ILAC\\s*ADI\\s*/i,"").trim();
-      name=name.replace(/\\s+[vV]$/,"").trim();
+    if(!name && /\bILAC\s*ADI\b/.test(normalized)) {
+      name=line.replace(/^.*?İ?la[cç]?\s*Ad[ıi]?\s*/i,"").trim();
+      if(!name) name=line.replace(/^.*?ILAC\s*ADI\s*/i,"").trim();
+      name=name.replace(/\s+[vV]$/,"").trim();
     }
     if(date && normalized.includes("RECETE") && normalized.includes("TARIHI")) prescriptionDate=date;
     if(date && normalized.includes("DOZ") && normalized.includes("BITIS") && normalized.includes("TARIHI")) prescribedEndDate=date;
   }
   if(!name&&!prescriptionDate&&!prescribedEndDate)return null;
-  return {name:name.replace(/\\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
+  return {name:name.replace(/\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
 }
 function showReview() {
   $("review").classList.remove("hidden");
