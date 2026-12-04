@@ -144,50 +144,66 @@ $("saveReview").addEventListener("click",()=>{
   save(); pending=[]; $("review").classList.add("hidden"); $("status").textContent=valid.length+" ilaç kaydedildi.";
 });
 async function recognizeImage(file) {
-  $("status").textContent="Görsel okunuyor; ilaç satırları ayrı ayrı inceleniyor…";
+  $("status").textContent="Görsel hazırlanıyor; ilaç satırları ayrı ayrı incelenecek…";
   if (!window.Tesseract) {$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  let worker,bitmap;
+  let worker,objectUrl;
   try {
-    bitmap=await createImageBitmap(file);
+    // Tesseract.js tarayıcı sürümüne File/Blob veya ImageBitmap yerine
+    // HTMLCanvasElement veriyoruz; bu, 'Error attempting to read image' hatasını önler.
+    objectUrl=URL.createObjectURL(file);
+    const image=new Image();
+    image.decoding="async";
+    await new Promise((resolve,reject)=>{
+      image.onload=resolve;
+      image.onerror=()=>reject(new Error("Görsel tarayıcıda açılamadı. PNG veya JPG olarak tekrar deneyin."));
+      image.src=objectUrl;
+    });
+    const sourceCanvas=document.createElement("canvas");
+    sourceCanvas.width=image.naturalWidth;
+    sourceCanvas.height=image.naturalHeight;
+    const sourceCtx=sourceCanvas.getContext("2d",{willReadFrequently:true});
+    if(!sourceCtx) throw new Error("Görsel işleme alanı oluşturulamadı.");
+    sourceCtx.drawImage(image,0,0);
     worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
       if(m.status==="recognizing text") $("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
     }});
     await worker.setParameters({tessedit_pageseg_mode:"6"});
-    const full=await worker.recognize(bitmap);
-    const anchors=findMedicineAnchors(full.data,bitmap.width);
+    const full=await worker.recognize(sourceCanvas);
+    const anchors=findMedicineAnchors(full.data,sourceCanvas.width);
     if(!anchors.length) {
-      $("status").textContent="İlaç satırlarının başlangıcı bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";
+      $("status").textContent="Görsel okunabildi ancak 'İlaç Adı' satır başlıkları bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";
       return;
     }
-    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-    canvas.width=bitmap.width; canvas.height=bitmap.height;
-    ctx.drawImage(bitmap,0,0);
     pending=[];
     for(let i=0;i<anchors.length;i++) {
       const top=Math.max(0,anchors[i]);
-      const bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):bitmap.height;
-      const rowCanvas=document.createElement("canvas");
-      rowCanvas.width=bitmap.width*2; rowCanvas.height=(bottom-top)*2;
-      const rowCtx=rowCanvas.getContext("2d");
-      rowCtx.imageSmoothingEnabled=true; rowCtx.imageSmoothingQuality="high";
-      rowCtx.drawImage(canvas,0,top,bitmap.width,bottom-top,0,0,rowCanvas.width,rowCanvas.height);
-      const rowResult=await worker.recognize(rowCanvas);
+      const bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):sourceCanvas.height;
+      const cropCanvas=document.createElement("canvas");
+      cropCanvas.width=sourceCanvas.width*2;
+      cropCanvas.height=Math.max(1,(bottom-top)*2);
+      const cropCtx=cropCanvas.getContext("2d");
+      if(!cropCtx) throw new Error("Satır kırpma alanı oluşturulamadı.");
+      cropCtx.imageSmoothingEnabled=true;
+      cropCtx.imageSmoothingQuality="high";
+      cropCtx.drawImage(sourceCanvas,0,top,sourceCanvas.width,bottom-top,0,0,cropCanvas.width,cropCanvas.height);
+      const rowResult=await worker.recognize(cropCanvas);
       const parsed=parseMedicineCrop(rowResult.data.text);
       if(parsed) pending.push(parsed);
       $("status").textContent="İlaç satırları okunuyor: "+(i+1)+"/"+anchors.length;
     }
     if(!pending.length) {
-      $("status").textContent="İlaç bilgileri okunamadı. Daha net veya yakınlaştırılmış bir görsel deneyin.";
+      $("status").textContent=anchors.length+" ilaç başlığı bulundu ancak satır bilgileri çözümlenemedi. Daha net bir görsel deneyin.";
       return;
     }
     showReview();
     const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
     $("status").textContent=anchors.length+" ilaç satırı bulundu; "+pending.length+" kayıt hazır."+(incomplete?" "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"");
   } catch(error) {
+    console.error("OCR image processing failed:",error);
     $("status").textContent="OCR hatası: "+(error.message||error);
   } finally {
     if(worker) await worker.terminate();
-    if(bitmap) bitmap.close();
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
 $("fileInput").addEventListener("change",async event=>{
@@ -205,7 +221,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("./sw.js?v=4",{updateViaCache:"none"});await registration.update();}
+    try {const registration=await navigator.serviceWorker.register("./sw.js?v=5",{updateViaCache:"none"});await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
