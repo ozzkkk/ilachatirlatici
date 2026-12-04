@@ -7,6 +7,7 @@ const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 let notificationRegistration = null;
 let medicines = [];
 let pending = [];
+let pendingSkippedDuplicates = 0;
 let editingId = null;
 let showingArchive = false;
 let selectedIds = new Set();
@@ -396,15 +397,24 @@ $("reviewRows").addEventListener("input",event=>{
 });
 $("cancelReview").addEventListener("click",()=>{$("review").classList.add("hidden");pending=[];});
 $("saveReview").addEventListener("click",()=>{
-  const valid=pending.filter(m=>String(m.name||"").trim());
-  if(!valid.length){$("status").textContent="Kaydetmek için en az bir ilaç adı gerekli.";return;}
+  const finalFilter=filterNewMedicines(pending);
+  const valid=finalFilter.unique;
+  const duplicateCount=finalFilter.skipped;
+  if(duplicateCount)pendingSkippedDuplicates+=duplicateCount;
+  if(!valid.length){
+    $("review").classList.add("hidden");pending=[];
+    $("status").textContent=duplicateCount
+      ? "Yeni ilaç kaydedilmedi. "+duplicateCount+" tekrar kayıt atlandı."
+      : "Kaydetmek için en az bir ilaç adı gerekli.";
+    return;
+  }
   for(const m of valid){
     for(const [label,value] of [["Reçete tarihi",m.prescriptionDate],["Doz bitiş tarihi",m.prescribedEndDate]])if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. OCR satırlarını kontrol edin.";return;}
     if(!Number.isFinite(Number(m.stock))||Number(m.stock)<0||!Number.isFinite(Number(m.dailyUse))||Number(m.dailyUse)<0){$("status").textContent="Miktar alanlarında geçersiz değer var.";return;}
   }
   valid.forEach(m=>medicines.push({id:uid(),name:String(m.name).trim(),prescriptionDate:String(m.prescriptionDate||"").trim(),prescribedEndDate:String(m.prescribedEndDate||"").trim(),stock:Number(m.stock)||0,dailyUse:Number(m.dailyUse)||0,stockUpdatedAt:todayKey(),archived:false}));
   showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
-  save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" ilaç kaydedildi.";
+  save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" yeni ilaç kaydedildi."+(pendingSkippedDuplicates? " "+pendingSkippedDuplicates+" tekrar kayıt atlandı.":"");
 });
 async function createOcrWorker() {
   const worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
@@ -433,12 +443,41 @@ function resizeCanvasFromImage(image,maxDimension=2600) {
   const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("Görsel işleme alanı oluşturulamadı.");
   ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas;
 }
+function normalizeMedicineName(value) {
+  return String(value||"")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .replace(/ı/g,"i")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[^a-z0-9]+/g," ")
+    .trim()
+    .replace(/\s+/g," ");
+}
+function filterNewMedicines(records) {
+  const known=new Set(medicines.map(m=>normalizeMedicineName(m.name)).filter(Boolean));
+  const unique=[],seen=new Set();let skipped=0;
+  for(const record of records) {
+    const key=normalizeMedicineName(record.name);
+    if(!key)continue;
+    if(known.has(key)||seen.has(key)){skipped++;continue;}
+    seen.add(key);unique.push(record);
+  }
+  return {unique,skipped};
+}
 async function finishImport(found,label) {
-  pending=found;
-  if(!pending.length){$("review").classList.add("hidden");$("status").textContent=label+" içinde ilaç kayıtları bulunamadı. Tam ekran ve net görüntü veya başlık satırlı Excel dosyası deneyin.";return;}
+  const filtered=filterNewMedicines(found);
+  pending=filtered.unique;
+  pendingSkippedDuplicates=filtered.skipped;
+  if(!pending.length){
+    $("review").classList.add("hidden");
+    $("status").textContent=filtered.skipped
+      ? "Yeni ilaç bulunamadı. "+filtered.skipped+" kayıt daha önce eklenmiş olduğu için atlandı."
+      : label+" içinde ilaç kayıtları bulunamadı. Tam ekran ve net görüntü veya başlık satırlı Excel dosyası deneyin.";
+    return;
+  }
   showReview();
   const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
-  $("status").textContent=pending.length+" ilaç kaydı bulundu"+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
+  $("status").textContent=pending.length+" yeni ilaç bulundu"+(filtered.skipped?"; "+filtered.skipped+" tekrar kayıt atlandı":"")+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
 }
 async function recognizeImage(file) {
   $("status").textContent="Görsel hazırlanıyor; ilaç satırları ayrı ayrı incelenecek…";
