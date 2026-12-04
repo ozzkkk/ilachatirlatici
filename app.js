@@ -2,6 +2,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const STORE = "ilac-hatirlatici-v1";
+const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
+let notificationRegistration = null;
 let medicines = [];
 let pending = [];
 let editingId = null;
@@ -11,7 +13,7 @@ let currentPage = 1;
 const PAGE_SIZE = 10;
 
 try { medicines = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { medicines = []; }
-const save = () => { localStorage.setItem(STORE, JSON.stringify(medicines)); render(); };
+const save = () => { localStorage.setItem(STORE, JSON.stringify(medicines)); render(); checkMedicineAlerts(); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random()));
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = d => d ? [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join(".") : "—";
@@ -20,6 +22,93 @@ function actualEnd(m) {
   if (!(stock > 0 && daily > 0)) return null;
   const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+Math.ceil(stock/daily)-1); return d;
 }
+function dateKey(date) {
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+function daysUntil(date) {
+  const today=new Date(); today.setHours(0,0,0,0);
+  const target=new Date(date); target.setHours(0,0,0,0);
+  return Math.round((target-today)/86400000);
+}
+function activeMedicineAlerts() {
+  return medicines.filter(m=>!m.archived).map(m=>{
+    const end=actualEnd(m);
+    if(!end)return null;
+    const days=daysUntil(end);
+    return days>=0&&days<=3?{medicine:m,end,days}:null;
+  }).filter(Boolean).sort((a,b)=>a.days-b.days);
+}
+function updateNotificationButton() {
+  const button=$("enableNotifications");
+  if(!button)return;
+  if(!("Notification" in window)) {
+    button.textContent="Bildirim desteklenmiyor";
+    button.disabled=true;
+  } else if(Notification.permission==="granted") {
+    button.textContent="Bildirimler açık";
+    button.disabled=true;
+  } else if(Notification.permission==="denied") {
+    button.textContent="Bildirim izni engellendi";
+    button.disabled=true;
+    button.title="Bildirim iznini tarayıcı ayarlarından açabilirsiniz.";
+  } else {
+    button.textContent="Bildirimleri aç";
+    button.disabled=false;
+  }
+}
+async function sendMedicineNotification(alert) {
+  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  const title=alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
+  const body=alert.medicine.name+" ilacınızın tahmini bitiş tarihi "+fmt(alert.end)+". Eczaneden temin etmeyi planlayın.";
+  try {
+    if("serviceWorker" in navigator) {
+      const registration=notificationRegistration||await navigator.serviceWorker.ready;
+      notificationRegistration=registration;
+      await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),icon:"./icons/icon-192.png",data:{url:"./"}});
+    } else {
+      new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
+    }
+  } catch(error) { console.warn("İlaç bildirimi gösterilemedi:",error); }
+}
+function checkMedicineAlerts() {
+  const alerts=activeMedicineAlerts();
+  const panel=$("medicineAlerts");
+  if(panel) {
+    panel.innerHTML="";
+    panel.classList.toggle("hidden",alerts.length===0);
+    alerts.forEach(alert=>{
+      const item=document.createElement("div"); item.className="medicine-alert";
+      const message=alert.days===0?"tahmini bitiş tarihi bugün.":alert.days===1?"tahmini bitişine 1 gün kaldı.":"tahmini bitişine "+alert.days+" gün kaldı.";
+      item.textContent=alert.medicine.name+" ilacınızın "+message+" Eczaneden temin etmeyi unutmayın.";
+      panel.append(item);
+    });
+  }
+  let sent={};
+  try { sent=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}"); } catch { sent={}; }
+  alerts.forEach(alert=>{
+    const key=dateKey(alert.end);
+    if(sent[alert.medicine.id]===key)return;
+    sent[alert.medicine.id]=key;
+    sendMedicineNotification(alert);
+  });
+  try { localStorage.setItem(ALERT_STORE,JSON.stringify(sent)); } catch(error) { console.warn("Bildirim durumu kaydedilemedi:",error); }
+}
+$("enableNotifications").addEventListener("click",async()=>{
+  if(!("Notification" in window))return;
+  try {
+    const permission=await Notification.requestPermission();
+    updateNotificationButton();
+    if(permission==="granted") {
+      if("serviceWorker" in navigator) notificationRegistration=await navigator.serviceWorker.ready;
+      $("status").textContent="Bildirim izni verildi. İlaç bitiş uyarıları etkinleştirildi.";
+      checkMedicineAlerts();
+    } else {
+      $("status").textContent="Bildirim izni verilmedi. Uyarıları uygulama içinde görebilirsiniz.";
+    }
+  } catch(error) {
+    $("status").textContent="Bildirim izni alınamadı: "+(error.message||error);
+  }
+});
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
@@ -320,9 +409,14 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("./sw.js?v=8",{updateViaCache:"none"});await registration.update();}
+    try {const registration=await navigator.serviceWorker.register("./sw.js?v=9",{updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
 render();
+updateNotificationButton();
+checkMedicineAlerts();
+window.addEventListener("focus",checkMedicineAlerts);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkMedicineAlerts();});
+window.setInterval(checkMedicineAlerts,60000);
 })();
