@@ -153,6 +153,6 @@ document.addEventListener("click",e=>{if(!e.target.closest(".add-menu-wrap")){ad
 
 $("medicineForm").addEventListener("submit",e=>{if(e.submitter?.value!=="save")return;e.preventDefault();const f=e.currentTarget,m={name:f.elements.name.value.trim(),prescriptionDate:f.elements.prescriptionDate.value.trim(),prescribedEndDate:f.elements.prescribedEndDate.value.trim(),stock:Number(f.elements.stock.value),dailyUse:Number(f.elements.dailyUse.value)};if(!m.name)return;if(editingId){medicines=medicines.map(x=>x.id===editingId?{...x,...m}:x)}else medicines.push({id:uid(),...m});persist();$("medicineDialog").close()});
 
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+if("serviceWorker"in navigator)window.addEventListener("load",async()=>{try{const reg=await navigator.serviceWorker.register("./sw.js?v=2",{updateViaCache:"none"});await reg.update();}catch(e){console.warn("Service Worker güncellenemedi",e)}});
 render();
 })();
