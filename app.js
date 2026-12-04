@@ -67,11 +67,14 @@ const normalizeMedicine = m => ({
   stockUpdatedAt:parseDateValue(m.stockUpdatedAt)?dateKeyFrom(parseDateValue(m.stockUpdatedAt)):todayKey(),
   archived:Boolean(m.archived)
 });
-try {
-  const stored=JSON.parse(localStorage.getItem(STORE)||"[]");
-  medicines=Array.isArray(stored)?stored.filter(m=>m&&typeof m==="object").map(normalizeMedicine):[];
-  if(medicines.length)localStorage.setItem(STORE,JSON.stringify(medicines));
-} catch {medicines=[];}
+let storedMedicines=[];
+try { storedMedicines=JSON.parse(localStorage.getItem(STORE)||"[]"); }
+catch { storedMedicines=[]; }
+medicines=Array.isArray(storedMedicines)?storedMedicines.filter(m=>m&&typeof m==="object").map(normalizeMedicine):[];
+if(medicines.length) {
+  try { localStorage.setItem(STORE,JSON.stringify(medicines)); }
+  catch(error) { console.warn("Eski ilaç kayıtları güncellenemedi:",error); }
+}
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
