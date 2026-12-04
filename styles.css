@@ -15,3 +15,10 @@
 .medicine-title{padding-right:0}
 .medicine-actions{grid-column:1/-1}
 @media(max-width:560px){.toolbar-actions{justify-content:flex-start}.toolbar .add-menu-wrap{margin-right:auto}.select-all-wrap{position:static;transform:none}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.section-title h1{margin-left:auto}.select-all-wrap span{max-width:68px}}
+
+.pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:14px 10px 20px;background:#fff;border-top:1px solid #e5e5e5}
+.pagination button{min-width:36px;min-height:36px;padding:0 10px;border:1px solid #d5d7da;border-radius:7px;background:#fff;color:#333;font-size:14px;font-weight:600;cursor:pointer}
+.pagination button[aria-current="page"]{background:#176b52;border-color:#176b52;color:#fff}
+.pagination button:disabled{opacity:.4;cursor:not-allowed}
+.page-ellipsis{padding:0 3px;color:#777}
+@media(max-width:560px){.medicine-row{padding-top:8px;padding-bottom:8px}.row-head{gap:8px}.medicine-title{font-size:17px;line-height:1.25}.medicine-meta{font-size:14px;line-height:1.35;margin-top:4px}.pagination{gap:4px;padding:10px 5px 14px}.pagination button{min-width:32px;min-height:34px;padding:0 8px;font-size:13px}}
