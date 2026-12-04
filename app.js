@@ -2,37 +2,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
 
-let deferredInstallPrompt = null;
-const installButton = $("installApp");
-const isInstalled = () => window.matchMedia("(display-mode: standalone)").matches ||
-  window.matchMedia("(display-mode: fullscreen)").matches || window.navigator.standalone === true;
-if (installButton && isInstalled()) installButton.classList.add("hidden");
-window.addEventListener("beforeinstallprompt", event => {
-  if (isInstalled()) return;
-  event.preventDefault(); deferredInstallPrompt = event;
-  if (installButton) installButton.classList.remove("hidden");
-});
-window.addEventListener("appinstalled", () => {
-  deferredInstallPrompt = null;
-  if (installButton) installButton.classList.add("hidden");
-  $("status").textContent = "Chrome kurulum işlemini tamamladı. Kurulum türünü Android uygulama listesi ve simge üzerinden doğrulayın.";
-});
-if (installButton) installButton.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) {
-    $("status").textContent = "Bu tarayıcı şu anda gerçek uygulama kurulum istemi sunmuyor. Chrome menüsündeki Yükle seçeneğini kullanın.";
-    return;
-  }
-  const promptEvent = deferredInstallPrompt; deferredInstallPrompt = null;
-  installButton.classList.add("hidden");
-  try {
-    await promptEvent.prompt();
-    const choice = await promptEvent.userChoice;
-    $("status").textContent = choice?.outcome === "accepted"
-      ? "Kurulum isteği kabul edildi. Android ana ekranındaki İlaç Takip simgesinden açabilirsiniz."
-      : "Uygulama kurulumu iptal edildi.";
-  } catch (error) { $("status").textContent = "Kurulum başlatılamadı: " + (error.message || error); }
-});
-
 const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 let notificationRegistration = null;
@@ -288,6 +257,23 @@ function openMedicine(id = null) {
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
+function positionAddMenu() {
+  const menu = $("addMenu"), trigger = $("addMedicine");
+  if (!menu || !trigger || menu.classList.contains("hidden")) return;
+  const rect = trigger.getBoundingClientRect();
+  const margin = 12;
+  const width = Math.min(270, Math.max(180, window.innerWidth - margin * 2));
+  menu.style.width = width + "px";
+  menu.style.maxHeight = Math.max(140, Math.min(window.innerHeight * 0.7, 480)) + "px";
+  const menuHeight = menu.offsetHeight;
+  const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
+  let top = rect.bottom + 8;
+  if (top + menuHeight > window.innerHeight - margin) {
+    top = Math.max(margin, rect.top - menuHeight - 8);
+  }
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+}
 function hideAddMenu() {
   $("addMenu").classList.add("hidden");
   $("addMedicine").setAttribute("aria-expanded","false");
@@ -297,9 +283,15 @@ $("addMedicine").addEventListener("click", event => {
   event.stopPropagation();
   const menu = $("addMenu");
   const willOpen = menu.classList.contains("hidden");
-  menu.classList.toggle("hidden", !willOpen);
-  $("addMedicine").setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) {
+    menu.classList.remove("hidden");
+    $("addMedicine").setAttribute("aria-expanded","true");
+    positionAddMenu();
+  } else hideAddMenu();
 });
+window.addEventListener("resize", positionAddMenu);
+window.addEventListener("scroll", positionAddMenu, true);
+document.addEventListener("keydown", event => { if (event.key === "Escape") hideAddMenu(); });
 $("addMenu").addEventListener("click", event => event.stopPropagation());
 document.addEventListener("click", event => {
   if (!event.target.closest(".add-menu-wrap")) hideAddMenu();
@@ -527,7 +519,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=17",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
+    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=18",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
