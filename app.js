@@ -86,37 +86,46 @@ function normalizeOcrText(value) {
   return String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
 }
 function findMedicineAnchors(data, imageWidth) {
-  const words = data.words || [];
-  const anchors = [];
-  for (let i=0;i<words.length;i++) {
-    const current=words[i], next=words[i+1];
-    if (!current || !next) continue;
-    const a=normalizeOcrText(current.text), b=normalizeOcrText(next.text);
-    const sameLine=Math.abs((current.bbox?.y0||0)-(next.bbox?.y0||0))<Math.max(18,(current.bbox?.y1-current.bbox?.y0||18));
-    if (a==="ILAC" && b==="ADI" && (current.bbox?.x0||0)<imageWidth*0.25 && sameLine) {
-      anchors.push(Math.max(0,current.bbox.y0-14));
+  const anchors=[];
+  const addAnchor=(y)=>{if(Number.isFinite(y)&&y>=0)anchors.push(Math.max(0,Math.round(y-10)));};
+  // Prefer Tesseract's line-level boxes: "İlaç Adı" may be one OCR word or two.
+  for(const line of (data.lines||[])) {
+    const text=normalizeOcrText(line.text);
+    if(/\\bILAC\\s*ADI\\b/.test(text) && (line.bbox?.x0??0)<imageWidth*0.45) addAnchor(line.bbox?.y0??0);
+  }
+  // Fallback: combine words that share approximately the same baseline.
+  if(!anchors.length) {
+    const words=(data.words||[]).filter(w=>w?.bbox).sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0);
+    const rows=[];
+    for(const word of words) {
+      let row=rows.find(r=>Math.abs(r.y-word.bbox.y0)<Math.max(14,(word.bbox.y1-word.bbox.y0)*0.65));
+      if(!row){row={y:word.bbox.y0,x:word.bbox.x0,words:[]};rows.push(row);}
+      row.words.push(word);
+    }
+    for(const row of rows) {
+      row.words.sort((a,b)=>a.bbox.x0-b.bbox.x0);
+      const text=normalizeOcrText(row.words.map(w=>w.text).join(" "));
+      if(/\\bILAC\\s*ADI\\b/.test(text)&&row.x<imageWidth*0.45)addAnchor(row.y);
     }
   }
-  return [...new Set(anchors)].sort((a,b)=>a-b);
+  return anchors.sort((a,b)=>a-b).filter((y,i,list)=>i===0||y-list[i-1]>12);
 }
 function parseMedicineCrop(text) {
   const lines=String(text||"").split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean);
-  const joined=lines.join(" ");
-  const normalized=normalizeOcrText(joined);
-  const nameMatch=joined.match(/İ?la[cç]?\\s+Ad[ıi]\\s+(.+?)(?=\\s+Re[cç]ete\\s+Tarihi|$)/i);
-  let name=nameMatch?nameMatch[1].replace(/[vV][vV]$/,"").trim():"";
-  if (!name) {
-    const header=lines.find(line=>/ILAC\\s+ADI/.test(normalizeOcrText(line)));
-    if(header) name=header.replace(/^.*?ILAC\\s+ADI\\s*/i,"").trim();
+  let name="",prescriptionDate="",prescribedEndDate="";
+  const datePattern=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/;
+  for(const line of lines) {
+    const normalized=normalizeOcrText(line);
+    const date=line.match(datePattern)?.[0]?.replace(/[/-]/g,".")||"";
+    if(!name && /\\bILAC\\s*ADI\\b/.test(normalized)) {
+      name=line.replace(/^.*?İ?la[cç]?\\s*Ad[ıi]?\\s*/i,"").trim();
+      if(!name) name=line.replace(/^.*?ILAC\\s*ADI\\s*/i,"").trim();
+      name=name.replace(/\\s+[vV]$/,"").trim();
+    }
+    if(date && normalized.includes("RECETE") && normalized.includes("TARIHI")) prescriptionDate=date;
+    if(date && normalized.includes("DOZ") && normalized.includes("BITIS") && normalized.includes("TARIHI")) prescribedEndDate=date;
   }
-  const datePattern=/\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}\\b/g;
-  let prescriptionDate="",prescribedEndDate="";
-  for(const line of lines){
-    const n=normalizeOcrText(line), dates=line.match(datePattern)||[];
-    if(n.includes("RECETE") && n.includes("TARIHI") && dates.length) prescriptionDate=dates[0].replace(/[/-]/g,".");
-    else if(n.includes("DOZ") && n.includes("BITIS") && n.includes("TARIHI") && dates.length) prescribedEndDate=dates[0].replace(/[/-]/g,".");
-  }
-  if(!name && !prescriptionDate && !prescribedEndDate) return null;
+  if(!name&&!prescriptionDate&&!prescribedEndDate)return null;
   return {name:name.replace(/\\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
 }
 function showReview() {
@@ -221,7 +230,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("./sw.js?v=5",{updateViaCache:"none"});await registration.update();}
+    try {const registration=await navigator.serviceWorker.register("./sw.js?v=6",{updateViaCache:"none"});await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
