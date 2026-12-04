@@ -205,7 +205,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register("./sw.js?v=3",{updateViaCache:"none"});await registration.update();}
+    try {const registration=await navigator.serviceWorker.register("./sw.js?v=4",{updateViaCache:"none"});await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
