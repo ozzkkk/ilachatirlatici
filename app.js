@@ -15,7 +15,7 @@ window.addEventListener("beforeinstallprompt", event => {
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   if (installButton) installButton.classList.add("hidden");
-  $("status").textContent = "İlaç Takip uygulaması başarıyla yüklendi.";
+  $("status").textContent = "Chrome kurulum işlemini tamamladı. Kurulum türünü Android uygulama listesi ve simge üzerinden doğrulayın.";
 });
 if (installButton) installButton.addEventListener("click", async () => {
   if (!deferredInstallPrompt) {
@@ -527,7 +527,7 @@ $("pasteImage").addEventListener("click",async()=>{
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=16",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
+    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=17",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }
