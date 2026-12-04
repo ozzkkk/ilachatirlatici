@@ -517,12 +517,46 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
+const APP_BUILD = "2026.12.04.1";
+const APP_BUILD_KEY = "ilac-takip-app-build-v1";
+function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
+  const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
+  if (!notice || !messageNode || !action) return;
+  messageNode.textContent = message;
+  action.textContent = actionLabel;
+  action.onclick = () => {
+    try { localStorage.setItem(APP_BUILD_KEY, APP_BUILD); } catch {}
+    notice.classList.add("hidden");
+    if (reloadOnClick) window.location.reload();
+  };
+  notice.classList.remove("hidden");
+}
+function checkAppBuildNotice() {
+  let previous = "";
+  try { previous = localStorage.getItem(APP_BUILD_KEY) || ""; } catch {}
+  if (previous && previous !== APP_BUILD) showAppUpdateNotice("İlaç Takip güncellendi.", "Tamam", false);
+  try { localStorage.setItem(APP_BUILD_KEY, APP_BUILD); } catch {}
+}
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=18",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
-    catch(error){console.warn("Service Worker güncellenemedi",error);}
+  navigator.serviceWorker.addEventListener("message", event => {
+    if (event.data?.type === "APP_UPDATE_READY") {
+      showAppUpdateNotice("Yeni sürüm hazır. Değişiklikleri görmek için uygulamayı yenileyin.", "Şimdi yenile", true);
+    }
+  });
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register(
+        new URL("./sw.js?v=19", document.baseURI).href,
+        { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
+      );
+      notificationRegistration = registration;
+      await registration.update();
+    } catch (error) {
+      console.warn("Service Worker güncellenemedi", error);
+    }
   });
 }
+checkAppBuildNotice();
 render();
 setupNotificationPermissionPrompt();
 checkMedicineAlerts();
