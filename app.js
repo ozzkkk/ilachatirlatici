@@ -366,18 +366,27 @@ function findMedicineAnchors(data, imageWidth) {
 }
 function parseMedicineCrop(text) {
   const lines=String(text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  let name="",prescriptionDate="",prescribedEndDate="";
+  let name="",prescriptionDate="",prescribedEndDate="",expectName=false,expectPrescription=false,expectEnd=false;
   const datePattern=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/;
   for(const line of lines) {
     const normalized=normalizeOcrText(line);
     const date=line.match(datePattern)?.[0]?.replace(/[/-]/g,".")||"";
-    if(!name && /\bILAC\s*ADI\b/.test(normalized)) {
-      name=line.replace(/^.*?İ?la[cç]?\s*Ad[ıi]?\s*/i,"").trim();
-      if(!name) name=line.replace(/^.*?ILAC\s*ADI\s*/i,"").trim();
-      name=name.replace(/\s+[vV]$/,"").trim();
+    if(/\bILAC\s*ADI\b/.test(normalized)) {
+      const match=line.match(/(?:İlaç|Ilac|ILAC)\s*(?:Adı|Adi|ADI)\s*/i);
+      name=(match?line.slice(match.index+match[0].length):"").trim();
+      if(!name)expectName=true;
+      expectName=false;
+    } else if(expectName && !date && !/RECETE|TARIHI|DOZ|BITIS/.test(normalized)) {
+      name=line;expectName=false;
     }
-    if(date && normalized.includes("RECETE") && normalized.includes("TARIHI")) prescriptionDate=date;
-    if(date && normalized.includes("DOZ") && normalized.includes("BITIS") && normalized.includes("TARIHI")) prescribedEndDate=date;
+    if(normalized.includes("RECETE")&&normalized.includes("TARIHI")) {
+      if(date)prescriptionDate=date;else expectPrescription=true;
+    } else if(normalized.includes("DOZ")&&normalized.includes("BITIS")&&normalized.includes("TARIHI")) {
+      if(date)prescribedEndDate=date;else expectEnd=true;
+    } else if(date) {
+      if(expectPrescription&&!prescriptionDate){prescriptionDate=date;expectPrescription=false;}
+      else if(expectEnd&&!prescribedEndDate){prescribedEndDate=date;expectEnd=false;}
+    }
   }
   if(!name&&!prescriptionDate&&!prescribedEndDate)return null;
   return {name:name.replace(/\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
@@ -407,9 +416,11 @@ $("saveReview").addEventListener("click",()=>{
   save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" ilaç kaydedildi.";
 });
 async function createOcrWorker() {
-  return Tesseract.createWorker("tur+eng",1,{logger:m=>{
+  const worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
     if(m.status==="recognizing text")$("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
   }});
+  await worker.setParameters({tessedit_pageseg_mode:"6"});
+  return worker;
 }
 async function extractMedicinesFromCanvas(canvas,worker) {
   const full=await worker.recognize(canvas),anchors=findMedicineAnchors(full.data,canvas.width),found=[];
