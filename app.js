@@ -594,7 +594,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=21", document.baseURI).href,
+        new URL("./sw.js?v=22", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
@@ -606,8 +606,6 @@ if ("serviceWorker" in navigator) {
 }
 checkAppBuildNotice();
 render();
-window.setTimeout(() => $("appSplash")?.classList.add("is-leaving"), 1250);
-window.setTimeout(() => $("appSplash")?.remove(), 1650);
 setupNotificationPermissionPrompt();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
