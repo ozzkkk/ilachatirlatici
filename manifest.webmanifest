@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "İlaç Takip",
   "short_name": "İlaç Takip",
   "description": "İlaç listesi, reçete tarihleri, stok ve bitiş hatırlatıcıları",
@@ -7,12 +8,10 @@
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone"
-  ],
   "orientation": "any",
   "background_color": "#f5f6f8",
   "theme_color": "#f5f6f8",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icons/icon-192.png",

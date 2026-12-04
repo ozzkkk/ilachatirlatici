@@ -1,5 +1,5 @@
-const CACHE="ilac-hatirlatici-shell-v6";
-const ASSETS=["./","./index.html","./styles.css?v=11","./app.js?v=11","./manifest.webmanifest?v=11","./icons/icon-192.png","./icons/icon-512.png"];
+const CACHE="ilac-hatirlatici-shell-v7";
+const ASSETS=["./","./index.html","./styles.css?v=12","./app.js?v=12","./manifest.webmanifest?v=12","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));
   self.skipWaiting();
