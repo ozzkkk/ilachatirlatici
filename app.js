@@ -4,9 +4,12 @@ const $ = id => document.getElementById(id);
 
 let deferredInstallPrompt = null;
 const installButton = $("installApp");
+const isInstalled = () => window.matchMedia("(display-mode: standalone)").matches ||
+  window.matchMedia("(display-mode: fullscreen)").matches || window.navigator.standalone === true;
+if (installButton && isInstalled()) installButton.classList.add("hidden");
 window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
+  if (isInstalled()) return;
+  event.preventDefault(); deferredInstallPrompt = event;
   if (installButton) installButton.classList.remove("hidden");
 });
 window.addEventListener("appinstalled", () => {
@@ -16,22 +19,18 @@ window.addEventListener("appinstalled", () => {
 });
 if (installButton) installButton.addEventListener("click", async () => {
   if (!deferredInstallPrompt) {
-    $("status").textContent = "Chrome henüz gerçek uygulama kurulum istemi sunmadı. Kısayol oluşturma seçeneğini kullanmayın.";
+    $("status").textContent = "Bu tarayıcı şu anda gerçek uygulama kurulum istemi sunmuyor. Chrome menüsündeki Yükle seçeneğini kullanın.";
     return;
   }
-  const promptEvent = deferredInstallPrompt;
-  deferredInstallPrompt = null;
+  const promptEvent = deferredInstallPrompt; deferredInstallPrompt = null;
+  installButton.classList.add("hidden");
   try {
     await promptEvent.prompt();
     const choice = await promptEvent.userChoice;
     $("status").textContent = choice?.outcome === "accepted"
-      ? "Uygulama yükleniyor…"
+      ? "Kurulum isteği kabul edildi. Android ana ekranındaki İlaç Takip simgesinden açabilirsiniz."
       : "Uygulama kurulumu iptal edildi.";
-  } catch (error) {
-    $("status").textContent = "Kurulum başlatılamadı: " + (error.message || error);
-  } finally {
-    installButton.classList.add("hidden");
-  }
+  } catch (error) { $("status").textContent = "Kurulum başlatılamadı: " + (error.message || error); }
 });
 
 const STORE = "ilac-hatirlatici-v1";
@@ -44,16 +43,48 @@ let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
 const PAGE_SIZE = 10;
-
-try { medicines = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { medicines = []; }
-const save = () => { localStorage.setItem(STORE, JSON.stringify(medicines)); render(); checkMedicineAlerts(); };
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random()));
-const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const todayKey = () => {
+  const d=new Date();
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+};
+function parseDateValue(value) {
+  if(value instanceof Date&&!Number.isNaN(value.getTime()))return new Date(value.getFullYear(),value.getMonth(),value.getDate());
+  const s=String(value??"").trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,day;
+  if(m){y=+m[1];mo=+m[2];day=+m[3];}
+  else {m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(!m)return null;day=+m[1];mo=+m[2];y=+m[3];}
+  const d=new Date(y,mo-1,day);
+  return d.getFullYear()===y&&d.getMonth()===mo-1&&d.getDate()===day?d:null;
+}
+function dateKeyFrom(d) {return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 const fmt = d => d ? [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join(".") : "—";
+const normalizeMedicine = m => ({
+  ...m,id:m.id||(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())),
+  name:String(m.name||"").trim(),prescriptionDate:String(m.prescriptionDate||""),
+  prescribedEndDate:String(m.prescribedEndDate||""),
+  stock:Number.isFinite(Number(m.stock))?Math.max(0,Number(m.stock)):0,
+  dailyUse:Number.isFinite(Number(m.dailyUse))?Math.max(0,Number(m.dailyUse)):0,
+  stockUpdatedAt:parseDateValue(m.stockUpdatedAt)?dateKeyFrom(parseDateValue(m.stockUpdatedAt)):todayKey(),
+  archived:Boolean(m.archived)
+});
+try {
+  const stored=JSON.parse(localStorage.getItem(STORE)||"[]");
+  medicines=Array.isArray(stored)?stored.filter(m=>m&&typeof m==="object").map(normalizeMedicine):[];
+} catch {medicines=[];}
+const save=()=>{
+  try {localStorage.setItem(STORE,JSON.stringify(medicines));}
+  catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
+  render();checkMedicineAlerts();
+};
+const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function actualEnd(m) {
-  const stock = Number(m.stock), daily = Number(m.dailyUse);
-  if (!(stock > 0 && daily > 0)) return null;
-  const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+Math.ceil(stock/daily)-1); return d;
+  const stock=Number(m.stock),daily=Number(m.dailyUse);
+  if(!Number.isFinite(stock)||!Number.isFinite(daily)||daily<=0)return null;
+  const start=parseDateValue(m.stockUpdatedAt)||parseDateValue(todayKey());
+  const d=new Date(start.getFullYear(),start.getMonth(),start.getDate());
+  d.setDate(d.getDate()+Math.ceil(Math.max(0,stock)/daily)-1);
+  return d;
 }
 function dateKey(date) {
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
@@ -65,10 +96,8 @@ function daysUntil(date) {
 }
 function activeMedicineAlerts() {
   return medicines.filter(m=>!m.archived).map(m=>{
-    const end=actualEnd(m);
-    if(!end)return null;
-    const days=daysUntil(end);
-    return days>=0&&days<=3?{medicine:m,end,days}:null;
+    const end=actualEnd(m);if(!end)return null;
+    const days=daysUntil(end);return days<=3?{medicine:m,end,days}:null;
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
 }
 const NOTIFICATION_PROMPT_KEY = "ilac-notification-permission-asked-v1";
@@ -115,40 +144,38 @@ function setupNotificationPermissionPrompt() {
 }
 async function sendMedicineNotification(alert) {
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
-  const title=alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
-  const body=alert.medicine.name+" ilacınızın tahmini bitiş tarihi "+fmt(alert.end)+". Eczaneden temin etmeyi planlayın.";
+  const title=alert.days<0?"İlaç stok tahmini sona erdi":alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
+  const timing=alert.days<0?Math.abs(alert.days)+" gün önce":alert.days===0?"bugün":alert.days+" gün içinde";
+  const body=alert.medicine.name+" ilacınızın tahmini stok bitişi "+timing+" ("+fmt(alert.end)+"). Eczaneden temin etmeyi planlayın.";
   try {
     if("serviceWorker" in navigator) {
       const registration=notificationRegistration||await navigator.serviceWorker.ready;
       notificationRegistration=registration;
       await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),data:{url:"./"}});
-    } else {
-      new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
-    }
+    } else new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
     return true;
-  } catch(error) { console.warn("İlaç bildirimi gösterilemedi:",error); return false; }
+  } catch(error) {console.warn("İlaç bildirimi gösterilemedi:",error);return false;}
 }
+let alertCheckRunning=false;
 async function checkMedicineAlerts() {
-  const alerts=activeMedicineAlerts();
-  const panel=$("medicineAlerts");
-  if(panel) {
-    panel.innerHTML="";
-    panel.classList.toggle("hidden",alerts.length===0);
-    alerts.forEach(alert=>{
-      const item=document.createElement("div"); item.className="medicine-alert";
-      const message=alert.days===0?"tahmini bitiş tarihi bugün.":alert.days===1?"tahmini bitişine 1 gün kaldı.":"tahmini bitişine "+alert.days+" gün kaldı.";
-      item.textContent=alert.medicine.name+" ilacınızın "+message+" Eczaneden temin etmeyi unutmayın.";
-      panel.append(item);
-    });
-  }
-  let sent={};
-  try { sent=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}"); } catch { sent={}; }
-  for(const alert of alerts) {
-    const key=dateKey(alert.end);
-    if(sent[alert.medicine.id]===key)continue;
-    if(await sendMedicineNotification(alert)) sent[alert.medicine.id]=key;
-  }
-  try { localStorage.setItem(ALERT_STORE,JSON.stringify(sent)); } catch(error) { console.warn("Bildirim durumu kaydedilemedi:",error); }
+  if(alertCheckRunning)return;alertCheckRunning=true;
+  try {
+    const alerts=activeMedicineAlerts(),panel=$("medicineAlerts");
+    if(panel) {
+      panel.innerHTML="";panel.classList.toggle("hidden",alerts.length===0);
+      alerts.forEach(alert=>{
+        const item=document.createElement("div");item.className="medicine-alert";
+        const message=alert.days<0?"stok tahmini "+Math.abs(alert.days)+" gün önce sona erdi.":alert.days===0?"tahmini bitiş tarihi bugün.":alert.days===1?"tahmini bitişine 1 gün kaldı.":"tahmini bitişine "+alert.days+" gün kaldı.";
+        item.textContent=alert.medicine.name+" ilacınızın "+message+" Eczaneden temin etmeyi unutmayın.";panel.append(item);
+      });
+    }
+    let sent={};
+    try {const v=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))sent=v;}catch{sent={};}
+    for(const alert of alerts) {
+      const key=dateKey(alert.end);if(sent[alert.medicine.id]===key)continue;
+      if(await sendMedicineNotification(alert)){sent[alert.medicine.id]=key;try{localStorage.setItem(ALERT_STORE,JSON.stringify(sent));}catch{}}
+    }
+  } finally {alertCheckRunning=false;}
 }
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
@@ -228,9 +255,7 @@ $("archiveView").addEventListener("click", () => {
   showingArchive = !showingArchive;
   currentPage = 1;
   selectedIds.clear();
-  $("selectAll").checked = false;
-  $("sectionTitleText")?.replaceChildren();
-  render();
+  $("selectAll").checked = false;render();
 });
 $("bulkDelete").addEventListener("click", () => {
   const chosen = medicines.filter(m => selectedIds.has(m.id));
@@ -252,16 +277,12 @@ $("bulkArchive").addEventListener("click", () => {
   $("status").textContent = chosen.length+(nextArchived?" ilaç arşive kaldırıldı.":" ilaç arşivden çıkarıldı.");
 });
 function openMedicine(id = null) {
-  editingId = id;
-  const m = medicines.find(x => x.id === id) || {name:"",prescriptionDate:"",prescribedEndDate:"",stock:0,dailyUse:0};
-  const form = $("medicineForm");
-  form.elements.name.value = m.name;
-  form.elements.prescriptionDate.value = m.prescriptionDate;
-  form.elements.prescribedEndDate.value = m.prescribedEndDate;
-  form.elements.stock.value = m.stock;
-  form.elements.dailyUse.value = m.dailyUse;
-  $("dialogTitle").textContent = id ? "İlaç bilgilerini düzenle" : "İlaç ekle";
-  $("medicineDialog").showModal();
+  editingId=id;
+  const m=medicines.find(x=>x.id===id)||{name:"",prescriptionDate:"",prescribedEndDate:"",stock:0,dailyUse:0};
+  const form=$("medicineForm");
+  form.elements.name.value=m.name;form.elements.prescriptionDate.value=m.prescriptionDate;
+  form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
+  $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
 function hideAddMenu() {
   $("addMenu").classList.add("hidden");
@@ -286,21 +307,30 @@ $("cancelMedicine").addEventListener("click", () => {
 $("medicineDialog").addEventListener("click", event => {
   if (event.target === $("medicineDialog")) $("medicineDialog").close();
 });
-$("medicineForm").addEventListener("submit", event => {
-  if (event.submitter && event.submitter.value !== "save") return;
+$("medicineForm").addEventListener("submit",event=>{
+  if(event.submitter&&event.submitter.value!=="save")return;
   event.preventDefault();
-  const form = event.currentTarget;
-  const data = {
-    name: form.elements.name.value.trim(),
-    prescriptionDate: form.elements.prescriptionDate.value.trim(),
-    prescribedEndDate: form.elements.prescribedEndDate.value.trim(),
-    stock: Number(form.elements.stock.value),
-    dailyUse: Number(form.elements.dailyUse.value)
+  const form=event.currentTarget,data={
+    name:form.elements.name.value.trim(),prescriptionDate:form.elements.prescriptionDate.value.trim(),
+    prescribedEndDate:form.elements.prescribedEndDate.value.trim(),
+    stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value)
   };
-  if (!data.name) { form.elements.name.focus(); return; }
-  if (editingId) medicines = medicines.map(m => m.id === editingId ? {...m,...data} : m);
-  else medicines.push({id:uid(),...data});
-  save(); $("medicineDialog").close(); form.reset(); editingId = null;
+  if(!data.name){form.elements.name.focus();return;}
+  for(const [label,value] of [["Reçete tarihi",data.prescriptionDate],["Doz bitiş tarihi",data.prescribedEndDate]]) {
+    if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. GG.AA.YYYY biçiminde girin.";return;}
+  }
+  if(!Number.isFinite(data.stock)||data.stock<0||!Number.isFinite(data.dailyUse)||data.dailyUse<0){
+    $("status").textContent="Mevcut miktar ve günlük kullanım sıfır veya daha büyük olmalıdır.";return;
+  }
+  const old=medicines.find(m=>m.id===editingId);
+  if(old){
+    const changed=Number(old.stock)!==data.stock||Number(old.dailyUse)!==data.dailyUse;
+    medicines=medicines.map(m=>m.id===editingId?{...m,...data,stockUpdatedAt:changed?todayKey():(m.stockUpdatedAt||todayKey())}:m);
+  } else {
+    medicines.push({id:uid(),...data,stockUpdatedAt:todayKey(),archived:false});
+    showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
+  }
+  save();$("medicineDialog").close();form.reset();editingId=null;
 });
 function normalizeOcrText(value) {
   return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
@@ -349,108 +379,141 @@ function parseMedicineCrop(text) {
   return {name:name.replace(/\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
 }
 function showReview() {
-  $("review").classList.remove("hidden");
-  $("ocrCount").textContent=pending.length+" kayıt";
-  $("reviewRows").innerHTML="";
+  $("review").classList.remove("hidden");$("ocrCount").textContent=pending.length+" kayıt";$("reviewRows").innerHTML="";
   pending.forEach((m,i)=>{
-    const item=document.createElement("div"); item.className="ocr-row";
-    const missing=[];
-    if(!m.name) missing.push("ilaç adı");
-    if(!m.prescriptionDate) missing.push("reçete tarihi");
-    if(!m.prescribedEndDate) missing.push("doz bitiş tarihi");
-    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label>'+(missing.length?'<p class="hint ocr-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
+    const item=document.createElement("div");item.className="ocr-row";const missing=[];
+    if(!m.name)missing.push("ilaç adı");if(!m.prescriptionDate)missing.push("reçete tarihi");if(!m.prescribedEndDate)missing.push("doz bitiş tarihi");
+    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label><label>Mevcut miktar<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="stock" value="'+esc(m.stock??0)+'"></label><label>Günlük kullanım<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="dailyUse" value="'+esc(m.dailyUse??0)+'"></label>'+(missing.length?'<p class="hint ocr-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
     $("reviewRows").append(item);
   });
 }
 $("reviewRows").addEventListener("input",event=>{
-  const el=event.target; if(el.dataset.i!==undefined) pending[Number(el.dataset.i)][el.dataset.k]=el.value;
+  const el=event.target;if(el.dataset.i!==undefined){const i=Number(el.dataset.i),k=el.dataset.k;pending[i][k]=["stock","dailyUse"].includes(k)?Number(el.value):el.value;}
 });
 $("cancelReview").addEventListener("click",()=>{$("review").classList.add("hidden");pending=[];});
 $("saveReview").addEventListener("click",()=>{
-  const valid=pending.filter(m=>m.name.trim());
+  const valid=pending.filter(m=>String(m.name||"").trim());
   if(!valid.length){$("status").textContent="Kaydetmek için en az bir ilaç adı gerekli.";return;}
-  valid.forEach(m=>medicines.push({id:uid(),name:m.name.trim(),prescriptionDate:m.prescriptionDate.trim(),prescribedEndDate:m.prescribedEndDate.trim(),stock:0,dailyUse:0}));
-  save(); pending=[]; $("review").classList.add("hidden"); $("status").textContent=valid.length+" ilaç kaydedildi.";
+  for(const m of valid){
+    for(const [label,value] of [["Reçete tarihi",m.prescriptionDate],["Doz bitiş tarihi",m.prescribedEndDate]])if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. OCR satırlarını kontrol edin.";return;}
+    if(!Number.isFinite(Number(m.stock))||Number(m.stock)<0||!Number.isFinite(Number(m.dailyUse))||Number(m.dailyUse)<0){$("status").textContent="Miktar alanlarında geçersiz değer var.";return;}
+  }
+  valid.forEach(m=>medicines.push({id:uid(),name:String(m.name).trim(),prescriptionDate:String(m.prescriptionDate||"").trim(),prescribedEndDate:String(m.prescribedEndDate||"").trim(),stock:Number(m.stock)||0,dailyUse:Number(m.dailyUse)||0,stockUpdatedAt:todayKey(),archived:false}));
+  showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
+  save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" ilaç kaydedildi.";
 });
+async function createOcrWorker() {
+  return Tesseract.createWorker("tur+eng",1,{logger:m=>{
+    if(m.status==="recognizing text")$("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
+  }});
+}
+async function extractMedicinesFromCanvas(canvas,worker) {
+  const full=await worker.recognize(canvas),anchors=findMedicineAnchors(full.data,canvas.width),found=[];
+  for(let i=0;i<anchors.length;i++){
+    const top=Math.max(0,anchors[i]),bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):canvas.height;
+    const crop=document.createElement("canvas");crop.width=canvas.width*2;crop.height=Math.max(1,(bottom-top)*2);
+    const ctx=crop.getContext("2d");if(!ctx)throw new Error("Satır kırpma alanı oluşturulamadı.");
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(canvas,0,top,canvas.width,bottom-top,0,0,crop.width,crop.height);
+    const result=await worker.recognize(crop),parsed=parseMedicineCrop(result.data.text);
+    if(parsed)found.push({...parsed,stock:0,dailyUse:0});
+    $("status").textContent="İlaç satırları okunuyor: "+(i+1)+"/"+anchors.length;
+  }
+  return {anchors:anchors.length,medicines:found};
+}
+function resizeCanvasFromImage(image,maxDimension=2600) {
+  const scale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("Görsel işleme alanı oluşturulamadı.");
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas;
+}
+async function finishImport(found,label) {
+  pending=found;
+  if(!pending.length){$("review").classList.add("hidden");$("status").textContent=label+" içinde ilaç kayıtları bulunamadı. Tam ekran ve net görüntü veya başlık satırlı Excel dosyası deneyin.";return;}
+  showReview();
+  const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
+  $("status").textContent=pending.length+" ilaç kaydı bulundu"+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
+}
 async function recognizeImage(file) {
   $("status").textContent="Görsel hazırlanıyor; ilaç satırları ayrı ayrı incelenecek…";
-  if (!window.Tesseract) {$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  let worker,objectUrl;
-  try {
-    // Tesseract.js tarayıcı sürümüne File/Blob veya ImageBitmap yerine
-    // HTMLCanvasElement veriyoruz; bu, 'Error attempting to read image' hatasını önler.
-    objectUrl=URL.createObjectURL(file);
-    const image=new Image();
-    image.decoding="async";
-    await new Promise((resolve,reject)=>{
-      image.onload=resolve;
-      image.onerror=()=>reject(new Error("Görsel tarayıcıda açılamadı. PNG veya JPG olarak tekrar deneyin."));
-      image.src=objectUrl;
-    });
-    const sourceCanvas=document.createElement("canvas");
-    sourceCanvas.width=image.naturalWidth;
-    sourceCanvas.height=image.naturalHeight;
-    const sourceCtx=sourceCanvas.getContext("2d",{willReadFrequently:true});
-    if(!sourceCtx) throw new Error("Görsel işleme alanı oluşturulamadı.");
-    sourceCtx.drawImage(image,0,0);
-    worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
-      if(m.status==="recognizing text") $("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
-    }});
-    await worker.setParameters({tessedit_pageseg_mode:"6"});
-    const full=await worker.recognize(sourceCanvas);
-    const anchors=findMedicineAnchors(full.data,sourceCanvas.width);
-    if(!anchors.length) {
-      $("status").textContent="Görsel okunabildi ancak 'İlaç Adı' satır başlıkları bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";
-      return;
+  if(!window.Tesseract){$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
+  let worker,objectUrl;pending=[];$("review").classList.add("hidden");
+  try{
+    objectUrl=URL.createObjectURL(file);const image=new Image();image.decoding="async";
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Görsel açılamadı. PNG veya JPG olarak tekrar deneyin."));image.src=objectUrl;});
+    worker=await createOcrWorker();const result=await extractMedicinesFromCanvas(resizeCanvasFromImage(image),worker);
+    if(!result.anchors){$("status").textContent="Görselde 'İlaç Adı' satır başlıkları bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";return;}
+    await finishImport(result.medicines,"Görsel");
+  }catch(error){console.error("Image OCR failed:",error);$("status").textContent="OCR hatası: "+(error.message||error);}
+  finally{if(worker)try{await worker.terminate();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);}
+}
+async function recognizePdf(file) {
+  if(!window.pdfjsLib){$("status").textContent="PDF okuyucu yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
+  if(!window.Tesseract){$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
+  let worker,pdf;pending=[];$("review").classList.add("hidden");$("status").textContent="PDF açılıyor…";
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+    if(pdf.numPages>30)throw new Error("PDF en fazla 30 sayfa olabilir. İlaç listesinin bulunduğu sayfaları ayrı yükleyin.");
+    worker=await createOcrWorker();const all=[];
+    for(let n=1;n<=pdf.numPages;n++){
+      $("status").textContent="PDF sayfası okunuyor: "+n+"/"+pdf.numPages;
+      const page=await pdf.getPage(n),base=page.getViewport({scale:1});
+      const viewport=page.getViewport({scale:Math.min(2.6,Math.max(1.8,2200/base.height))});
+      const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});await page.render({canvasContext:ctx,viewport}).promise;
+      const result=await extractMedicinesFromCanvas(canvas,worker);all.push(...result.medicines);
     }
-    pending=[];
-    for(let i=0;i<anchors.length;i++) {
-      const top=Math.max(0,anchors[i]);
-      const bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):sourceCanvas.height;
-      const cropCanvas=document.createElement("canvas");
-      cropCanvas.width=sourceCanvas.width*2;
-      cropCanvas.height=Math.max(1,(bottom-top)*2);
-      const cropCtx=cropCanvas.getContext("2d");
-      if(!cropCtx) throw new Error("Satır kırpma alanı oluşturulamadı.");
-      cropCtx.imageSmoothingEnabled=true;
-      cropCtx.imageSmoothingQuality="high";
-      cropCtx.drawImage(sourceCanvas,0,top,sourceCanvas.width,bottom-top,0,0,cropCanvas.width,cropCanvas.height);
-      const rowResult=await worker.recognize(cropCanvas);
-      const parsed=parseMedicineCrop(rowResult.data.text);
-      if(parsed) pending.push(parsed);
-      $("status").textContent="İlaç satırları okunuyor: "+(i+1)+"/"+anchors.length;
+    await finishImport(all,"PDF");
+  }catch(error){console.error("PDF import failed:",error);$("status").textContent="PDF aktarma hatası: "+(error.message||error);}
+  finally{if(worker)try{await worker.terminate();}catch{}if(pdf)try{await pdf.destroy();}catch{}}
+}
+function spreadsheetCellDate(value) {
+  if(value instanceof Date)return fmt(value);
+  if(typeof value==="number"&&window.XLSX){const d=XLSX.SSF.parse_date_code(value);if(d)return [String(d.d).padStart(2,"0"),String(d.m).padStart(2,"0"),d.y].join(".");}
+  return String(value??"").trim();
+}
+async function importSpreadsheet(file) {
+  if(!window.XLSX){$("status").textContent="Excel okuyucu yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
+  pending=[];$("review").classList.add("hidden");$("status").textContent="Excel tablosu okunuyor…";
+  try{
+    const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}),sheet=workbook.Sheets[workbook.SheetNames[0]];
+    if(!sheet)throw new Error("Dosyada çalışma sayfası bulunamadı.");
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
+    const headerIndex=rows.findIndex(row=>row.some(cell=>/ILAC\s*(ADI|ISMI)/.test(normalizeOcrText(cell))));
+    const headers=(rows[headerIndex>=0?headerIndex:0]||[]).map(normalizeOcrText);
+    const findHeader=re=>headers.findIndex(h=>re.test(h));
+    let nameCol=findHeader(/ILAC\s*(ADI|ISMI)|^ILAC$/),prescriptionCol=findHeader(/RECETE.*TARIHI/),endCol=findHeader(/DOZ.*BITIS.*TARIHI|DOZ.*BITIS/),stockCol=findHeader(/MEVCUT.*MIKTAR|STOK/),dailyCol=findHeader(/GUNLUK.*KULLANIM|GUNLUK.*DOZ/);
+    if(nameCol<0){if(headerIndex>=0)throw new Error("'İlaç Adı' sütunu bulunamadı.");nameCol=0;prescriptionCol=1;endCol=2;stockCol=3;dailyCol=4;}
+    const first=headerIndex>=0?headerIndex+1:1,imported=[];
+    for(const row of rows.slice(first)){
+      const name=String(row[nameCol]??"").trim();if(!name)continue;
+      imported.push({name,prescriptionDate:prescriptionCol>=0?spreadsheetCellDate(row[prescriptionCol]):"",prescribedEndDate:endCol>=0?spreadsheetCellDate(row[endCol]):"",stock:stockCol>=0?Number(row[stockCol])||0:0,dailyUse:dailyCol>=0?Number(row[dailyCol])||0:0});
     }
-    if(!pending.length) {
-      $("status").textContent=anchors.length+" ilaç başlığı bulundu ancak satır bilgileri çözümlenemedi. Daha net bir görsel deneyin.";
-      return;
-    }
-    showReview();
-    const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
-    $("status").textContent=anchors.length+" ilaç satırı bulundu; "+pending.length+" kayıt hazır."+(incomplete?" "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"");
-  } catch(error) {
-    console.error("OCR image processing failed:",error);
-    $("status").textContent="OCR hatası: "+(error.message||error);
-  } finally {
-    if(worker) await worker.terminate();
-    if(objectUrl) URL.revokeObjectURL(objectUrl);
-  }
+    await finishImport(imported,"Excel dosyası");
+  }catch(error){console.error("Spreadsheet import failed:",error);$("status").textContent="Excel aktarma hatası: "+(error.message||error);}
 }
 $("fileInput").addEventListener("change",async event=>{
-  hideAddMenu(); const file=event.target.files[0]; if(!file)return;
-  if(file.type==="application/pdf") {$("status").textContent="PDF OCR henüz etkin değil. PDF sayfasını JPG/PNG olarak dışa aktarıp yükleyin.";event.target.value="";return;}
-  await recognizeImage(file); event.target.value="";
+  hideAddMenu();const file=event.target.files[0];if(!file)return;
+  const name=file.name.toLowerCase();
+  if(file.type==="application/pdf"||name.endsWith(".pdf"))await recognizePdf(file);
+  else if(/\.(xlsx|xls|csv)$/.test(name)||/spreadsheet|excel|csv/.test(file.type))await importSpreadsheet(file);
+  else if(file.type.startsWith("image/")||/\.(png|jpe?g|webp|bmp)$/.test(name))await recognizeImage(file);
+  else $("status").textContent="Desteklenen dosyalar: PNG, JPG, WEBP, PDF, XLSX, XLS ve CSV.";
+  event.target.value="";
 });
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
-  try {
+  try{
+    if(!navigator.clipboard?.read)throw new Error("Bu tarayıcı panodan görsel okumayı desteklemiyor.");
     const items=await navigator.clipboard.read();
     for(const item of items){const type=item.types.find(t=>t.startsWith("image/"));if(type){await recognizeImage(await item.getType(type));return;}}
     $("status").textContent="Panoda görsel bulunamadı.";
-  } catch(error) {$("status").textContent="Pano erişimi için tarayıcı izni gerekir.";}
+  }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load",async()=>{
-    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=14",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
+    try {const registration=await navigator.serviceWorker.register(new URL("./sw.js?v=15",document.baseURI).href,{scope:new URL("./",document.baseURI).pathname,updateViaCache:"none"});notificationRegistration=registration;await registration.update();}
     catch(error){console.warn("Service Worker güncellenemedi",error);}
   });
 }

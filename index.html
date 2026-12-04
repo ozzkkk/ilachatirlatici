@@ -9,10 +9,13 @@
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=14">
+  <link rel="stylesheet" href="./styles.css?v=15">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="./app.js?v=14" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="./app.js?v=15" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -25,7 +28,7 @@
       <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
       <div id="addMenu" class="add-menu hidden">
         <button id="manualAdd" type="button">Manuel</button>
-        <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf"></label>
+        <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
         <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
       </div>
       </div>
@@ -71,6 +74,6 @@
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
-  <footer>Veriler bu tarayıcıda saklanır. Uyarılar uygulama açıkken veya yeniden açıldığında kontrol edilir; uygulama kapalıyken zamanlanmış bildirim henüz desteklenmez.</footer>
+  <footer>Veriler bu cihazın tarayıcısında saklanır. Stok uyarıları uygulama açıkken kontrol edilir; uygulama kapalıyken zamanlanmış bildirim için sunucu tabanlı anlık bildirim altyapısı gerekir.</footer>
 </body>
 </html>

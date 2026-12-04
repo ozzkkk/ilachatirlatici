@@ -1,11 +1,11 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v9";
+const CACHE = "ilac-takip-shell-v10";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./styles.css?v=14",
-  "./app.js?v=14",
+  "./styles.css?v=15",
+  "./app.js?v=15",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);

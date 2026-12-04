@@ -1,23 +1,24 @@
-# İlaç Hatırlatıcı PWA
+# İlaç Takip PWA
 
-Türkçe reçete/ilaç listesi ekranlarından ilaç adı, reçete tarihi ve doz bitiş tarihini OCR ile okumayı amaçlayan ilk PWA sürümü.
+Türkçe ilaç listesi ekranlarından ilaç adı, reçete tarihi ve doz bitiş tarihini okuyup stok takibi yapmaya yönelik mobil PWA.
 
 ## Yayınlama
-GitHub Pages için Settings → Pages bölümünde Deploy from a branch seçip `main` ve `/(root)` seçin.
+GitHub Pages için Settings → Pages bölümünde Deploy from a branch seçip \`main\` ve \`/(root)\` seçin.
 
-## İlk sürüm
-- İlaç listesi ekranına yakın dikey liste görünümü
-- Görsel yükleme ve pano görseli OCR
-- Tesseract.js Türkçe + İngilizce tanıma
-- OCR sonuçlarını düzenleme ve onaylama
-- Elle ilaç ekleme/düzenleme
-- Mevcut stok ve günlük kullanımdan fiili stok bitişi tahmini
-- CSV dışa aktarma (Excel ile açılabilir)
-- PWA manifesti ve temel çevrimdışı kabuk
+## Özellikler
+- Mobil uyumlu 10 kayıt/sayfa ilaç listesi; toplu seçim, silme ve arşiv
+- Manuel ilaç ekleme/düzenleme
+- PNG, JPG, WEBP görselleri ve panodan görüntü OCR
+- Çok sayfalı PDF içe aktarma (PDF.js + Tesseract.js)
+- XLSX, XLS ve CSV içe aktarma; Türkçe sütun başlıklarını eşleme
+- OCR ve tablo sonuçlarını düzenleyip onaylama
+- Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
+- Fiili stok bitişinden 3 gün önce bildirim; uygulama açıkken düzenli kontrol
+- PWA manifesti ve çevrimdışı uygulama kabuğu
 
 ## Sınırlamalar
-- PDF dosyalarının doğrudan sayfa OCR'si henüz ekli değil; ilk aşamada PDF sayfasını PNG/JPG olarak dışa aktarıp yükleyin.
-- OCR sonucu kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Ekranda kesilmiş ilaç adları tahminle tamamlanmaz.
-- Stok hesabı yalnızca girilen miktar ve günlük kullanım temelinde tahmindir; reçete/tedavi talimatı değildir.
-- Bu sürümde bulut, hesap, Push API ve zamanlanmış arka plan bildirimi henüz etkin değildir.
-- Tesseract dil verisi CDN'den indirilir; ilk OCR için internet bağlantısı gerekir.
+- Veriler cihazın/tarayıcının yerel depolamasında tutulur; cihazlar arası senkronizasyon ve otomatik bulut yedeği yoktur.
+- Uygulama kapalıyken tam zamanında bildirim için Push API ve sunucu tarafı zamanlama gerekir; bu statik GitHub Pages sürümünde etkin değildir.
+- İlk OCR/PDF/Excel kullanımı için ilgili CDN kütüphanelerinin indirilmesi gerekir.
+- OCR sonucu kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Kesilmiş ilaç adları otomatik tamamlanmaz.
+- Stok bitiş tarihi, girilen mevcut miktar ve günlük kullanım üzerinden yapılan tahmindir; tıbbi doz önerisi değildir.
