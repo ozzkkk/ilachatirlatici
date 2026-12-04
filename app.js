@@ -565,7 +565,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.04.3";
+const APP_BUILD = "2026.12.04.4";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -594,7 +594,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=20", document.baseURI).href,
+        new URL("./sw.js?v=21", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
@@ -606,6 +606,8 @@ if ("serviceWorker" in navigator) {
 }
 checkAppBuildNotice();
 render();
+window.setTimeout(() => $("appSplash")?.classList.add("is-leaving"), 1250);
+window.setTimeout(() => $("appSplash")?.remove(), 1650);
 setupNotificationPermissionPrompt();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
