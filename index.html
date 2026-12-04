@@ -13,23 +13,21 @@
 </head>
 <body>
   <header class="topbar">
-    <span class="back" aria-hidden="true">‹</span>
     <strong>İlaç Kullanım Takip Sistemi</strong>
     <span class="star" aria-hidden="true">★</span>
   </header>
   <nav class="toolbar">
-    <button id="showAll" class="secondary">Tüm İlaçlar Listesi</button>
-    <button id="addMedicine" class="secondary">İlaç Ekle</button>
+    <div class="add-menu-wrap">
+      <button id="addMedicine" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
+      <div id="addMenu" class="add-menu hidden">
+        <button id="manualAdd" type="button">Manuel</button>
+        <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf"></label>
+        <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
+      </div>
+    </div>
   </nav>
   <main>
     <section class="section-title"><h1>İlaç Listesi</h1></section>
-    <section class="actions">
-      <label class="upload secondary">Görsel / PDF ile aktar
-        <input id="fileInput" type="file" accept="image/*,.pdf,application/pdf">
-      </label>
-      <button id="pasteImage" class="secondary">Panodan görsel yapıştır</button>
-      <button id="exportCsv" class="secondary">Excel uyumlu CSV indir</button>
-    </section>
     <p id="status" class="status" role="status">Reçete ekranı görüntüsü veya ilaç listesini yükleyerek başlayın.</p>
     <section id="review" class="review hidden">
       <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
@@ -48,7 +46,7 @@
       <label>Mevcut miktar (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
       <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
       <p class="hint">Fiili bitiş tarihi, mevcut miktar ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
-      <div class="review-actions"><button value="cancel" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
+      <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
   <footer>Veriler bu tarayıcıda saklanır. Bu ilk sürümde bulut senkronizasyonu ve arka plan bildirimi etkin değildir.</footer>
