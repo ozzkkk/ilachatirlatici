@@ -38,23 +38,47 @@ function activeMedicineAlerts() {
     return days>=0&&days<=3?{medicine:m,end,days}:null;
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
 }
-function updateNotificationButton() {
-  const button=$("enableNotifications");
-  if(!button)return;
+const NOTIFICATION_PROMPT_KEY = "ilac-notification-permission-asked-v1";
+function setupNotificationPermissionPrompt() {
+  const dialog=$("notificationPermissionDialog");
+  const allow=$("allowNotificationPermission");
+  const skip=$("skipNotificationPermission");
+  if(!dialog||!allow||!skip)return;
   if(!("Notification" in window)) {
-    button.textContent="Bildirim desteklenmiyor";
-    button.disabled=true;
-  } else if(Notification.permission==="granted") {
-    button.textContent="Bildirimler açık";
-    button.disabled=true;
-  } else if(Notification.permission==="denied") {
-    button.textContent="Bildirim izni engellendi";
-    button.disabled=true;
-    button.title="Bildirim iznini tarayıcı ayarlarından açabilirsiniz.";
-  } else {
-    button.textContent="Bildirimleri aç";
-    button.disabled=false;
+    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
+    return;
   }
+  if(Notification.permission!=="default") {
+    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
+    return;
+  }
+  try { if(localStorage.getItem(NOTIFICATION_PROMPT_KEY)==="1")return; }
+  catch { return; }
+  if(typeof dialog.showModal!=="function")return;
+  dialog.showModal();
+  skip.addEventListener("click",()=>{
+    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
+    dialog.close();
+  },{once:true});
+  allow.addEventListener("click",async()=>{
+    // Store the attempt first: even if the native prompt is dismissed,
+    // the app will not ask again on the next launch on this browser.
+    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
+    dialog.close();
+    try {
+      const permission=await Notification.requestPermission();
+      if(permission==="granted") {
+        if("serviceWorker" in navigator)notificationRegistration=await navigator.serviceWorker.ready;
+        $("status").textContent="Bildirim izni verildi. İlaç bitiş uyarıları etkinleştirildi.";
+        checkMedicineAlerts();
+      } else {
+        $("status").textContent="Bildirim izni verilmedi. İlaç uyarılarını uygulama içinde görebilirsiniz.";
+      }
+    } catch(error) {
+      console.warn("Bildirim izni alınamadı:",error);
+      $("status").textContent="Bildirim izni alınamadı. Uyarıları uygulama içinde görebilirsiniz.";
+    }
+  },{once:true});
 }
 async function sendMedicineNotification(alert) {
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
@@ -93,22 +117,6 @@ async function checkMedicineAlerts() {
   }
   try { localStorage.setItem(ALERT_STORE,JSON.stringify(sent)); } catch(error) { console.warn("Bildirim durumu kaydedilemedi:",error); }
 }
-$("enableNotifications").addEventListener("click",async()=>{
-  if(!("Notification" in window))return;
-  try {
-    const permission=await Notification.requestPermission();
-    updateNotificationButton();
-    if(permission==="granted") {
-      if("serviceWorker" in navigator) notificationRegistration=await navigator.serviceWorker.ready;
-      $("status").textContent="Bildirim izni verildi. İlaç bitiş uyarıları etkinleştirildi.";
-      checkMedicineAlerts();
-    } else {
-      $("status").textContent="Bildirim izni verilmedi. Uyarıları uygulama içinde görebilirsiniz.";
-    }
-  } catch(error) {
-    $("status").textContent="Bildirim izni alınamadı: "+(error.message||error);
-  }
-});
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
@@ -414,7 +422,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 render();
-updateNotificationButton();
+setupNotificationPermissionPrompt();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkMedicineAlerts();});
