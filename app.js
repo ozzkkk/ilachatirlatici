@@ -57,20 +57,21 @@ function updateNotificationButton() {
   }
 }
 async function sendMedicineNotification(alert) {
-  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  if(!("Notification" in window)||Notification.permission!=="granted")return false;
   const title=alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
   const body=alert.medicine.name+" ilacınızın tahmini bitiş tarihi "+fmt(alert.end)+". Eczaneden temin etmeyi planlayın.";
   try {
     if("serviceWorker" in navigator) {
       const registration=notificationRegistration||await navigator.serviceWorker.ready;
       notificationRegistration=registration;
-      await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),icon:"./icons/icon-192.png",data:{url:"./"}});
+      await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),data:{url:"./"}});
     } else {
       new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
     }
-  } catch(error) { console.warn("İlaç bildirimi gösterilemedi:",error); }
+    return true;
+  } catch(error) { console.warn("İlaç bildirimi gösterilemedi:",error); return false; }
 }
-function checkMedicineAlerts() {
+async function checkMedicineAlerts() {
   const alerts=activeMedicineAlerts();
   const panel=$("medicineAlerts");
   if(panel) {
@@ -85,12 +86,11 @@ function checkMedicineAlerts() {
   }
   let sent={};
   try { sent=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}"); } catch { sent={}; }
-  alerts.forEach(alert=>{
+  for(const alert of alerts) {
     const key=dateKey(alert.end);
-    if(sent[alert.medicine.id]===key)return;
-    sent[alert.medicine.id]=key;
-    sendMedicineNotification(alert);
-  });
+    if(sent[alert.medicine.id]===key)continue;
+    if(await sendMedicineNotification(alert)) sent[alert.medicine.id]=key;
+  }
   try { localStorage.setItem(ALERT_STORE,JSON.stringify(sent)); } catch(error) { console.warn("Bildirim durumu kaydedilemedi:",error); }
 }
 $("enableNotifications").addEventListener("click",async()=>{
