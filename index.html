@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=24" defer></script>
+  <script src="./app.js?v=25" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -40,7 +40,7 @@
   </nav>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
-    <section class="section-title"><label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label><label class="sort-control"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Fiili doz bitiş tarihi</option></select></label><h1>İlaç Listesi</h1></section>
+    <section class="section-title"><label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label><label class="sort-control"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Mevcut doz bitiş tarihi</option></select></label><h1>İlaç Listesi</h1></section>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
     <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
     <section id="review" class="review hidden">
