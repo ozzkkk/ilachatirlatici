@@ -57,3 +57,8 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .section-title .sort-control{margin-right:auto}
 .section-title h1{margin:4px 0 4px auto;white-space:nowrap}
 @media(max-width:560px){.section-title{justify-content:flex-start;gap:9px}.section-title .sort-control{margin-right:auto}.section-title .sort-control select{max-width:160px}.section-title h1{margin-left:auto;font-size:20px}}
+
+.medicine-title-toggle{display:block;width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;margin:0 0 10px}
+.medicine-title-toggle:focus-visible,.expand:focus-visible{outline:2px solid #16845d;outline-offset:3px;border-radius:4px}
+.expand[aria-expanded="true"]{transform:rotate(180deg)}
+.stock-line{color:#28734e}
