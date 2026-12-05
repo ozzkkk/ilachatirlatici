@@ -1,5 +1,5 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v19";
+const CACHE = "ilac-takip-shell-v20";
 let hadPreviousWorker = false;
 const ASSETS = [
   "./",
