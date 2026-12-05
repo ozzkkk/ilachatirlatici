@@ -237,8 +237,10 @@ function render() {
       if(opening){details.classList.remove("hidden");expandedMedicineId=m.id;row.querySelector(".expand").setAttribute("aria-expanded","true");row.querySelector(".medicine-title-toggle").setAttribute("aria-expanded","true");}
       else expandedMedicineId=null;
     };
-    row.querySelector(".medicine-title-toggle").addEventListener("click",toggleDetails);
-    row.querySelector(".expand").addEventListener("click",toggleDetails);
+    row.querySelector(".row-head").addEventListener("click",event=>{
+      if(event.target.closest(".medicine-select")) return;
+      toggleDetails();
+    });
     row.querySelector(".medicine-check").addEventListener("change", event => {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
@@ -609,7 +611,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.05.2";
+const APP_BUILD = "2026.12.05.3";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -638,7 +640,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=24", document.baseURI).href,
+        new URL("./sw.js?v=25", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
