@@ -12,6 +12,7 @@ let editingId = null;
 let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
+let sortKey = "";
 const PAGE_SIZE = 10;
 const todayKey = () => {
   const d=new Date();
@@ -156,6 +157,16 @@ async function checkMedicineAlerts() {
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
+  if (sortKey) {
+    const dateForSort = m => sortKey === "actualEnd" ? actualEnd(m) : parseDateValue(m[sortKey]);
+    visible.sort((a,b) => {
+      const da=dateForSort(a), db=dateForSort(b);
+      if(!da&&!db)return 0;
+      if(!da)return 1;
+      if(!db)return -1;
+      return da.getTime()-db.getTime();
+    });
+  }
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -226,6 +237,11 @@ $("selectAll").addEventListener("change", event => {
   const pageItems=visible.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
   if(event.target.checked) pageItems.forEach(m => selectedIds.add(m.id));
   else pageItems.forEach(m => selectedIds.delete(m.id));
+  render();
+});
+$("sortMedicines").addEventListener("change", event => {
+  sortKey = event.target.value;
+  currentPage = 1;
   render();
 });
 $("archiveView").addEventListener("click", () => {
@@ -565,7 +581,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.04.4";
+const APP_BUILD = "2026.12.05.1";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -594,7 +610,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=22", document.baseURI).href,
+        new URL("./sw.js?v=23", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
