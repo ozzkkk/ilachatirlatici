@@ -49,3 +49,11 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .sort-control select{max-width:190px;min-width:0;padding:9px 28px 9px 10px;border:1px solid #d5d7da;border-radius:8px;background:#fff;color:#333;font-size:14px;font-weight:500}
 .select-all-wrap{width:22px;height:24px;justify-content:center}
 @media(max-width:560px){.sort-control{margin-left:0}.sort-control select{max-width:175px;padding:8px 22px 8px 8px;font-size:13px}}
+
+
+/* Put date sorting in the open space beside the medicine-list heading. */
+.section-title{display:flex;align-items:center;gap:12px;min-height:58px}
+.section-title .select-all-wrap{position:static;transform:none;flex:0 0 22px;margin:0}
+.section-title .sort-control{margin-right:auto}
+.section-title h1{margin:4px 0 4px auto;white-space:nowrap}
+@media(max-width:560px){.section-title{justify-content:flex-start;gap:9px}.section-title .sort-control{margin-right:auto}.section-title .sort-control select{max-width:160px}.section-title h1{margin-left:auto;font-size:20px}}
