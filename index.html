@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=25" defer></script>
+  <script src="./app.js?v=26" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -69,9 +69,9 @@
       <label>İlaç adı<input name="name" required maxlength="180"></label>
       <label>Reçete tarihi<input name="prescriptionDate" placeholder="GG.AA.YYYY"></label>
       <label>Doz bitiş tarihi<input name="prescribedEndDate" placeholder="GG.AA.YYYY"></label>
-      <label>Mevcut miktar (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
+      <label>Mevcut ilaç miktarı (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
       <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
-      <p class="hint">Fiili bitiş tarihi, mevcut miktar ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
+      <p class="hint">Mevcut doz bitiş tarihi, mevcut ilaç miktarı ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
