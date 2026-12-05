@@ -13,6 +13,7 @@ let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
 let sortKey = "";
+let expandedMedicineId = null;
 const PAGE_SIZE = 10;
 const todayKey = () => {
   const d=new Date();
@@ -53,6 +54,25 @@ const save=()=>{
 };
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function reconcileStock() {
+  const now=new Date(),today=todayKey(),minuteOfDay=now.getHours()*60+now.getMinutes();
+  let changed=false;
+  medicines=medicines.map(m=>{
+    const daily=Number(m.dailyUse)||0,stock=Number(m.stock)||0;
+    if(daily<=0||stock<=0)return m;
+    const last=parseDateValue(m.stockUpdatedAt)||parseDateValue(today),current=parseDateValue(today);
+    const elapsed=Math.max(0,Math.round((Date.UTC(current.getFullYear(),current.getMonth(),current.getDate())-Date.UTC(last.getFullYear(),last.getMonth(),last.getDate()))/86400000)+(minuteOfDay>=1439?1:0));
+    if(!elapsed)return m;
+    changed=true;
+    return {...m,stock:Math.max(0,Number((stock-elapsed*daily).toFixed(4))),stockUpdatedAt:today};
+  });
+  if(changed){try{localStorage.setItem(STORE,JSON.stringify(medicines));}catch(error){console.warn("Stok güncellenemedi:",error);}}
+}
+function scheduleStockDeduction() {
+  const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,0,0);
+  if(now>=next)next.setDate(next.getDate()+1);
+  window.setTimeout(()=>{reconcileStock();render();checkMedicineAlerts();scheduleStockDeduction();},Math.max(1000,next-now));
+}
 function actualEnd(m) {
   const stock=Number(m.stock),daily=Number(m.dailyUse);
   if(!Number.isFinite(stock)||!Number.isFinite(daily)||daily<=0)return null;
@@ -207,14 +227,22 @@ function render() {
   }
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
-    const actual = actualEnd(m);
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title">İlaç Adı　'+esc(m.name)+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Fiili Doz Bitiş Tarihi　'+fmt(actual)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları">⌄</button></div><div class="details hidden"><div><span>Mevcut miktar</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
+    const toggleDetails=()=>{
+      const opening=details.classList.contains("hidden");
+      document.querySelectorAll(".medicine-row .details").forEach(el=>el.classList.add("hidden"));
+      document.querySelectorAll(".medicine-row .expand,.medicine-title-toggle").forEach(el=>el.setAttribute("aria-expanded","false"));
+      if(opening){details.classList.remove("hidden");expandedMedicineId=m.id;row.querySelector(".expand").setAttribute("aria-expanded","true");row.querySelector(".medicine-title-toggle").setAttribute("aria-expanded","true");}
+      else expandedMedicineId=null;
+    };
+    row.querySelector(".medicine-title-toggle").addEventListener("click",toggleDetails);
+    row.querySelector(".expand").addEventListener("click",toggleDetails);
     row.querySelector(".medicine-check").addEventListener("change", event => {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
-    row.querySelector(".expand").addEventListener("click", () => details.classList.toggle("hidden"));
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
     if (showingArchive) {
       row.querySelector(".restore").addEventListener("click", () => {
@@ -581,7 +609,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.05.1";
+const APP_BUILD = "2026.12.05.2";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -610,7 +638,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=23", document.baseURI).href,
+        new URL("./sw.js?v=24", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
@@ -621,7 +649,9 @@ if ("serviceWorker" in navigator) {
   });
 }
 checkAppBuildNotice();
+reconcileStock();
 render();
+scheduleStockDeduction();
 setupNotificationPermissionPrompt();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
