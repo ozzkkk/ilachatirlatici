@@ -655,6 +655,6 @@ scheduleStockDeduction();
 setupNotificationPermissionPrompt();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkMedicineAlerts();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();}});
 window.setInterval(checkMedicineAlerts,60000);
 })();
