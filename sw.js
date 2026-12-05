@@ -1,11 +1,11 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v20";
+const CACHE = "ilac-takip-shell-v21";
 let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=3",
-  "./styles.css?v=21",
+  "./styles.css?v=22",
   "./app.js?v=24",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
