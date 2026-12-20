@@ -16,12 +16,14 @@ jobs:
         with:
           node-version: 20
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: node --check ilachatirlatici/app.js
       - name: Validate manifest, PNG files, assets and DOM references
         run: |
           node --input-type=commonjs <<'NODE'
           const fs = require('node:fs');
-          const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+          const path = require('node:path');
+          const appDir = 'ilachatirlatici';
+          const manifest = JSON.parse(fs.readFileSync(path.join(appDir, 'manifest.webmanifest'), 'utf8'));
           if (manifest.display !== 'standalone') throw new Error('PWA display must be standalone');
           if (!manifest.id || !manifest.start_url || !manifest.scope) throw new Error('PWA identity/start/scope missing');
           const origin = 'https://ozzkkk.github.io';
@@ -31,7 +33,7 @@ jobs:
           for (const expected of ['192x192', '512x512']) {
             const icon = (manifest.icons || []).find(item => item.sizes === expected && item.purpose !== 'maskable');
             if (!icon) throw new Error('Missing install icon size ' + expected);
-            const file = icon.src.replace(/^\.\//, '');
+            const file = path.join(appDir, icon.src.replace(/^\.\//, ''));
             const data = fs.readFileSync(file);
             if (data.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new Error('Invalid PNG signature: ' + file);
             let offset = 8, foundEnd = false;
@@ -44,8 +46,8 @@ jobs:
             }
             if (!foundEnd || offset !== data.length) throw new Error('Incomplete PNG: ' + file);
           }
-          const html = fs.readFileSync('index.html', 'utf8');
-          const app = fs.readFileSync('app.js', 'utf8');
+          const html = fs.readFileSync(path.join(appDir, 'index.html'), 'utf8');
+          const app = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
           const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
           const missing = [...new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]).filter(id => !ids.has(id)))];
           if (missing.length) throw new Error('Missing HTML IDs: ' + missing.join(', '));
@@ -57,11 +59,13 @@ jobs:
           }
           const appVersion = html.match(/app\.js\?v=(\d+)/)?.[1];
           const cssVersion = html.match(/styles\.css\?v=(\d+)/)?.[1];
-          const sw = fs.readFileSync('sw.js', 'utf8');
+          const sw = fs.readFileSync(path.join(appDir, 'sw.js'), 'utf8');
           if (!appVersion || !sw.includes('app.js?v=' + appVersion)) throw new Error('Service worker app.js cache version mismatch');
           if (!cssVersion || !sw.includes('styles.css?v=' + cssVersion)) throw new Error('Service worker CSS cache version mismatch');
-          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest']) {
-            if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
+          for (const file of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest']) {
+            if (!fs.existsSync(path.join(appDir, file))) throw new Error('Missing required file: ' + file);
           }
-          console.log('PWA manifest, PNG structure, icons, cache versions and DOM references are valid.');
+          const assetlinks = JSON.parse(fs.readFileSync('.well-known/assetlinks.json', 'utf8'));
+          if (!Array.isArray(assetlinks)) throw new Error('Digital Asset Links must be a JSON array');
+          console.log('PWA manifest, PNG structure, icons, cache versions, DOM references and assetlinks JSON are valid.');
           NODE

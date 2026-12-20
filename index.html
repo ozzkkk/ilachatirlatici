@@ -2,83 +2,13 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6f8">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=/ilachatirlatici/">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=3">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=23">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=28" defer></script>
+  <link rel="canonical" href="https://ozzkkk.github.io/ilachatirlatici/">
 </head>
 <body>
-  <header class="topbar">
-    <strong>İlaç Takip</strong>
-    
-  </header>
-  <nav class="toolbar">
-    <div class="toolbar-actions">
-      <div class="add-menu-wrap">
-      <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
-      <div id="addMenu" class="add-menu hidden">
-        <button id="manualAdd" type="button">Manuel</button>
-        <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
-        <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
-        <hr class="menu-separator" role="separator">
-        <button id="exportBackup" type="button">Yedek indir</button>
-        <button id="importBackupButton" type="button">Yedekten geri yükle</button>
-      </div>
-      </div>
-      <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
-      <button id="bulkArchive" type="button" class="secondary" disabled>Arşive kaldır</button>
-      
-      <button id="archiveView" type="button" class="secondary">Arşiv (0)</button>
-      <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
-    </div>
-  </nav>
-  <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
-  <main>
-    <section class="section-title"><label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label><label class="sort-control"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Mevcut doz bitiş tarihi</option></select></label><h1>İlaç Listesi</h1></section>
-    <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
-    <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
-    <section id="review" class="review hidden">
-      <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
-      <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>
-      <div id="reviewRows"></div>
-      <div class="review-actions"><button id="cancelReview" class="secondary">Vazgeç</button><button id="saveReview" class="primary">Onayla ve kaydet</button></div>
-    </section>
-    <section id="medicineList" class="medicine-list"></section>
-    <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
-  </main>
-  <dialog id="notificationPermissionDialog" aria-labelledby="notificationPermissionTitle">
-    <div class="notification-prompt">
-      <h2 id="notificationPermissionTitle">İlaç hatırlatıcı bildirimleri</h2>
-      <p>İlaçlarınızın tahmini bitiş tarihinden 3 gün önce bildirim alabilmek için bildirim izni verin.</p>
-      <p class="hint">Bu soru bu tarayıcıda yalnızca bir kez gösterilir. Daha sonra cihaz ayarlarından bildirimleri yönetebilirsiniz.</p>
-      <div class="review-actions">
-        <button id="skipNotificationPermission" type="button" class="secondary">Şimdi değil</button>
-        <button id="allowNotificationPermission" type="button" class="primary">İzin ver</button>
-      </div>
-    </div>
-  </dialog>
-  <dialog id="medicineDialog">
-    <form method="dialog" id="medicineForm">
-      <h2 id="dialogTitle">İlaç ekle</h2>
-      <label>İlaç adı<input name="name" required maxlength="180"></label>
-      <label>Reçete tarihi<input name="prescriptionDate" placeholder="GG.AA.YYYY"></label>
-      <label>Doz bitiş tarihi<input name="prescribedEndDate" placeholder="GG.AA.YYYY"></label>
-      <label>Mevcut ilaç miktarı (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
-      <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
-      <p class="hint">Mevcut doz bitiş tarihi, mevcut ilaç miktarı ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
-      <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
-    </form>
-  </dialog>
-  <footer>Veriler bu cihazın tarayıcısında saklanır. Stok uyarıları uygulama açıkken kontrol edilir; uygulama kapalıyken zamanlanmış bildirim için sunucu tabanlı anlık bildirim altyapısı gerekir.</footer>
+  <p><a href="/ilachatirlatici/">İlaç Takip uygulamasını aç</a></p>
+  <script>window.location.replace("/ilachatirlatici/");</script>
 </body>
 </html>
