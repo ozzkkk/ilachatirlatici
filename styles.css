@@ -62,3 +62,6 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .medicine-title-toggle:focus-visible,.expand:focus-visible{outline:2px solid #16845d;outline-offset:3px;border-radius:4px}
 .expand[aria-expanded="true"]{transform:rotate(180deg)}
 .stock-line{color:#28734e}
+
+/* Backup and restore controls */
+@media(max-width:560px){.toolbar-actions #exportBackup,.toolbar-actions #importBackupButton{flex:1 1 auto}}

@@ -52,6 +52,84 @@ const save=()=>{
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
   render();checkMedicineAlerts();setupNotificationPermissionPrompt();
 };
+const BACKUP_FORMAT = "ilac-takip-backup";
+const BACKUP_VERSION = 1;
+function downloadBackup() {
+  try {
+    const payload = {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      app: "İlaç Takip",
+      exportedAt: new Date().toISOString(),
+      medicines: medicines.map(m => ({...m}))
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ilac-takip-yedek-" + todayKey() + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $("status").textContent = medicines.length + " ilaç kaydı yedek dosyasına aktarıldı. Dosyanın indirildiğini kontrol edin.";
+  } catch(error) {
+    $("status").textContent = "Yedek oluşturulamadı: " + (error.message || error);
+  }
+}
+function validateBackup(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Yedek dosyasının biçimi geçersiz.");
+  if (data.format !== BACKUP_FORMAT || data.version !== BACKUP_VERSION) throw new Error("Bu dosya desteklenen İlaç Takip yedek biçiminde değil.");
+  if (!Array.isArray(data.medicines)) throw new Error("Yedek dosyasında ilaç listesi bulunamadı.");
+  if (data.medicines.length > 10000) throw new Error("Yedek dosyasında izin verilenden fazla kayıt var.");
+  const ids = new Set();
+  const restored = data.medicines.map((m, index) => {
+    if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error((index+1) + ". kayıt geçersiz.");
+    if (typeof m.name !== "string" || !m.name.trim()) throw new Error((index+1) + ". kaydın ilaç adı eksik.");
+    if (m.id != null && (typeof m.id !== "string" || !m.id.trim())) throw new Error((index+1) + ". kaydın kimliği geçersiz.");
+    const id = m.id || "backup-" + index;
+    if (ids.has(id)) throw new Error("Yedekte yinelenen kayıt kimliği bulundu: " + id);
+    ids.add(id);
+    for (const field of ["stock","dailyUse"]) {
+      if (m[field] != null && (!Number.isFinite(Number(m[field])) || Number(m[field]) < 0)) {
+        throw new Error((index+1) + ". kaydın " + field + " değeri geçersiz.");
+      }
+    }
+    return normalizeMedicine({...m, id});
+  });
+  return restored;
+}
+async function restoreBackupFile(file) {
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    $("status").textContent = "Yedek dosyası 10 MB sınırını aşıyor.";
+    return;
+  }
+  try {
+    const data = JSON.parse(await file.text());
+    const restored = validateBackup(data);
+    const accepted = window.confirm(
+      restored.length + " ilaç kaydı yedekten yüklenecek. Mevcut listedeki " +
+      medicines.length + " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
+    );
+    if (!accepted) return;
+    const serialized = JSON.stringify(restored);
+    // Persist first; keep the in-memory list untouched if browser storage rejects the write.
+    localStorage.setItem(STORE, serialized);
+    medicines = restored;
+    try { localStorage.removeItem(ALERT_STORE); } catch {}
+    selectedIds.clear();
+    currentPage = 1;
+    showingArchive = false;
+    render();
+    checkMedicineAlerts();
+    $("status").textContent = restored.length + " ilaç kaydı yedekten geri yüklendi.";
+  } catch(error) {
+    $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
+  } finally {
+    $("backupFileInput").value = "";
+  }
+}
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function reconcileStock() {
@@ -602,6 +680,9 @@ $("fileInput").addEventListener("change",async event=>{
   else $("status").textContent="Desteklenen dosyalar: PNG, JPG, WEBP, PDF, XLSX, XLS ve CSV.";
   event.target.value="";
 });
+$("exportBackup").addEventListener("click", downloadBackup);
+$("importBackupButton").addEventListener("click", () => $("backupFileInput").click());
+$("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
   try{
@@ -611,7 +692,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.05.3";
+const APP_BUILD = "2026.12.20.1";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -640,7 +721,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=25", document.baseURI).href,
+        new URL("./sw.js?v=26", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;
