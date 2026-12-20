@@ -30,14 +30,15 @@
         <button id="manualAdd" type="button">Manuel</button>
         <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
         <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
+        <hr class="menu-separator" role="separator">
+        <button id="exportBackup" type="button">Yedek indir</button>
+        <button id="importBackupButton" type="button">Yedekten geri yükle</button>
       </div>
       </div>
       <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
       <button id="bulkArchive" type="button" class="secondary" disabled>Arşive kaldır</button>
       
       <button id="archiveView" type="button" class="secondary">Arşiv (0)</button>
-      <button id="exportBackup" type="button" class="secondary">Yedek indir</button>
-      <button id="importBackupButton" type="button" class="secondary">Yedekten geri yükle</button>
       <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
     </div>
   </nav>

@@ -63,5 +63,5 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .expand[aria-expanded="true"]{transform:rotate(180deg)}
 .stock-line{color:#28734e}
 
-/* Backup and restore controls */
-@media(max-width:560px){.toolbar-actions #exportBackup,.toolbar-actions #importBackupButton{flex:1 1 auto}}
+/* Backup and restore actions are grouped inside the add menu. */
+.menu-separator{height:1px;margin:5px 7px;background:#e4e6e8;flex:0 0 auto}
