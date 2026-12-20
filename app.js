@@ -680,8 +680,8 @@ $("fileInput").addEventListener("change",async event=>{
   else $("status").textContent="Desteklenen dosyalar: PNG, JPG, WEBP, PDF, XLSX, XLS ve CSV.";
   event.target.value="";
 });
-$("exportBackup").addEventListener("click", downloadBackup);
-$("importBackupButton").addEventListener("click", () => $("backupFileInput").click());
+$("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
+$("importBackupButton").addEventListener("click", () => { hideAddMenu(); $("backupFileInput").click(); });
 $("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
@@ -692,7 +692,7 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.20.1";
+const APP_BUILD = "2026.12.20.2";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
@@ -721,7 +721,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=26", document.baseURI).href,
+        new URL("./sw.js?v=27", document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;

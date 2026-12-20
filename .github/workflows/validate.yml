@@ -49,6 +49,10 @@ jobs:
           const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
           const missing = [...new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]).filter(id => !ids.has(id)))];
           if (missing.length) throw new Error('Missing HTML IDs: ' + missing.join(', '));
+          const addMenu = html.match(/<div id="addMenu"[^>]*>([\\s\\S]*?)<\\/div>/)?.[1] || '';
+          for (const id of ['exportBackup', 'importBackupButton']) {
+            if (!new RegExp('id="' + id + '"').test(addMenu)) throw new Error(id + ' must be inside the İlaç Ekle menu');
+          }
           const appVersion = html.match(/app\.js\?v=(\d+)/)?.[1];
           const cssVersion = html.match(/styles\.css\?v=(\d+)/)?.[1];
           const sw = fs.readFileSync('sw.js', 'utf8');
