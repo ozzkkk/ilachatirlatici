@@ -4,6 +4,11 @@ const $ = id => document.getElementById(id);
 
 const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
+// Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
+// Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
+const APP_BUILD = "2026.12.24.1";
+const APP_BUILD_KEY = "ilac-takip-app-build-v1";
+const DAY_MS = 86400000;
 let notificationRegistration = null;
 let medicines = [];
 let pending = [];
@@ -132,17 +137,39 @@ async function restoreBackupFile(file) {
 }
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function dayDiff(fromKey, toKey) {
+  const from=parseDateValue(fromKey), to=parseDateValue(toKey);
+  if(!from||!to) return 0;
+  return Math.round((Date.UTC(to.getFullYear(),to.getMonth(),to.getDate())-Date.UTC(from.getFullYear(),from.getMonth(),from.getDate()))/DAY_MS);
+}
+function addDaysToKey(key, days) {
+  const d=parseDateValue(key);
+  if(!d) return key;
+  d.setDate(d.getDate()+days);
+  return dateKeyFrom(d);
+}
+// Stok düşümü günde en fazla bir kez uygulanır.
+// stockUpdatedAt "stok bakiyesinin hangi güne kadar sayıldığını" tutar; gün sonu (23:59 ve
+// sonrası) o günün dozu da düşülüp işaret bir sonraki güne taşınır. Böylece aynı gün içinde
+// tekrar tekrar tetiklenen kontrol (zamanlayıcı, focus, visibilitychange) stoğu ikinci kez
+// azaltmaz; bu yüzden işaret geçmişte değil, sayılan günün ertesi olarak yazılır.
 function reconcileStock() {
-  const now=new Date(),today=todayKey(),minuteOfDay=now.getHours()*60+now.getMinutes();
+  const now=new Date(),today=todayKey(),endOfDay=now.getHours()*60+now.getMinutes()>=1439;
   let changed=false;
   medicines=medicines.map(m=>{
     const daily=Number(m.dailyUse)||0,stock=Number(m.stock)||0;
     if(daily<=0||stock<=0)return m;
-    const last=parseDateValue(m.stockUpdatedAt)||parseDateValue(today),current=parseDateValue(today);
-    const elapsed=Math.max(0,Math.round((Date.UTC(current.getFullYear(),current.getMonth(),current.getDate())-Date.UTC(last.getFullYear(),last.getMonth(),last.getDate()))/86400000)+(minuteOfDay>=1439?1:0));
-    if(!elapsed)return m;
+    const lastKey=parseDateValue(m.stockUpdatedAt)?dateKeyFrom(parseDateValue(m.stockUpdatedAt)):today;
+    let elapsed=dayDiff(lastKey,today);
+    // Negatif fark: bu gün zaten sayılmış (işaret ileri taşınmış) — tekrar düşme.
+    if(elapsed<0)return m;
+    if(elapsed===0) {
+      // Gün henüz bitmediyse bugünün dozu düşülmez; 23:59'dan sonra düşülür ve gün kapatılır.
+      if(!endOfDay)return m;
+      elapsed=1;
+    }
     changed=true;
-    return {...m,stock:Math.max(0,Number((stock-elapsed*daily).toFixed(4))),stockUpdatedAt:today};
+    return {...m,stock:Math.max(0,Number((stock-elapsed*daily).toFixed(4))),stockUpdatedAt:addDaysToKey(lastKey,elapsed)};
   });
   if(changed){try{localStorage.setItem(STORE,JSON.stringify(medicines));}catch(error){console.warn("Stok güncellenemedi:",error);}}
 }
@@ -465,6 +492,9 @@ $("medicineForm").addEventListener("submit",event=>{
 function normalizeOcrText(value) {
   return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
 }
+// DİKKAT: data.lines / data.words alanları Tesseract.js v5 API'sidir. v6+ yalnızca
+// data.blocks döndürdüğü için index.html'deki sürüm 5.1.1 olarak sabitlenmiştir;
+// yükseltme yapılacaksa bu fonksiyon blocks yapısına göre yeniden yazılmalıdır.
 function findMedicineAnchors(data, imageWidth) {
   const anchors=[];
   const addAnchor=(y)=>{if(Number.isFinite(y)&&y>=0)anchors.push(Math.max(0,Math.round(y-10)));};
@@ -692,8 +722,6 @@ $("pasteImage").addEventListener("click",async()=>{
     $("status").textContent="Panoda görsel bulunamadı.";
   }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
 });
-const APP_BUILD = "2026.12.20.2";
-const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
   if (!notice || !messageNode || !action) return;
@@ -721,7 +749,7 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
     try {
       const registration = await navigator.serviceWorker.register(
-        new URL("./sw.js?v=27", document.baseURI).href,
+        new URL("./sw.js?v=" + APP_BUILD, document.baseURI).href,
         { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }
       );
       notificationRegistration = registration;

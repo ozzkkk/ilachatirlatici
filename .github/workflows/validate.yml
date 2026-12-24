@@ -14,9 +14,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check sw.js
+          node --check tools/set-version.mjs
+      - name: Check single-source version consistency
+        run: node tools/set-version.mjs --check
+      - name: Regression test (daily stock deduction)
+        run: |
+          npm install --no-save jsdom@26
+          node test/stock.test.cjs
       - name: Validate manifest, PNG files, assets and DOM references
         run: |
           node --input-type=commonjs <<'NODE'
@@ -24,10 +33,14 @@ jobs:
           const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
           if (manifest.display !== 'standalone') throw new Error('PWA display must be standalone');
           if (!manifest.id || !manifest.start_url || !manifest.scope) throw new Error('PWA identity/start/scope missing');
-          const origin = 'https://ozzkkk.github.io';
-          const scope = new URL(manifest.scope, origin).href;
-          const start = new URL(manifest.start_url, origin).href;
+          // Manifest yolları göreli tutulur (her barındırma yolunda çalışsın diye);
+          // GitHub Pages yolunda çözümleyip start_url'in scope içinde kaldığını doğrula.
+          const manifestUrl = new URL('https://ozzkkk.github.io/ilachatirlatici/manifest.webmanifest');
+          const scope = new URL(manifest.scope, manifestUrl).href;
+          const start = new URL(manifest.start_url, manifestUrl).href;
+          const id = new URL(manifest.id, manifestUrl).href;
           if (!start.startsWith(scope)) throw new Error('start_url is outside manifest scope');
+          if (!id.startsWith(scope)) throw new Error('manifest id is outside manifest scope');
           for (const expected of ['192x192', '512x512']) {
             const icon = (manifest.icons || []).find(item => item.sizes === expected && item.purpose !== 'maskable');
             if (!icon) throw new Error('Missing install icon size ' + expected);
@@ -46,6 +59,7 @@ jobs:
           }
           const html = fs.readFileSync('index.html', 'utf8');
           const app = fs.readFileSync('app.js', 'utf8');
+          const sw = fs.readFileSync('sw.js', 'utf8');
           const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
           const missing = [...new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]).filter(id => !ids.has(id)))];
           if (missing.length) throw new Error('Missing HTML IDs: ' + missing.join(', '));
@@ -55,13 +69,23 @@ jobs:
           for (const id of ['exportBackup', 'importBackupButton']) {
             if (!new RegExp('id="' + id + '"').test(addMenu)) throw new Error(id + ' must be inside the İlaç Ekle menu');
           }
-          const appVersion = html.match(/app\.js\?v=(\d+)/)?.[1];
-          const cssVersion = html.match(/styles\.css\?v=(\d+)/)?.[1];
-          const sw = fs.readFileSync('sw.js', 'utf8');
-          if (!appVersion || !sw.includes('app.js?v=' + appVersion)) throw new Error('Service worker app.js cache version mismatch');
-          if (!cssVersion || !sw.includes('styles.css?v=' + cssVersion)) throw new Error('Service worker CSS cache version mismatch');
-          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest']) {
+          // Cache adı elle yazılmamalı; servis çalışanı kendi ?v= parametresinden türetmeli.
+          if (!sw.includes('ilac-takip-shell-" + BUILD')) throw new Error('Service worker cache name must derive from BUILD');
+          if (!app.includes('"./sw.js?v=" + APP_BUILD')) throw new Error('Service worker must be registered with APP_BUILD');
+          // Sürüm numarası tüm dosyalarda aynı olmalı (tools/set-version.mjs --check bunu ayrıca doğrular).
+          const build = app.match(/const APP_BUILD = "([^"]+)"/)?.[1];
+          if (!build) throw new Error('APP_BUILD missing in app.js');
+          for (const file of ['index.html', 'sw.js']) {
+            const text = fs.readFileSync(file, 'utf8');
+            for (const asset of ['app.js', 'styles.css', 'manifest.webmanifest']) {
+              const pattern = new RegExp(asset.replace('.', '\\.') + '\\?v=' + build.replace(/\./g, '\\.') + '(?=["\'])');
+              if (!pattern.test(text)) throw new Error(file + ' does not reference ' + asset + ' with build ' + build);
+            }
+          }
+          // OCR kodu Tesseract.js v5 API'sine (data.lines/data.words) bağlı: major sürüm sabitlenmeli.
+          if (!/tesseract\.js@5\.\d+\.\d+\//.test(html)) throw new Error('Tesseract.js must be pinned to an exact v5 release');
+          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'version.json', 'tools/set-version.mjs']) {
             if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
           }
-          console.log('PWA manifest, PNG structure, icons, cache versions and DOM references are valid.');
+          console.log('Manifest, icons, DOM references, single-source build and pinned OCR dependency are valid.');
           NODE

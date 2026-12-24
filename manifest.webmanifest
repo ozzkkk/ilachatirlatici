@@ -1,12 +1,12 @@
 {
-  "id": "/ilachatirlatici/",
+  "id": "./",
   "name": "İlaç Takip",
   "short_name": "İlaç Takip",
   "description": "İlaç listesi, reçete tarihleri, stok ve bitiş hatırlatıcıları",
   "lang": "tr",
   "dir": "ltr",
-  "start_url": "/ilachatirlatici/?source=pwa",
-  "scope": "/ilachatirlatici/",
+  "start_url": "./?source=pwa",
+  "scope": "./",
   "display": "standalone",
   "display_override": [
     "standalone",

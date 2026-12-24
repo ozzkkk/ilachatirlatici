@@ -1,12 +1,16 @@
 const BASE = self.registration.scope;
-const CACHE = "ilac-takip-shell-v26";
+// Sürüm numarası tek kaynaktan gelir (version.json → tools/set-version.mjs).
+// app.js servis çalışanını ./sw.js?v=<sürüm> olarak kaydeder; cache adı buradan türetilir,
+// böylece elle güncellenmesi gereken ayrı bir cache sürümü kalmaz.
+const BUILD = new URL(self.location.href).searchParams.get("v") || "dev";
+const CACHE = "ilac-takip-shell-" + BUILD;
 let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=3",
-  "./styles.css?v=23",
-  "./app.js?v=28",
+  "./manifest.webmanifest?v=2026.12.24.1",
+  "./styles.css?v=2026.12.24.1",
+  "./app.js?v=2026.12.24.1",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);
