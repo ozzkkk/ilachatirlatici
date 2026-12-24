@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.12">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.13">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.12">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.13">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.12" defer></script>
+  <script src="./app.js?v=2026.12.24.13" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -65,19 +65,29 @@
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
   <dialog id="photoDialog" aria-labelledby="photoTitle">
-    <h2 id="photoTitle">Kutu fotoğrafı</h2>
+    <h2 id="photoTitle">İlaç Fotoğrafı</h2>
     <p id="photoMedicine" class="hint"></p>
     <div class="photo-search-row">
-      <input id="photoQuery" type="search" placeholder="Örn. Parol ilaç kutusu" aria-label="Fotoğraf arama metni">
+      <input id="photoQuery" type="search" placeholder="Örn. Parol 500 mg" aria-label="Fotoğraf arama metni">
       <button id="photoSearch" type="button" class="primary">Webde ara</button>
     </div>
     <p id="photoStatus" class="hint" role="status"></p>
     <div id="photoResults" class="photo-results"></div>
-    <div class="review-actions">
-      <label class="secondary file-button">Telefondan seç<input id="photoFile" type="file" accept="image/*"></label>
-      <button id="photoRemove" type="button" class="danger hidden">Web fotoğrafını kaldır</button>
+    <div class="review-actions photo-dialog-actions">
+      <div class="add-menu-wrap">
+        <button id="photoAdd" type="button" class="primary" aria-expanded="false" aria-controls="photoAddMenu">Ekle <span class="menu-caret">▾</span></button>
+        <div id="photoAddMenu" class="add-menu hidden">
+          <button id="photoFromCamera" type="button">Kameradan çek</button>
+          <button id="photoFromGallery" type="button">Galeriden seç</button>
+          <button id="photoFromFiles" type="button">Dosyalardan seç</button>
+        </div>
+      </div>
+      <button id="photoRemove" type="button" class="danger hidden">Fotoğrafı kaldır</button>
       <button id="closePhoto" type="button" class="secondary">Kapat</button>
     </div>
+    <input id="photoCamera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="photoFile" type="file" accept="image/*" hidden>
+    <input id="photoFiles" type="file" hidden>
   </dialog>
   <dialog id="reminderDialog" aria-labelledby="reminderDialogTitle">
     <h2 id="reminderDialogTitle">Hatırlatıcılar ve alarmlar</h2>

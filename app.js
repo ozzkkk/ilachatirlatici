@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.12";
+const APP_BUILD = "2026.12.24.13";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -525,8 +525,8 @@ function resetThumb(holder) {
   holder.innerHTML = THUMB_PLACEHOLDER;
   holder.disabled = false;
   holder.classList.remove("has-image");
-  holder.setAttribute("aria-label", "Kutu fotoğrafı ekle");
-  holder.setAttribute("title", "Kutu fotoğrafı ekle");
+  holder.setAttribute("aria-label", "İlaç fotoğrafı ekle");
+  holder.setAttribute("title", "İlaç fotoğrafı ekle");
 }
 const photoUrls = new Map();
 // Her çizimde IndexedDB'yi yeniden açmamak için fotoğraflar bellekte tutulur.
@@ -557,9 +557,10 @@ function mountThumb(holder, id, {blob, url} = {}) {
   if (!src) return;
   holder.innerHTML = "";
   holder.classList.add("has-image");
-  holder.disabled = true;
-  holder.setAttribute("aria-label", "Kutu fotoğrafı");
-  holder.removeAttribute("title");
+  // Fotoğraf varken de dokunulabilir: aynı pencere açılır, fotoğraf değiştirilebilir.
+  holder.disabled = false;
+  holder.setAttribute("aria-label", "İlaç fotoğrafı (değiştirmek için dokunun)");
+  holder.setAttribute("title", "İlaç fotoğrafını değiştir");
   const image = document.createElement("img");
   image.className = "medicine-image";
   image.alt = "";
@@ -1364,14 +1365,16 @@ function writeWebPhoto(id, url) {
 function webPhotoFor(id) {
   return id ? readWebPhotos()[id] || "" : "";
 }
-// --- Kutu fotoğrafı penceresi (webde arama + telefondan seçme) ---
+// --- İlaç Fotoğrafı penceresi (webde arama + kameradan/galeriden/dosyalardan ekleme) ---
 let photoDialogMedicineId = "";
 const rowThumbHolder = id => document.querySelector('.medicine-row[data-medicine-id="' + id + '"] .medicine-thumb');
-const rowPhotoRemove = id => document.querySelector('.medicine-row[data-medicine-id="' + id + '"] .photo-remove');
 function revealRowPhoto(id, holder, source) {
   if (holder) mountThumb(holder, id, source);
-  const remove = rowPhotoRemove(id);
-  if (remove) remove.classList.remove("hidden");
+}
+// Pencere başlığı ve mesajları için ortak ad.
+const PHOTO_LABEL = "İlaç fotoğrafı";
+function hasPhoto(id) {
+  return Boolean(id && (webPhotoFor(id) || photoBlobs.get(id)));
 }
 function openPhotoDialog(id) {
   const medicine = medicines.find(m => m.id === id);
@@ -1379,49 +1382,129 @@ function openPhotoDialog(id) {
   photoDialogMedicineId = id;
   const dialog = $("photoDialog");
   if (!dialog) return;
+  hideAddMenu();
   $("photoMedicine").textContent = medicine.name;
-  $("photoQuery").value = medicineBrand(medicine.name) + " ilaç kutusu";
+  // Arama metni marka adıyla dolar; dozaj/form ekleri Commons'ta sonucu düşürdüğü için eklenmez.
+  $("photoQuery").value = medicineBrand(medicine.name) || medicine.name;
   $("photoResults").innerHTML = "";
-  $("photoStatus").textContent = webPhotoFor(id)
-    ? "Bu ilaç için webden seçilmiş bir fotoğraf var. Yeni bir fotoğraf seçebilirsiniz."
-    : "İlaç kutusunun fotoğrafını arayın; beğendiğiniz görsele dokunun.";
-  $("photoRemove").classList.toggle("hidden", !webPhotoFor(id));
+  $("photoStatus").textContent = hasPhoto(id)
+    ? "Bu ilacın fotoğrafı kayıtlı. Yeni bir fotoğraf seçebilir veya kaldırabilirsiniz."
+    : "Webde arayın ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
+  $("photoRemove").classList.toggle("hidden", !hasPhoto(id));
   if (typeof dialog.showModal === "function") dialog.showModal();
 }
+// Dozaj/form/ölçü sözcükleri arama metninden atılır: "PROGRAF 1 MG 50 KAPSUL" → "PROGRAF".
+const PHOTO_NOISE_WORDS = /^(mg|mcg|gr|g|ml|iu|tablet|tableti|kapsul|kapsulu|surup|suruplu|susu|damla|ampul|flakon|krem|merhem|jel|sprey|solusyon|film|kapli|kaplı|iceren|ve|ile)$/;
+function photoSearchQueries(name, typed) {
+  const queries = [];
+  const push = value => {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    if (text.length < 3) return;
+    if (queries.some(item => foldText(item) === foldText(text))) return;
+    queries.push(text);
+  };
+  push(typed);
+  const brand = medicineBrand(name);
+  push(brand);
+  const words = foldText(name).split(" ")
+    .filter(word => word && !PHOTO_NOISE_WORDS.test(word) && !/^\d+([.,]\d+)?$/.test(word));
+  push(words.slice(0, 3).join(" "));
+  push(brand + " medicine box");
+  return queries.slice(0, 4);
+}
+// Wikimedia Commons (dosya ad alanı) araması.
+async function searchCommonsPhotos(query, limit = 16) {
+  const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
+    + "&generator=search&gsrnamespace=6&gsrlimit=" + limit
+    + "&gsrsearch=" + encodeURIComponent(query)
+    + "&prop=imageinfo&iiprop=url&iiurlwidth=320";
+  const response = await fetch(endpoint, {credentials:"omit"});
+  if (!response || !response.ok) throw new Error("Arama başarısız (" + (response && response.status) + ").");
+  const data = await response.json();
+  const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+  const items = [];
+  for (const page of pages) {
+    const info = page && Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
+    const url = info && (info.thumburl || info.url);
+    if (!url) continue;
+    if (!/^https?:/i.test(String(url))) continue;
+    if (/\.(svg|pdf|ogv|webm|ogg|tif|tiff|djvu)(\?|$)/i.test(String(url))) continue;
+    items.push({url:String(url), title:String(page.title || "").replace(/^File:/, ""), source:"Commons"});
+  }
+  return items;
+}
+// Commons yetersiz kaldığında açık lisanslı görsel dizini Openverse denenir.
+async function searchOpenversePhotos(query, limit = 16) {
+  const endpoint = "https://api.openverse.org/v1/images/?q=" + encodeURIComponent(query)
+    + "&page_size=" + limit + "&mature=false";
+  const response = await fetch(endpoint, {credentials:"omit"});
+  if (!response || !response.ok) return [];
+  const data = await response.json();
+  const list = data && Array.isArray(data.results) ? data.results : [];
+  const items = [];
+  for (const item of list) {
+    const url = item && (item.thumbnail || item.url);
+    if (!url || !/^https?:/i.test(String(url))) continue;
+    items.push({url:String(url), title:String(item.title || item.creator || "").slice(0, 120), source:"Openverse"});
+  }
+  return items;
+}
 async function searchPhotos() {
-  const query = String($("photoQuery").value || "").trim();
+  const typed = String($("photoQuery").value || "").trim();
   const results = $("photoResults");
-  if (!query) { $("photoStatus").textContent = "Aramak için bir ilaç adı yazın."; return; }
+  if (!typed) { $("photoStatus").textContent = "Aramak için bir ilaç adı yazın."; return; }
   results.innerHTML = "";
   $("photoStatus").textContent = "Aranıyor…";
+  const medicine = medicines.find(m => m.id === photoDialogMedicineId);
+  const queries = photoSearchQueries(medicine ? medicine.name : "", typed);
+  const found = [];
+  const seen = new Set();
+  const add = items => {
+    for (const item of items) {
+      const key = String(item.url).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push(item);
+    }
+  };
+  let usedQuery = "";
   try {
     if (typeof fetch !== "function") throw new Error("Bu ortamda ağ yok.");
-    const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
-      + "&generator=search&gsrnamespace=6&gsrlimit=16"
-      + "&gsrsearch=" + encodeURIComponent(query)
-      + "&prop=imageinfo&iiprop=url&iiurlwidth=320";
-    const response = await fetch(endpoint, {credentials:"omit"});
-    if (!response || !response.ok) throw new Error("Arama başarısız (" + (response && response.status) + ").");
-    const data = await response.json();
-    const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
-    const items = [];
-    for (const page of pages) {
-      const info = page && Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
-      const url = info && (info.thumburl || info.url);
-      if (!url) continue;
-      if (/\.(svg|pdf|ogv|webm|ogg|tif|tiff)(\?|$)/i.test(String(url))) continue;
-      items.push({url, title: String(page.title || "").replace(/^File:/, "")});
+    // Sorgular sırayla denenir: sonuç çoğaldıkça durur (Commons).
+    for (const query of queries) {
+      try {
+        const items = await searchCommonsPhotos(query);
+        if (items.length) { if (!usedQuery) usedQuery = query; add(items); }
+      } catch (error) {
+        console.warn("Commons araması başarısız:", query, error);
+      }
+      if (found.length >= 12) break;
     }
-    if (!items.length) {
-      $("photoStatus").textContent = "Sonuç bulunamadı. Arama kelimelerini değiştirip yeniden deneyin.";
+    // Commons'ta hiç sonuç yoksa açık lisanslı görsel dizini denenir.
+    if (!found.length) {
+      for (const query of queries.slice(0, 2)) {
+        try {
+          const items = await searchOpenversePhotos(query);
+          if (items.length) { if (!usedQuery) usedQuery = query; add(items); }
+        } catch (error) {
+          console.warn("Openverse araması başarısız:", query, error);
+        }
+        if (found.length) break;
+      }
+    }
+    if (!found.length) {
+      $("photoStatus").textContent = "Webde sonuç bulunamadı. Farklı bir ad deneyin ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
       return;
     }
-    $("photoStatus").textContent = items.length + " sonuç — kullanmak istediğiniz fotoğrafa dokunun.";
-    for (const item of items) {
+    const shown = found.slice(0, 16);
+    $("photoStatus").textContent = shown.length + " sonuç"
+      + (usedQuery ? " \u00ab" + usedQuery + "\u00bb" : "")
+      + " \u2014 kullanmak istediğiniz fotoğrafa dokunun.";
+    for (const item of shown) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "photo-result";
-      button.title = item.title;
+      button.title = item.title + (item.source ? " (" + item.source + ")" : "");
       const image = document.createElement("img");
       image.src = item.url;
       image.alt = item.title;
@@ -1433,7 +1516,7 @@ async function searchPhotos() {
         writeWebPhoto(id, item.url);
         revealRowPhoto(id, rowThumbHolder(id), {url: item.url});
         $("photoDialog").close();
-        $("status").textContent = "Kutu fotoğrafı webden seçildi ve kaydedildi.";
+        $("status").textContent = PHOTO_LABEL + " webden seçildi ve kaydedildi.";
       });
       results.append(button);
     }
@@ -1458,7 +1541,7 @@ async function addPhotoFromFile(file) {
     photoBlobs.set(id, {name:file.name, type:file.type, size:file.size, at:Date.now(), blob:file});
     revealRowPhoto(id, rowThumbHolder(id), {blob: file});
     $("photoDialog").close();
-    $("status").textContent = "Kutu fotoğrafı bu cihaza kaydedildi.";
+    $("status").textContent = PHOTO_LABEL + " bu cihaza kaydedildi.";
   } catch (error) {
     console.warn("Fotoğraf kaydedilemedi:", error);
     $("photoStatus").textContent = "Fotoğraf kaydedilemedi: " + (error.message || error);
@@ -1494,18 +1577,29 @@ $("photoSearch").addEventListener("click", searchPhotos);
 $("photoQuery").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); searchPhotos(); }
 });
-$("photoFile").addEventListener("change", event => {
-  const file = event.target.files && event.target.files[0];
-  event.target.value = "";
-  addPhotoFromFile(file);
-});
-$("photoRemove").addEventListener("click", () => {
+// "Ekle" menüsü: kameradan / galeriden / dosyalardan
+for (const [inputId, menuButtonId] of [["photoCamera","photoFromCamera"],["photoFile","photoFromGallery"],["photoFiles","photoFromFiles"]]) {
+  $(menuButtonId).addEventListener("click", () => {
+    hideAddMenu();
+    $(inputId).click();
+  });
+  $(inputId).addEventListener("change", event => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    addPhotoFromFile(file);
+  });
+}
+$("photoRemove").addEventListener("click", async () => {
   if (!photoDialogMedicineId) return;
-  writeWebPhoto(photoDialogMedicineId, "");
-  const holder = rowThumbHolder(photoDialogMedicineId);
-  if (holder) resetThumb(holder);
+  const id = photoDialogMedicineId;
+  try { await deleteMedicinePhoto(id); }
+  catch (error) { console.warn("Fotoğraf silinemedi:", error); }
+  writeWebPhoto(id, "");
+  photoBlobs.set(id, null);
+  clearPhotoUrl(id);
+  resetThumb(rowThumbHolder(id));
   $("photoRemove").classList.add("hidden");
-  $("status").textContent = "Webden seçilen fotoğraf kaldırıldı.";
+  $("status").textContent = PHOTO_LABEL + " kaldırıldı.";
 });
 function bindReminderNotificationAction() {
   const plugin = nativeNotificationsPlugin();
@@ -1581,7 +1675,7 @@ function render() {
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row"; row.dataset.medicineId = m.id;
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="Kutu fotoğrafı ekle" title="Kutu fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-full-name"><span>Tam ad</span><strong>'+esc(m.name)+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><button type="button" class="photo-add secondary">Fotoğraf ekle</button><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div><div class="medicine-meta use-line">Günlük Kullanım Miktarı　'+esc(m.dailyUse??0)+'</div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -1598,21 +1692,6 @@ function render() {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
-    const photoRemove = row.querySelector(".photo-remove");
-    row.querySelector(".photo-add").addEventListener("click", event => {
-      event.stopPropagation();
-      openPhotoDialog(m.id);
-    });
-    photoRemove.addEventListener("click", async () => {
-      try { await deleteMedicinePhoto(m.id); }
-      catch (error) { console.warn("Fotoğraf silinemedi:", error); }
-      writeWebPhoto(m.id, "");
-      photoBlobs.set(m.id, null);
-      clearPhotoUrl(m.id);
-      resetThumb(row.querySelector(".medicine-thumb"));
-      photoRemove.classList.add("hidden");
-      $("status").textContent = "Kutu fotoğrafı silindi.";
-    });
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
     if (showingArchive) {
       row.querySelector(".restore").addEventListener("click", () => {
@@ -1628,16 +1707,14 @@ function render() {
       });
     }
     root.append(row);
-    if (webPhotoFor(m.id) || photoBlobs.get(m.id)) photoRemove.classList.remove("hidden");
     const holder = row.querySelector(".medicine-thumb");
     if (holder) {
-      // Boş alana dokununca fotoğraf ekleme seçenekleri açılır; satır genişlemez.
+      // Görsel alanına dokunmak her zaman "İlaç Fotoğrafı" penceresini açar; satır genişlemez.
       holder.addEventListener("click", event => {
         event.stopPropagation();
-        if (!holder.disabled) openPhotoDialog(m.id);
+        openPhotoDialog(m.id);
       });
-      if (photoRemove.classList.contains("hidden")) resetThumb(holder);
-      thumbs.push({id:m.id, name:m.name, holder, removeButton:photoRemove});
+      thumbs.push({id:m.id, name:m.name, holder});
     }
   });
   if (thumbs.length) loadMedicineImages(thumbs);
@@ -1690,7 +1767,8 @@ function openMedicine(id = null) {
 // Üst satır menüleri: İlaç Ekle ve Arşivle aynı açılır menü mantığını kullanır.
 const TOOLBAR_MENUS = [
   {trigger: "addMedicine", menu: "addMenu"},
-  {trigger: "archiveAction", menu: "archiveMenu"}
+  {trigger: "archiveAction", menu: "archiveMenu"},
+  {trigger: "photoAdd", menu: "photoAddMenu"}
 ];
 function positionMenu(menu, trigger) {
   if (!menu || !trigger || menu.classList.contains("hidden")) return;

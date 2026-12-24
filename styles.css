@@ -195,3 +195,10 @@ footer{font-size:calc(12px * var(--text-scale))}
   .topbar-menu .toolbar-actions{flex-wrap:wrap}
   .topbar .secondary,.topbar .danger{padding:7px 7px;font-size:12px}
 }
+
+/* İlaç Fotoğrafı penceresi: "Ekle" menüsü ve düğme satırı */
+.photo-dialog-actions{flex-wrap:wrap;gap:8px;align-items:center}
+.photo-dialog-actions .add-menu-wrap{flex:0 0 auto}
+.details{grid-template-columns:1fr}
+.details .medicine-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.medicine-meta.use-line{color:#28734e}
