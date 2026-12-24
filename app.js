@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.15";
+const APP_BUILD = "2026.12.24.16";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1975,12 +1975,13 @@ $("scanClose").addEventListener("click", () => { stopScanner(); $("scanDialog").
 $("scanManual").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); openMedicine(); });
 $("scanDialog").addEventListener("close", stopScanner);
 // ---- İletişim -----------------------------------------------------------
-// "E-posta yaz" bir bağlantıdır: mail uygulamasını hazır konu/gövdeyle açar.
+// "E-posta yaz" bir bağlantıdır: mail uygulamasını hazır alıcı/konu/gövdeyle açar.
+const CONTACT_MAIL = "oelver@hotmail.com";
 function contactMailUrl() {
   const subject = encodeURIComponent("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " hakkında");
   const info = encodeURIComponent("\n\n---\nUygulama: İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "")
     + "\nCihaz: " + (navigator.userAgent || ""));
-  return "mailto:?subject=" + subject + "&body=" + info;
+  return "mailto:" + CONTACT_MAIL + "?subject=" + subject + "&body=" + info;
 }
 $("contactMail").setAttribute("href", contactMailUrl());
 $("contactSupport").addEventListener("click", () => {

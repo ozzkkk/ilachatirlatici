@@ -121,7 +121,7 @@ click($("openMenu"));
 click($("contactSupport"));
 check("iletişim penceresi", [$("contactDialog").open, text("contactVersion")], [true, "v" + version]);
 const mailHref = $("contactMail").getAttribute("href") || "";
-check("e-posta bağlantısı", mailHref.startsWith("mailto:?subject="), true);
+check("e-posta bağlantısı", mailHref.startsWith("mailto:oelver@hotmail.com?subject="), true);
 check("e-posta gövdesi", decodeURIComponent(mailHref).includes("v" + version + " hakkında"), true);
 check("sorun bildirme bağlantısı", $("contactIssues").getAttribute("href"), "https://github.com/ozzkkk/ilachatirlatici/issues/new");
 check("iletişim bağlantıları yeni sekmede", $("contactIssues").getAttribute("target"), "_blank");
