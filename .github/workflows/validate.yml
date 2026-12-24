@@ -22,11 +22,16 @@ jobs:
           node --check tools/set-version.mjs
       - name: Check single-source version consistency
         run: node tools/set-version.mjs --check
-      - name: Tests (stock deduction, device backup, tab sync)
+      - name: Install dependencies
+        run: npm ci
+      - name: Tests (stock deduction, device backup, tab sync, native notifications)
+        run: npm test
+      - name: Build web bundle and sync Capacitor project
         run: |
-          npm install --no-save jsdom@26
-          node test/stock.test.cjs
-          node test/device.test.cjs
+          npm run build:web
+          test -f www/index.html
+          test -f www/app.js
+          npx cap sync android
       - name: Validate manifest, PNG files, assets and DOM references
         run: |
           node --input-type=commonjs <<'NODE'
@@ -85,8 +90,21 @@ jobs:
           }
           // OCR kodu Tesseract.js v5 API'sine (data.lines/data.words) bağlı: major sürüm sabitlenmeli.
           if (!/tesseract\.js@5\.\d+\.\d+\//.test(html)) throw new Error('Tesseract.js must be pinned to an exact v5 release');
-          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'version.json', 'tools/set-version.mjs']) {
+          for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'version.json', 'package.json',
+                              'capacitor.config.json', 'scripts/build-web.mjs', 'tools/set-version.mjs',
+                              'android/app/src/main/AndroidManifest.xml']) {
             if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
           }
+          // Capacitor yapılandırması ve Android bildirim izinleri
+          const capacitor = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+          if (capacitor.webDir !== 'www') throw new Error('Capacitor webDir must be www');
+          if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(capacitor.appId || '')) throw new Error('Capacitor appId is invalid');
+          const androidManifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+          for (const permission of ['POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM']) {
+            if (!androidManifest.includes('android.permission.' + permission)) throw new Error('AndroidManifest is missing ' + permission);
+          }
+          if (!androidManifest.includes('android:allowBackup="false"')) throw new Error('Android backups must stay disabled (data is device-only)');
+          if (!app.includes('syncNativeNotifications') || !app.includes('LocalNotifications')) throw new Error('Native notification bridge is missing');
+          if (!fs.readFileSync('package.json', 'utf8').includes('@capacitor/local-notifications')) throw new Error('@capacitor/local-notifications dependency is missing');
           console.log('Manifest, icons, DOM references, single-source build and pinned OCR dependency are valid.');
           NODE

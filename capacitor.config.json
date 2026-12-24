@@ -1,0 +1,11 @@
+{
+  "appId": "com.ozzkkk.ilactakip",
+  "appName": "İlaç Takip",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

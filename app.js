@@ -6,7 +6,7 @@ const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.2";
+const APP_BUILD = "2026.12.24.3";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -55,7 +55,7 @@ if(medicines.length) {
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));pushSnapshot(medicines);}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
-  render();checkMedicineAlerts();setupNotificationPermissionPrompt();
+  render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();
 };
 const BACKUP_FORMAT = "ilac-takip-backup";
 const BACKUP_VERSION = 1;
@@ -204,7 +204,7 @@ function restoreSnapshot(snapshot) {
   medicines = restored;
   try { localStorage.removeItem(ALERT_STORE); } catch {}
   selectedIds.clear(); currentPage = 1; showingArchive = false;
-  render(); checkMedicineAlerts(); renderSnapshots();
+  render(); checkMedicineAlerts(); renderSnapshots(); syncNativeNotifications();
   $("status").textContent = restored.length + " ilaç kaydı " + fmtSnapshotWhen(snapshot.at) + " tarihli yedekten geri yüklendi.";
 }
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
@@ -273,9 +273,71 @@ function activeMedicineAlerts() {
     const days=daysUntil(end);return days<=3?{medicine:m,end,days}:null;
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
 }
+// ---- Yerel bildirimler (Capacitor/Android) -------------------------------
+// Tarayıcıda Web Notification kullanılır; APK içinde (Capacitor WebView) ise
+// @capacitor/local-notifications ile cihazda zamanlanmış bildirim kurulur.
+// Böylece uygulama kapalıyken de ilaç hatırlatması çalışır.
+const NATIVE_SYNC_INTERVAL = 30000;
+let nativeSyncAt = 0, nativeSyncRunning = false;
+function nativeNotificationsPlugin() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || typeof capacitor.isNativePlatform !== "function" || !capacitor.isNativePlatform()) return null;
+  const plugin = capacitor.Plugins && capacitor.Plugins.LocalNotifications;
+  return plugin && typeof plugin.schedule === "function" ? plugin : null;
+}
+function notificationIdFor(key) {
+  let hash = 7;
+  for (let index = 0; index < key.length; index++) hash = (hash * 31 + key.charCodeAt(index)) % 2147483647;
+  return hash || 1;
+}
+async function syncNativeNotifications(force = false) {
+  const plugin = nativeNotificationsPlugin();
+  if (!plugin) return 0;
+  if (!force && (nativeSyncRunning || Date.now() - nativeSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
+  nativeSyncRunning = true;
+  try {
+    let permission = typeof plugin.checkPermissions === "function" ? await plugin.checkPermissions() : {display:"granted"};
+    let granted = permission && permission.display === "granted";
+    if (!granted && typeof plugin.requestPermissions === "function") {
+      permission = await plugin.requestPermissions();
+      granted = permission && permission.display === "granted";
+    }
+    if (!granted) return 0;
+    // Önce eski zamanlamaları temizle, sonra güncel listeye göre yeniden kur.
+    const pending = typeof plugin.getPending === "function" ? await plugin.getPending() : {notifications:[]};
+    const stale = (pending && pending.notifications ? pending.notifications : []).map(item => ({id:item.id}));
+    if (stale.length && typeof plugin.cancel === "function") await plugin.cancel({notifications:stale});
+    const notifications = [];
+    for (const m of medicines) {
+      if (m.archived) continue;
+      const end = actualEnd(m);
+      if (!end) continue;
+      // Bitişten 3 gün önce, sabah 09:00
+      const at = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 3, 9, 0, 0, 0);
+      if (at.getTime() <= Date.now()) continue;
+      notifications.push({
+        id: notificationIdFor(m.id + "|" + dateKey(at)),
+        title: "İlaç hatırlatması",
+        body: m.name + " ilacınızın tahmini bitişi " + fmt(end) + ". Eczaneden temin etmeyi planlayın.",
+        schedule: {at, allowWhileIdle: true},
+        extra: {medicineId: m.id}
+      });
+    }
+    if (notifications.length) await plugin.schedule({notifications});
+    nativeSyncAt = Date.now();
+    return notifications.length;
+  } catch (error) {
+    console.warn("Yerel bildirimler güncellenemedi:", error);
+    return 0;
+  } finally {
+    nativeSyncRunning = false;
+  }
+}
 const NOTIFICATION_PROMPT_KEY = "ilac-notification-permission-asked-v1";
 const markNotificationPromptSeen = () => { try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {} };
 function setupNotificationPermissionPrompt() {
+  // APK içinde izin, işletim sisteminin kendi diyaloğuyla istenir.
+  if(nativeNotificationsPlugin()) { syncNativeNotifications(); return; }
   const dialog=$("notificationPermissionDialog");
   if(!dialog||dialog.open)return;
   if(!medicines.some(m=>!m.archived&&actualEnd(m)))return;
@@ -867,7 +929,8 @@ scheduleStockDeduction();
 setupNotificationPermissionPrompt();
 initNotificationDialog();
 checkMedicineAlerts();
+syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();}});
 window.setInterval(checkMedicineAlerts,60000);
 })();

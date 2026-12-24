@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">İlaç Takip</string>
+    <string name="title_activity_main">İlaç Takip</string>
+    <string name="package_name">com.ozzkkk.ilactakip</string>
+    <string name="custom_url_scheme">com.ozzkkk.ilactakip</string>
+</resources>

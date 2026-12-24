@@ -39,13 +39,25 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - Aynı tarayıcıda açık sekmeler arasında otomatik senkron (son yazan kazanır sorunu yok)
 - PWA manifesti ve çevrimdışı uygulama kabuğu
 
-## APK / paketleme notları
-Uygulama, bir WebView kabuğuna (Capacitor, TWA/Bubblewrap vb.) olduğu gibi konabilir; ek adım gerekmez.
+## APK (Capacitor + Android)
+Depo hem GitHub Pages PWA'sı hem de Capacitor Android kabuğu olarak kullanılabilir. Web kökü (`index.html`, `app.js`, ...) kaynak olarak kalır; `scripts/build-web.mjs` bunları `www/` klasörüne kopyalar, Capacitor de `android/app/src/main/assets/public` içine aktarır. `www/` ve Android build çıktıları `.gitignore` içindedir.
 
-- **Depolama:** Veriler WebView'in `localStorage` alanında tutulur. Paketleme biçimine göre bu alan uygulamaya özeldir (Capacitor) ya da tarayıcıdaki site verisiyle ortaktır (TWA). Uygulama verisi temizlenirse hem ilaç listesi hem otomatik yedekler silinir; bu yüzden ara ara "Yedek indir" ile JSON dosyası almak tek gerçek güvencedir.
-- **Yedek geçmişi:** Son 10 kopya cihazda saklanır (yaklaşık birkaç yüz KB). Depolama kotası dolarsa en eski kopyalar atılır.
-- **Bildirimler:** Uygulama kapalıyken ilaç hatırlatması için tarayıcı bildirimi yetmez; Capacitor'da `@capacitor/local-notifications`, TWA'da ise sunucu tarafı Push gerekir. Mevcut sürüm yalnızca uygulama açıkken uyarı gösterir.
-- **Bulut yok:** Supabase benzeri bir senkron kullanılmıyor; veri cihazdan çıkmaz. Cihaz değişiminde JSON yedeğini yeni cihazda "Yedekten geri yükle" ile açın.
+```bash
+npm install
+npm run sync          # www/ üret + Android projesine kopyala
+npm run android:open  # Android Studio ile aç
+npm run android:build # komut satırından debug APK (android/app/build/outputs/apk/debug/)
+```
+
+Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte gelir).
+
+- **Paket adı / ad:** `com.ozzkkk.ilactakip`, "İlaç Takip" (`capacitor.config.json`).
+- **İmzalama:** Play Store veya cihaza kalıcı kurulum için kendi keystore'unuzla release APK/AAB alın (`*.jks`/`*.keystore` `.gitignore` içinde). Debug APK yalnızca test içindir.
+- **Bildirimler:** APK içinde tarayıcı bildirimi yerine `@capacitor/local-notifications` kullanılır. Her ilaç için **tahmini bitişten 3 gün önce 09:00**'da cihazda zamanlanmış bildirim kurulur; liste/ilaç değişince eski bildirimler iptal edilip yeniden kurulur. Cihaz yeniden başlatıldığında eklentinin `BOOT_COMPLETED` alıcısı zamanlamayı geri yükler.
+- **Android izinleri:** `POST_NOTIFICATIONS` (Android 13+ izin diyaloğu), `SCHEDULE_EXACT_ALARM` (tam zamanlı uyarı; kullanıcı cihaz ayarlarından kapatabilir), `RECEIVE_BOOT_COMPLETED`, `VIBRATE`.
+- **Gizlilik:** `android:allowBackup="false"` — ilaç verisi Android yedeğine/Drive'a çıkmaz, cihazda kalır. Uygulama verisi silinirse otomatik yedek geçmişi de silinir; kalıcı yedek için "Yedek indir" JSON'unu kullanın.
+- **Web davranışı:** Tarayıcıda çalışırken bu köprü devre dışıdır; in-app uyarı paneli ve (izin verilirse) Web Notification aynen kullanılır.
+- **CI:** `.github/workflows/android.yml` elle tetiklendiğinde debug APK üretip artifact olarak yükler (imzalama anahtarı gerekmez).
 
 ## Sınırlamalar
 - Veriler cihazın/tarayıcının yerel depolamasında tutulur; cihazlar arası senkronizasyon ve otomatik bulut yedeği yoktur.
