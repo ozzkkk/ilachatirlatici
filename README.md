@@ -25,6 +25,7 @@ node test/device.test.cjs    # cihazdaki yedek geçmişi, sekmeler arası senkro
 node test/native.test.cjs    # Capacitor yerel bildirim köprüsü (APK)
 node test/settings.test.cjs  # bildirim ayarları + toolbar etiketleri
 node test/images.test.cjs    # webden ilaç görseli, uzun ad, punto ayarı
+node test/prospektus.test.cjs # prospektüs okuyucusu (özet, önbellek, hata, PDF eklentisi)
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom yalnızca geliştirme/test içindir.
@@ -38,6 +39,7 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - OCR ve tablo sonuçlarını düzenleyip onaylama
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
 - İlaç görseli: ilaç adı Wikipedia'da aranır, sayfa görseli ilaç adının sağında gösterilir (kapatılabilir, sonuçlar cihazda önbelleklenir)
+- Prospektüs okuyucusu: satır genişletilip "Prospektüs" düğmesine basılınca açılır pencerede Wikipedia özeti okunur; resmî kullanma talimatı PDF'i cihaza eklenirse PDF.js ile sayfa sayfa görüntülenir
 - Uzun ilaç adları: satırda sarmalanır, satır genişletildiğinde "İlaç adı (tam)" alanında tam metin görünür
 - Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
@@ -72,6 +74,7 @@ Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte g
 - Uygulama kapalıyken tam zamanında bildirim için Push API ve sunucu tarafı zamanlama gerekir; bu statik GitHub Pages sürümünde etkin değildir.
 - OCR kodu Tesseract.js **v5** çıktısına (`data.lines`, `data.words`) bağlıdır; `index.html` bu yüzden `5.1.1` sürümüne sabitlenmiştir. v6+ yalnızca `data.blocks` döndürdüğü için yükseltme `findMedicineAnchors` fonksiyonunun yeniden yazılmasını gerektirir.
 - İlaç görseli Wikipedia API'sinden alınır: yalnızca ilaç adı (marka adları etken maddeye çevrilerek) sorgulanır, görsel URL'leri ve sonuçsuz aramalar cihazda önbelleklenir (görsel 30 gün, sonuçsuz 7 gün). Ayarlardan kapatılabilir; kapalıyken hiçbir ağ isteği yapılmaz. Her ilaç için görsel bulunamayabilir.
+- **Prospektüs:** Resmî kullanma talimatları (TİTCK PDF'leri) tarayıcıdan doğrudan çekilemez (CORS); bu yüzden okuyucu (a) Wikipedia özetini gösterir — resmî talimat yerine geçmez, bilgilendirme amaçlıdır — ve (b) "Resmî kaynakta ara" düğmesiyle arama sayfasını açar. Resmî PDF'i cihaza indirip "PDF ekle" ile eklerseniz okuyucu onu çevrimdışı gösterir (IndexedDB, ilaç başına 25 MB sınırı; uygulama verisi silinince PDF de silinir).
 - İlk OCR/PDF/Excel kullanımı için ilgili CDN kütüphanelerinin indirilmesi gerekir.
 - OCR sonucu kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Kesilmiş ilaç adları otomatik tamamlanmaz.
 - Stok bitiş tarihi, girilen mevcut miktar ve günlük kullanım üzerinden yapılan tahmindir; tıbbi doz önerisi değildir.

@@ -66,7 +66,7 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
   resetCalls([{ id: 42 }]);
   app.document.getElementById("applySettings").click();
   await tick();
-  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 1, webImages: true });
+  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 1, webImages: true, webProspectus: true });
   check("eski zamanlama iptal edildi", calls.cancelled, [{ id: 42 }]);
   check("yeni bildirim: reçete tarihi - 7 gün", at(calls.scheduled[0]), [2027, 1, 3, 9]);
   check("ses kapalı → silent", calls.scheduled[0].silent, true);
