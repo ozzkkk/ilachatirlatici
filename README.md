@@ -28,24 +28,29 @@ node test/images.test.cjs    # webden kutu fotoğrafı araması, kaldırılan al
 node test/photo.test.cjs     # İlaç Fotoğrafı penceresi: Ekle menüsü (kamera/galeri/dosya), IndexedDB, webde arama
 node test/reminder.test.cjs  # hatırlatıcılar: saatlik/günlük/haftalık/aylık, alarm, 4 erteleme sınırı, üst uyarı
 node test/alarm-native.test.cjs # tam ekran alarm köprüsü (Kotlin): planlama, alarm penceresi kararları
-node test/menu.test.cjs     # üst satır menü: sıra, Arşivle açılır menüsü, arşiv görünümü
+node test/menu.test.cjs     # menü yerleşimi: üst çubuk, çekmece, sırala çubuğu, seçim çubuğu, + menüsü, karekod, iletişim
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Fotoğraf testi gerçek bir IndexedDB uygulamasıyla (`fake-indexeddb`) çalışır. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom ve fake-indexeddb yalnızca geliştirme/test içindir.
 
 ## Özellikler
-- Mobil uyumlu 10 kayıt/sayfa ilaç listesi; toplu seçim, silme ve arşiv
+- Mobil uyumlu 10 kayıt/sayfa ilaç listesi; satır seçilince üstte çıkan **seçim çubuğu** ile toplu **Arşivle** / **Sil** / **Vazgeç**
 - Manuel ilaç ekleme/düzenleme
-- PNG, JPG, WEBP görselleri ve panodan görüntü OCR
+- PNG, JPG, WEBP görselleri ve PDF'ten görüntü OCR
 - Çok sayfalı PDF içe aktarma (PDF.js + Tesseract.js)
 - XLSX, XLS ve CSV içe aktarma; Türkçe sütun başlıklarını eşleme
 - OCR ve tablo sonuçlarını düzenleyip onaylama
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
-- İlaç fotoğrafı: ilaç adının sağındaki görsel alanına (＋ / küçük resim) dokununca **İlaç Fotoğrafı** penceresi açılır; **Ekle** menüsünden **kameradan çek**, **galeriden seç** veya **dosyalardan seç** yapılır (IndexedDB, internetsiz çalışır). Fotoğraf varken alan yine dokunulabilir (değiştirmek için); penceredeki **Fotoğrafı kaldır** ile silinince ＋ geri gelir
+- İlaç fotoğrafı: satırın sağındaki görsel alanına (＋ / küçük resim) dokununca **İlaç Fotoğrafı** penceresi açılır; **Ekle** menüsünden **kameradan çek**, **galeriden seç** veya **dosyalardan seç** yapılır (IndexedDB, internetsiz çalışır). Fotoğraf varken alan yine dokunulabilir (değiştirmek için); penceredeki **Fotoğrafı kaldır** ile silinince ＋ geri gelir
 - Web araması (isteğe bağlı): kutu fotoğrafı bulunamazsa Wikipedia/Commons'ta marka adı aranır; yalnızca kutu/ürün fotoğrafına benzeyen görseller kabul edilir, kimyasal yapı (formül) görselleri elenir
 - Uzun ilaç adları satırda sarmalanır; **Günlük Kullanım Miktarı** satırda "Mevcut İlaç Miktarı"nın hemen altında görünür. Satır genişletildiğinde yalnızca işlem düğmeleri (Düzenle / Sil) açılır — eski ayrıntı alanındaki "Mevcut ilaç miktarı", "Stok tahmini", "Tam ad" ve "Kutu fotoğrafı" satırları kaldırıldı
-- **Üst satır menü** (tek satırda, soldan sağa): **İlaç Ekle ▾** · **Arşivle ▾** (açılır menü: *Arşivle* = seçili ilaçları arşive kaldır / geri al, *Arşiv* = arşivlenmiş ilaçları göster) · **🔔 Hatırlatıcı** · **Sil**.
-- **Hatırlatıcılar ve alarmlar** (🔔 üst satır menüde): ilaç kullanımı ve randevu için saatlik / günlük / haftalık / aylık tekrar eden alarmlar; alarm zamanı gelince sesli/titreşimli pencere açılır, **5 dk ertele** (en fazla **4** kez) ve **Kullandım/Kapat** düğmeleri; 4 erteleme bitince alarm tamamen kapanır ve kullanılmayan ilaç için **ekranın üstünde kırmızı uyarı** görünür; APK'da uygulama kapalıyken **tam ekran alarm** (kilit ekranının üzerinde, ses + titreşim) çalar
+- **Üst çubuk:** en solda **☰ menü** düğmesi, ortada **logo + "İlaç Takip"**, en sağda **sürüm numarası** (`version.json`).
+- **Sırala çubuğu:** üst çubuğun hemen altında, solda **Sırala** seçicisi (varsayılan etiket **Varsayılan**; Reçete tarihi · Doz bitiş tarihi · Mevcut doz bitiş tarihi), sağda sayfadaki tümünü seç kutusu; çubuk kaydırırken yapışık kalır.
+- **Menü çekmecesi** (☰ ile soldan açılır, sırasıyla): **🔔 Hatırlatıcı** · **Ayarlar** · **Yedek indir** · **Yedekten geri yükle** · **Yedek geçmişi** · **Arşivle / Geri al** (`Arşivle` seçime göre etiket değiştirir) · **Arşiv (n)** · **İletişim**. Çekmecede **Sil yoktur**; silme satır içinden ve seçim çubuğundan yapılır.
+- **Sağ alttaki ＋ düğmesi** dört ekleme yolunu açar: **Manuel** · **PDF** · **Görsel** · **Karekod**.
+- **Karekod:** kamera açılır ve ilaç kutusundaki barkod gerçekten okunur (`BarcodeDetector`; ean_13, ean_8, code_128, upc_a, upc_e, itf, qr_code). Kod okununca ilaç formu açılır, ad boşsa okunan kod ad alanına yazılır; tarayıcı desteklemiyorsa uyarı gösterilip **Kodu elle gir** sunulur.
+- **İletişim:** `mailto:oelver@hotmail.com` bağlantısı mail uygulamasını hazır alıcı, konu ve gövdeyle açar (sürüm + cihaz bilgisi eklenir); ayrıca GitHub'da sorun bildirme bağlantısı vardır.
+- **Hatırlatıcılar ve alarmlar** (🔔 çekmecede): ilaç kullanımı ve randevu için saatlik / günlük / haftalık / aylık tekrar eden alarmlar; alarm zamanı gelince sesli/titreşimli pencere açılır, **5 dk ertele** (en fazla **4** kez) ve **Kullandım/Kapat** düğmeleri; 4 erteleme bitince alarm tamamen kapanır ve kullanılmayan ilaç için **ekranın üstünde kırmızı uyarı** görünür; APK'da uygulama kapalıyken **tam ekran alarm** (kilit ekranının üzerinde, ses + titreşim) çalar
 - Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme

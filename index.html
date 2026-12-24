@@ -8,51 +8,60 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.14">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.16">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.14">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.16">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.14" defer></script>
+  <script src="./app.js?v=2026.12.24.16" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <strong>İlaç Takip</strong>
-    <nav class="toolbar topbar-menu" aria-label="Menü">
-    <div class="toolbar-actions">
-      <div class="add-menu-wrap">
-      <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
-      <div id="addMenu" class="add-menu hidden">
-        <button id="manualAdd" type="button">Manuel</button>
-        <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
-        <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
-        <hr class="menu-separator" role="separator">
-        <button id="openSettings" type="button">Ayarlar</button>
-        <hr class="menu-separator" role="separator">
-        <button id="exportBackup" type="button">Yedek indir</button>
-        <button id="importBackupButton" type="button">Yedekten geri yükle</button>
-        <button id="openSnapshots" type="button">Yedek geçmişi</button>
-      </div>
-      </div>
-      <div class="add-menu-wrap">
-      <button id="archiveAction" type="button" class="secondary" aria-expanded="false" aria-controls="archiveMenu">Arşivle <span class="menu-caret">▾</span></button>
-      <div id="archiveMenu" class="add-menu hidden">
-        <button id="bulkArchive" type="button" disabled title="Seçili ilaçları arşive kaldır" aria-label="Seçili ilaçları arşive kaldır">Arşivle</button>
-        <button id="archiveView" type="button" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
-      </div>
-      </div>
-      <button id="openReminders" type="button" class="secondary" title="Hatırlatıcılar ve alarmlar" aria-label="Hatırlatıcılar ve alarmlar">🔔 Hatırlatıcı</button>
-      <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
-      <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
-    </div>
-    </nav>
+    <button id="openMenu" type="button" class="icon-button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
+    <span class="brand">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="30" height="30">
+      <strong>İlaç Takip</strong>
+    </span>
+    <span id="appVersion" class="app-version" aria-label="Uygulama sürümü"></span>
   </header>
+  <div id="menuBackdrop" class="menu-backdrop hidden"></div>
+  <nav id="sideMenu" class="side-menu hidden" aria-label="Uygulama menüsü">
+    <div class="side-menu-head">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="28" height="28">
+      <strong>İlaç Takip</strong>
+      <span id="menuVersion" class="app-version"></span>
+    </div>
+    <button id="openReminders" type="button">🔔 Hatırlatıcı</button>
+    <button id="openSettings" type="button">Ayarlar</button>
+    <hr class="menu-separator" role="separator">
+    <button id="exportBackup" type="button">Yedek indir</button>
+    <button id="importBackupButton" type="button">Yedekten geri yükle</button>
+    <button id="openSnapshots" type="button">Yedek geçmişi</button>
+    <hr class="menu-separator" role="separator">
+    <button id="menuArchive" type="button" disabled title="Seçili ilaçları arşive kaldır">Arşivle</button>
+    <button id="archiveView" type="button" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
+    <hr class="menu-separator" role="separator">
+    <button id="contactSupport" type="button">İletişim</button>
+  </nav>
+  <div id="selectionBar" class="selection-bar hidden">
+    <span id="selectionCount">0 seçili</span>
+    <span class="selection-actions">
+      <button id="bulkArchive" type="button" class="secondary" disabled title="Seçili ilaçları arşive kaldır" aria-label="Seçili ilaçları arşive kaldır">Arşivle</button>
+      <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
+      <button id="clearSelection" type="button" class="secondary">Vazgeç</button>
+    </span>
+  </div>
+  <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
   <div id="reminderBanner" class="reminder-banner hidden" role="alert" aria-live="assertive"></div>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
-    <section class="section-title"><label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label><label class="sort-control"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Mevcut doz bitiş tarihi</option></select></label><h1>İlaç Listesi</h1></section>
+    <section id="sortBar" class="sort-bar">
+      <label class="sort-control" for="sortMedicines"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Mevcut doz bitiş tarihi</option></select></label>
+      <h1>İlaç Listesi</h1>
+      <label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
+    </section>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
     <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
     <section id="review" class="review hidden">
@@ -64,6 +73,35 @@
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
+  <div class="fab-wrap">
+    <div id="addMenu" class="fab-menu hidden" role="menu">
+      <button id="manualAdd" type="button" role="menuitem">Manuel</button>
+      <button id="importDocument" type="button" role="menuitem">PDF</button>
+      <button id="importImage" type="button" role="menuitem">Görsel</button>
+      <button id="scanBarcode" type="button" role="menuitem">Karekod</button>
+    </div>
+    <button id="addMedicine" type="button" class="fab" aria-expanded="false" aria-controls="addMenu" aria-label="İlaç ekle" title="İlaç ekle">＋</button>
+    <input id="fileInput" type="file" accept="image/*" hidden>
+  </div>
+  <dialog id="scanDialog" aria-labelledby="scanTitle">
+    <h2 id="scanTitle">Karekod okut</h2>
+    <p class="hint">İlaç kutusundaki barkodu veya karekodu kameraya tutun.</p>
+    <div class="scan-frame"><video id="scanVideo" playsinline muted></video></div>
+    <p id="scanStatus" class="hint" role="status"></p>
+    <div class="review-actions">
+      <button id="scanManual" type="button" class="secondary">Manuel ekle</button>
+      <button id="scanClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="contactDialog" aria-labelledby="contactTitle">
+    <h2 id="contactTitle">İletişim</h2>
+    <p class="hint">Sürüm <span id="contactVersion"></span> · Sorun, öneri ve geri bildiriminizi yazabilirsiniz.</p>
+    <div class="review-actions">
+      <a id="contactMail" class="primary link-button" href="mailto:">E-posta yaz</a>
+      <a id="contactIssues" class="secondary link-button" href="https://github.com/ozzkkk/ilachatirlatici/issues/new" target="_blank" rel="noopener">GitHub'da sorun bildir</a>
+      <button id="contactClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
   <dialog id="photoDialog" aria-labelledby="photoTitle">
     <h2 id="photoTitle">İlaç Fotoğrafı</h2>
     <p id="photoMedicine" class="hint"></p>
