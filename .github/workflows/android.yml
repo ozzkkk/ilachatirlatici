@@ -48,7 +48,7 @@ jobs:
             echo "### APK derlemesi başarısız"
             echo '```'
             grep -m1 -A 40 "What went wrong" gradle-build.log || true
-            grep -n -E "\.kt:[0-9]+|e: file:|Compilation error|Unresolved reference|Type mismatch" gradle-build.log | head -60 || true
+            grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
             echo '```'
           } > failure.md
           gh pr comment 10 --body-file failure.md || gh issue comment 1 --body-file failure.md
