@@ -146,36 +146,45 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   await tick();
   check("satırda ad tam metin olarak duruyor", app.document.querySelector(".medicine-title").textContent.includes(LONG_NAME), true);
   check("ayrıntı başlangıçta kapalı", app.document.querySelector(".details").classList.contains("hidden"), true);
-  // Görseli bulunamayan ilaçta boş alana dokunmak satırı genişletmeden dosya seçiciyi açar.
+  // Görseli bulunamayan ilaçta boş alana dokunmak fotoğraf penceresini açar (satır genişlemez).
   const thumb = app.document.querySelector(".medicine-thumb");
-  const fileInput = app.document.querySelector(".medicine-photo-input");
-  let pickerOpened = 0;
-  fileInput.click = () => { pickerOpened += 1; };
+  const photoDialog = app.document.getElementById("photoDialog");
   check("dokunma öncesi alan etkin", thumb.disabled, false);
   check("alanda \"ekle\" etiketi", thumb.getAttribute("aria-label"), "Kutu fotoğrafı ekle");
   thumb.click();
   await tick(10);
-  check("alana dokununca dosya seçici açıldı", pickerOpened, 1);
+  check("alana dokununca fotoğraf penceresi açıldı", photoDialog.open, true);
+  check("arama metni ilaç adıyla doldu", /Metformin/.test(app.document.getElementById("photoQuery").value), true);
+  check("pencerede ilaç adı gösterildi", /Metformin|Parol/.test(app.document.getElementById("photoMedicine").textContent), true);
   check("dokunma satırı genişletmedi", app.document.querySelector(".details").classList.contains("hidden"), true);
+  photoDialog.close();
+  // Ayrıntıdaki "Fotoğraf ekle" düğmesi de aynı pencereyi açar.
+  app.document.querySelector(".details .photo-add").click();
+  await tick(10);
+  check("\"Fotoğraf ekle\" düğmesi pencereyi açtı", photoDialog.open, true);
+  photoDialog.close();
   app.document.querySelector(".medicine-title-toggle").click();
   await tick(10);
   check("genişletince ayrıntı açıldı", app.document.querySelector(".details").classList.contains("hidden"), false);
-  check("\"İlaç adı (tam)\" alanı kaldırıldı", app.document.querySelector(".medicine-full-name"), null);
-  check("ayrıntıda tam ad tekrarı yok", /İlaç adı \(tam\)/.test(app.document.querySelector(".details").textContent), false);
+  check("ayrıntıda tam ad alanı var", app.document.querySelector(".details .medicine-full-name strong")?.textContent, LONG_NAME);
   check("prospektüs düğmesi kaldırıldı", app.document.querySelector(".prospektus"), null);
   check("prospektüs penceresi kaldırıldı", app.document.getElementById("prospektusDialog"), null);
-  check("kutu fotoğrafı ekleme düğmesi var", app.document.querySelector(".details .medicine-photo-input")?.getAttribute("accept"), "image/*");
+  check("kutu fotoğrafı ekleme düğmesi var", app.document.querySelector(".details .photo-add")?.textContent, "Fotoğraf ekle");
+  check("tam ad alanı geri geldi", app.document.querySelector(".details .medicine-full-name strong")?.textContent, LONG_NAME);
 
   check("fotoğraf kaldırma düğmesi başlangıçta gizli", app.document.querySelector(".details .photo-remove").classList.contains("hidden"), true);
 
   // Fotoğraf seçilince (bu ortamda IndexedDB yok) uygulama bozulmadan bilgi verir.
-  const input = app.document.querySelector(".details .medicine-photo-input");
+  app.document.querySelector(".details .photo-add").click();
+  await tick(10);
+  const input = app.document.getElementById("photoFile");
   const file = new app.window.File([new Uint8Array([1, 2, 3])], "kutu.jpg", { type: "image/jpeg" });
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   input.dispatchEvent(new app.window.Event("change"));
   await tick();
-  check("depo yokken bilgi mesajı", /Fotoğraf kaydedilemedi/.test(app.statusText()), true);
+  check("depo yokken bilgi mesajı", /Fotoğraf kaydedilemedi/.test(app.document.getElementById("photoStatus").textContent), true);
   check("depo yokken hata kaydı yok", app.errors.length, 0);
+  app.document.getElementById("photoDialog").close();
   app.close();
 
   // --- 9) Punto ayarı -----------------------------------------------------

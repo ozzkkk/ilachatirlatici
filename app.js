@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.9";
+const APP_BUILD = "2026.12.24.11";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -582,6 +582,12 @@ async function loadMedicineImages(entries) {
       if (entry.removeButton) entry.removeButton.classList.remove("hidden");
       return;
     }
+    const chosen = webPhotoFor(entry.id);
+    if (chosen) {
+      mountThumb(holder, entry.id, {url: chosen});
+      if (entry.removeButton) entry.removeButton.classList.remove("hidden");
+      return;
+    }
     if (!settings.webImages) return;
     const url = await lookupMedicineImage(entry.name);
     if (!holder.isConnected) return;
@@ -608,6 +614,8 @@ function notificationIdFor(key) {
   return hash || 1;
 }
 async function syncNativeNotifications(force = false) {
+  // Tam ekran alarmlar ayrı bir köprüyle planlanır; her senkronda tazelenir.
+  syncFullScreenAlarms(force);
   const plugin = nativeNotificationsPlugin();
   if (!plugin) return 0;
   if (!force && (nativeSyncRunning || Date.now() - nativeSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
@@ -642,6 +650,10 @@ async function syncNativeNotifications(force = false) {
           });
         }
       }
+    }
+    // Kilit ekranı alarmı varsa hatırlatıcılar orada çalar; burada ikinci kez planlanmaz.
+    if (settings.notificationsEnabled && !fullScreenAlarmPlugin()) {
+      notifications.push(...reminderNotificationsForNative(new Date(), new Date(Date.now() + 7 * 86400000)));
     }
     if (notifications.length) await plugin.schedule({notifications});
     nativeSyncAt = Date.now();
@@ -738,6 +750,778 @@ async function checkMedicineAlerts() {
     }
   } finally {alertCheckRunning=false;}
 }
+// ---- Hatırlatıcılar ve alarmlar -----------------------------------------
+// Saatlik / günlük / haftalık / aylık tekrar eden iki tür hatırlatıcı:
+//   medicine    → ilaç kullanma zamanı (alarm çalar, 5 dk erteleme, en fazla 4 erteleme)
+//   appointment → randevu hatırlatıcısı
+// Alarm uygulama açıkken pencere + ses/titreşimle, kapalıyken yerel bildirimle gelir.
+const REMINDER_STORE = "ilac-takip-reminders-v1";
+const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
+const REMINDER_LOG_LIMIT = 400;
+const SNOOZE_MINUTES = 5;
+const SNOOZE_LIMIT = 4;
+const ALARM_MAX_AGE = 6 * 3600000;        // bu kadar eski kaçırılan alarmlar tekrar çalmaz
+const REMINDER_BANNER_DELAY = 15 * 60000; // "kullanılmadı" uyarısı için gecikme
+const REMINDER_CHECK_INTERVAL = 20000;
+const WEB_PHOTO_STORE = "ilac-takip-foto-web-v1";
+const WEEKDAY_LABELS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const REPEAT_LABELS = {hourly:"Saatlik", daily:"Günlük", weekly:"Haftalık", monthly:"Aylık"};
+const pad2 = value => String(value).padStart(2, "0");
+const isoWeekday = date => ((date.getDay() + 6) % 7) + 1;
+const daysInMonth = date => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+const startOfDay = date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+const timeLabel = date => pad2(date.getHours()) + ":" + pad2(date.getMinutes());
+const occurrenceKey = date => dateKey(date) + "T" + timeLabel(date);
+function parseOccurrenceKey(key) {
+  const match = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  return new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], 0, 0);
+}
+let reminders = [];
+function readReminders() {
+  try {
+    const value = JSON.parse(localStorage.getItem(REMINDER_STORE) || "[]");
+    return Array.isArray(value) ? value.filter(item => item && typeof item === "object").map(normalizeReminder) : [];
+  } catch { return []; }
+}
+function writeReminders(list) {
+  reminders = list.map(normalizeReminder);
+  try { localStorage.setItem(REMINDER_STORE, JSON.stringify(reminders)); }
+  catch (error) { $("status").textContent = "Hatırlatıcılar kaydedilemedi: " + (error.message || error); }
+}
+function normalizeReminder(value) {
+  const raw = value && typeof value === "object" ? value : {};
+  const kind = raw.kind === "appointment" ? "appointment" : "medicine";
+  const repeat = Object.prototype.hasOwnProperty.call(REPEAT_LABELS, raw.repeat) ? raw.repeat : "daily";
+  const timeMatch = String(raw.time || "").match(/^(\d{1,2}):(\d{2})$/);
+  const hour = timeMatch ? Math.min(23, Math.max(0, Number(timeMatch[1]))) : 9;
+  const minute = timeMatch ? Math.min(59, Math.max(0, Number(timeMatch[2]))) : 0;
+  const weekday = Math.min(7, Math.max(1, Math.round(Number(raw.weekday) || 1)));
+  const dayOfMonth = Math.min(31, Math.max(1, Math.round(Number(raw.dayOfMonth) || 1)));
+  return {
+    id: String(raw.id || uid()),
+    kind,
+    title: String(raw.title || "").trim(),
+    medicineId: raw.medicineId ? String(raw.medicineId) : "",
+    repeat,
+    time: pad2(hour) + ":" + pad2(minute),
+    weekday,
+    dayOfMonth,
+    startDate: parseDateValue(raw.startDate) ? dateKeyFrom(parseDateValue(raw.startDate)) : todayKey(),
+    endDate: parseDateValue(raw.endDate) ? dateKeyFrom(parseDateValue(raw.endDate)) : "",
+    enabled: raw.enabled === undefined ? true : Boolean(raw.enabled),
+    createdAt: Number(raw.createdAt) || Date.now()
+  };
+}
+function readReminderLog() {
+  try {
+    const value = JSON.parse(localStorage.getItem(REMINDER_LOG_STORE) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+function writeReminderLog(log) {
+  const keys = Object.keys(log);
+  if (keys.length > REMINDER_LOG_LIMIT) {
+    keys.sort((a, b) => Number(log[a].at || 0) - Number(log[b].at || 0));
+    for (const stale of keys.slice(0, keys.length - REMINDER_LOG_LIMIT)) delete log[stale];
+  }
+  try { localStorage.setItem(REMINDER_LOG_STORE, JSON.stringify(log)); } catch {}
+}
+const reminderLogKey = (reminderId, at) => reminderId + "|" + occurrenceKey(at);
+// "skipped" = alarm kapatıldı ama ilaç kullanılmadı (uyarı görünür), "dismissed" = uyarı gizlendi.
+const TERMINAL_STATES = ["taken", "skipped", "missed", "dismissed"];
+function reminderStartDay(reminder) {
+  return startOfDay(parseDateValue(reminder.startDate) || parseDateValue(todayKey()));
+}
+function reminderEndDay(reminder) {
+  const value = parseDateValue(reminder.endDate);
+  return value ? startOfDay(value) : null;
+}
+// Bir günün bu hatırlatıcıya uyup uymadığı (haftalık/aylık kuralı).
+function reminderMatchesDay(reminder, day) {
+  if (reminder.repeat === "weekly" && isoWeekday(day) !== reminder.weekday) return false;
+  if (reminder.repeat === "monthly" && day.getDate() !== Math.min(reminder.dayOfMonth, daysInMonth(day))) return false;
+  return true;
+}
+// [from, to] aralığındaki tüm alarm zamanları (saatlik olanda saat başı).
+function occurrencesBetween(reminder, from, to) {
+  const out = [];
+  if (!reminder || !reminder.enabled) return out;
+  const [hour, minute] = reminder.time.split(":").map(Number);
+  const startDay = reminderStartDay(reminder);
+  const endDay = reminderEndDay(reminder);
+  const fromTime = from.getTime(), toTime = to.getTime();
+  let day = startOfDay(from) > startDay ? startOfDay(from) : startDay;
+  for (let guard = 0; guard < 800; guard++) {
+    const dayTime = day.getTime();
+    if (dayTime > toTime) break;
+    if (endDay && dayTime > endDay.getTime()) break;
+    if (reminderMatchesDay(reminder, day)) {
+      if (reminder.repeat === "hourly") {
+        for (let h = 0; h < 24; h++) {
+          const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, minute, 0, 0);
+          if (at.getTime() >= fromTime && at.getTime() <= toTime) out.push(at);
+        }
+      } else {
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0);
+        if (at.getTime() >= fromTime && at.getTime() <= toTime) out.push(at);
+      }
+    }
+    day = addDays(day, 1);
+  }
+  return out;
+}
+function nextOccurrence(reminder, from = new Date()) {
+  const list = occurrencesBetween(reminder, from, addDays(startOfDay(from), 400));
+  return list.length ? list[0] : null;
+}
+function reminderLabel(reminder) {
+  const name = reminderMedicineName(reminder);
+  const repeat = REPEAT_LABELS[reminder.repeat];
+  const when = reminder.repeat === "weekly" ? WEEKDAY_LABELS[reminder.weekday - 1] + " " + reminder.time
+    : reminder.repeat === "monthly" ? "Her ayın " + reminder.dayOfMonth + ". günü " + reminder.time
+    : reminder.repeat === "hourly" ? "Her saat " + reminder.time.split(":")[1] + ". dakika"
+    : "Her gün " + reminder.time;
+  return {name, detail: repeat + " · " + when};
+}
+function reminderMedicineName(reminder) {
+  const medicine = reminder.medicineId ? medicines.find(m => m.id === reminder.medicineId) : null;
+  if (medicine) return medicine.name;
+  return reminder.title || "İlaç";
+}
+function reminderAlarmTitle(reminder) {
+  return reminder.kind === "appointment" ? "Randevu zamanı" : "İlaç zamanı";
+}
+function reminderDisplayName(reminder) {
+  return reminder.kind === "appointment" ? (reminder.title || "Randevu") : reminderMedicineName(reminder);
+}
+// Gün içinde işlenmemiş en son alarm (ertelemeler dahil).
+function pendingOccurrence(reminder, now, log) {
+  const from = new Date(now.getTime() - ALARM_MAX_AGE);
+  const list = occurrencesBetween(reminder, from, now);
+  for (let index = list.length - 1; index >= 0; index--) {
+    const at = list[index];
+    const entry = log[reminderLogKey(reminder.id, at)];
+    if (entry && TERMINAL_STATES.includes(entry.state)) continue;
+    const due = entry && entry.state === "snoozed" && entry.nextAt ? new Date(Number(entry.nextAt)) : at;
+    return {at, due, entry: entry || null};
+  }
+  return null;
+}
+// Ekranın üstündeki "kullanılmadı" uyarısı: son 24 saatte kullanılmayan ilaç dozları.
+function missedMedicineDoses(now = new Date()) {
+  const log = readReminderLog();
+  const from = new Date(now.getTime() - 24 * 3600000);
+  const missed = [];
+  for (const reminder of reminders) {
+    if (!reminder.enabled || reminder.kind !== "medicine") continue;
+    // Hatırlatıcı oluşturulmadan önceki dozlar "kullanılmadı" sayılmaz.
+    const created = Number(reminder.createdAt || 0);
+    const list = occurrencesBetween(reminder, from, now).filter(at => at.getTime() >= created);
+    if (!list.length) continue;
+    const at = list[list.length - 1];
+    const entry = log[reminderLogKey(reminder.id, at)];
+    if (entry) {
+      if (entry.state === "skipped" || entry.state === "missed") missed.push({reminder, at});
+      else if (entry.state === "snoozed") {
+        const due = entry.nextAt ? new Date(Number(entry.nextAt)) : at;
+        if (now.getTime() - due.getTime() >= 0) missed.push({reminder, at});
+      }
+      continue;
+    }
+    if (now.getTime() - at.getTime() >= REMINDER_BANNER_DELAY) missed.push({reminder, at});
+  }
+  return missed;
+}
+function renderReminderBanner() {
+  const banner = $("reminderBanner");
+  if (!banner) return;
+  const missed = missedMedicineDoses();
+  banner.innerHTML = "";
+  if (!missed.length) { banner.classList.add("hidden"); return; }
+  banner.classList.remove("hidden");
+  const text = document.createElement("span");
+  text.className = "reminder-banner-text";
+  text.textContent = "Kullanılmadı: " + missed.map(item => reminderMedicineName(item.reminder) + " (" + timeLabel(item.at) + ")").join(", ");
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "secondary";
+  open.textContent = "Aç";
+  open.addEventListener("click", () => {
+    const first = missed[0];
+    openAlarm(first.reminder, first.at, readReminderLog()[reminderLogKey(first.reminder.id, first.at)] || null);
+  });
+  const hide = document.createElement("button");
+  hide.type = "button";
+  hide.className = "secondary";
+  hide.textContent = "Gizle";
+  hide.addEventListener("click", () => {
+    const log = readReminderLog();
+    for (const item of missed) {
+      const key = reminderLogKey(item.reminder.id, item.at);
+      const entry = log[key] || {};
+      if (entry.state !== "taken") log[key] = {...entry, state:"dismissed", due:item.at.toISOString(), at:Date.now()};
+    }
+    writeReminderLog(log);
+    renderReminderBanner();
+  });
+  banner.append(text, open, hide);
+}
+function renderReminderList() {
+  const root = $("reminderList");
+  if (!root) return;
+  root.innerHTML = "";
+  if (!reminders.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "Henüz hatırlatıcı yok. “Yeni hatırlatıcı” ile ilaç kullanımı veya randevu alarmı ekleyin.";
+    root.append(empty);
+    return;
+  }
+  const sorted = [...reminders].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.time.localeCompare(b.time));
+  for (const reminder of sorted) {
+    const info = reminderLabel(reminder);
+    const next = reminder.enabled ? nextOccurrence(reminder) : null;
+    const row = document.createElement("article");
+    row.className = "reminder-row" + (reminder.enabled ? "" : " disabled");
+    row.dataset.id = reminder.id;
+    row.innerHTML = '<div class="reminder-main"><strong></strong><span class="reminder-detail"></span><span class="reminder-next hint"></span></div>'
+      + '<div class="reminder-actions"><button type="button" class="reminder-toggle secondary"></button><button type="button" class="reminder-edit secondary">Düzenle</button><button type="button" class="reminder-delete danger">Sil</button></div>';
+    row.querySelector("strong").textContent = (reminder.kind === "appointment" ? "Randevu · " : "İlaç · ") + reminderDisplayName(reminder);
+    row.querySelector(".reminder-detail").textContent = info.detail;
+    row.querySelector(".reminder-next").textContent = next
+      ? "Sıradaki: " + fmt(next) + " " + timeLabel(next)
+      : (reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı");
+    const toggle = row.querySelector(".reminder-toggle");
+    toggle.textContent = reminder.enabled ? "Kapat" : "Aç";
+    toggle.addEventListener("click", () => {
+      writeReminders(reminders.map(item => item.id === reminder.id ? {...item, enabled: !item.enabled} : item));
+      renderReminderList();
+      syncNativeNotifications(true);
+      checkReminders();
+    });
+    row.querySelector(".reminder-edit").addEventListener("click", () => openReminderForm(reminder.id));
+    row.querySelector(".reminder-delete").addEventListener("click", () => {
+      if (!window.confirm(reminderDisplayName(reminder) + " hatırlatıcısı silinsin mi?")) return;
+      writeReminders(reminders.filter(item => item.id !== reminder.id));
+      renderReminderList();
+      syncNativeNotifications(true);
+      renderReminderBanner();
+      $("status").textContent = "Hatırlatıcı silindi.";
+    });
+    root.append(row);
+  }
+}
+function openReminderForm(id = null) {
+  const editing = id ? reminders.find(item => item.id === id) : null;
+  const reminder = editing || normalizeReminder({kind:"medicine", repeat:"daily", time:"09:00", startDate:todayKey()});
+  const form = $("reminderForm");
+  if (!form) return;
+  form.dataset.id = editing ? editing.id : "";
+  form.elements.kind.value = reminder.kind;
+  form.elements.repeat.value = reminder.repeat;
+  form.elements.time.value = reminder.time;
+  form.elements.weekday.value = String(reminder.weekday);
+  form.elements.dayOfMonth.value = String(reminder.dayOfMonth);
+  form.elements.startDate.value = reminder.startDate;
+  form.elements.endDate.value = reminder.endDate || "";
+  form.elements.title.value = reminder.title || "";
+  form.elements.enabled.checked = reminder.enabled;
+  const select = form.elements.medicineId;
+  select.innerHTML = "";
+  for (const medicine of medicines.filter(m => !m.archived)) {
+    const option = document.createElement("option");
+    option.value = medicine.id;
+    option.textContent = medicine.name;
+    select.append(option);
+  }
+  if (reminder.medicineId && medicines.some(m => m.id === reminder.medicineId)) select.value = reminder.medicineId;
+  $("reminderFormTitle").textContent = editing ? "Hatırlatıcıyı düzenle" : "Yeni hatırlatıcı";
+  syncReminderFormFields();
+  const dialog = $("reminderFormDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+}
+// Tür/tekrar seçimine göre hangi alanların görüneceğini ayarlar.
+function syncReminderFormFields() {
+  const form = $("reminderForm");
+  if (!form) return;
+  const kind = form.elements.kind.value;
+  const repeat = form.elements.repeat.value;
+  $("reminderMedicineWrap").classList.toggle("hidden", kind !== "medicine");
+  $("reminderTitleWrap").classList.toggle("hidden", kind !== "appointment");
+  $("reminderWeekdayWrap").classList.toggle("hidden", repeat !== "weekly");
+  $("reminderMonthWrap").classList.toggle("hidden", repeat !== "monthly");
+}
+function saveReminderFromForm(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const kind = form.elements.kind.value === "appointment" ? "appointment" : "medicine";
+  const medicineId = form.elements.medicineId.value;
+  const title = form.elements.title.value.trim();
+  if (kind === "medicine" && !medicineId) {
+    $("status").textContent = "İlaç hatırlatıcısı için listeden bir ilaç seçin.";
+    return;
+  }
+  if (kind === "appointment" && !title) {
+    $("status").textContent = "Randevu hatırlatıcısı için bir başlık girin.";
+    form.elements.title.focus();
+    return;
+  }
+  const medicine = medicines.find(m => m.id === medicineId);
+  const record = normalizeReminder({
+    id: form.dataset.id || undefined,
+    kind,
+    title: kind === "appointment" ? title : "",
+    medicineId: kind === "medicine" ? medicineId : "",
+    repeat: form.elements.repeat.value,
+    time: form.elements.time.value || "09:00",
+    weekday: form.elements.weekday.value,
+    dayOfMonth: form.elements.dayOfMonth.value,
+    startDate: form.elements.startDate.value || todayKey(),
+    endDate: form.elements.endDate.value,
+    enabled: form.elements.enabled.checked,
+    createdAt: (reminders.find(item => item.id === form.dataset.id) || {}).createdAt
+  });
+  if (record.endDate && record.endDate < record.startDate) {
+    $("status").textContent = "Bitiş tarihi başlangıçtan önce olamaz.";
+    return;
+  }
+  const exists = reminders.some(item => item.id === record.id);
+  writeReminders(exists ? reminders.map(item => item.id === record.id ? record : item) : [...reminders, record]);
+  $("reminderFormDialog").close();
+  form.reset();
+  renderReminderList();
+  syncNativeNotifications(true);
+  checkReminders();
+  $("status").textContent = (kind === "appointment" ? "Randevu hatırlatıcısı" : "İlaç hatırlatıcısı")
+    + " kaydedildi (" + REPEAT_LABELS[record.repeat] + " · " + record.time + ")" + (medicine && kind === "appointment" ? "" : "") + ".";
+}
+// --- Alarm penceresi ---
+let alarmCurrent = null, alarmToneTimer = null, alarmAudioContext = null;
+function startAlarmTone() {
+  stopAlarmTone();
+  if (!settings.sound) return;
+  try {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    const context = new AudioCtor();
+    if (typeof context.resume === "function" && context.state === "suspended") {
+      // Tarayıcı/WebView ses bağlamını askıya almışsa devam ettir.
+      context.resume().catch(() => {});
+    }
+    const beep = () => {
+      try {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.001, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.25, context.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.55);
+        oscillator.connect(gain).connect(context.destination);
+        oscillator.start();
+        oscillator.stop(context.currentTime + 0.6);
+      } catch {}
+    };
+    beep();
+    alarmAudioContext = context;
+    alarmToneTimer = window.setInterval(beep, 1500);
+  } catch (error) { console.warn("Alarm sesi çalınamadı:", error); }
+}
+function stopAlarmTone() {
+  if (alarmToneTimer) window.clearInterval(alarmToneTimer);
+  alarmToneTimer = null;
+  try { if (alarmAudioContext && alarmAudioContext.close) alarmAudioContext.close(); } catch {}
+  alarmAudioContext = null;
+  try { if (navigator.vibrate) navigator.vibrate(0); } catch {}
+}
+function openAlarm(reminder, at, entry) {
+  if (!reminder || !at) return;
+  alarmCurrent = {reminder, at, entry: entry || null};
+  const dialog = $("alarmDialog");
+  if (!dialog) return;
+  const snoozes = Math.min(SNOOZE_LIMIT, Number(entry && entry.snooze || 0));
+  $("alarmTitle").textContent = reminderAlarmTitle(reminder);
+  $("alarmName").textContent = reminderDisplayName(reminder);
+  $("alarmWhen").textContent = fmt(at) + " " + timeLabel(at) + " · " + REPEAT_LABELS[reminder.repeat] + " hatırlatıcı";
+  $("alarmSnoozeInfo").textContent = snoozes >= SNOOZE_LIMIT
+    ? "Erteleme hakkı doldu (" + SNOOZE_LIMIT + "/" + SNOOZE_LIMIT + "). Kullandıysanız işaretleyin."
+    : "Erteleme: " + snoozes + "/" + SNOOZE_LIMIT + " · her erteleme " + SNOOZE_MINUTES + " dakika";
+  $("alarmSnooze").disabled = snoozes >= SNOOZE_LIMIT;
+  $("alarmDone").textContent = reminder.kind === "appointment" ? "Tamam" : "Kullandım";
+  if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+  startAlarmTone();
+  try { if (settings.vibrate && navigator.vibrate) navigator.vibrate([500, 250, 500]); } catch {}
+}
+function closeAlarm(message) {
+  stopAlarmTone();
+  alarmCurrent = null;
+  const dialog = $("alarmDialog");
+  if (dialog && dialog.open) dialog.close();
+  if (message) $("status").textContent = message;
+  renderReminderBanner();
+  renderReminderList();
+  // Sırada başka bir alarm varsa kısa bir aradan sonra göster.
+  window.setTimeout(checkReminders, 400);
+}
+function recordAlarmState(state, extra = {}) {
+  if (!alarmCurrent) return;
+  const {reminder, at, entry} = alarmCurrent;
+  const log = readReminderLog();
+  log[reminderLogKey(reminder.id, at)] = {
+    state,
+    snooze: Number(entry && entry.snooze || 0),
+    due: at.toISOString(),
+    at: Date.now(),
+    ...extra
+  };
+  writeReminderLog(log);
+}
+function completeAlarm() {
+  if (!alarmCurrent) return;
+  recordAlarmState("taken");
+  closeAlarm(reminderDisplayName(alarmCurrent.reminder) + " için alarm kapatıldı.");
+  syncNativeNotifications(true);
+}
+function snoozeAlarm() {
+  if (!alarmCurrent) return;
+  const snoozes = Math.min(SNOOZE_LIMIT, Number(alarmCurrent.entry && alarmCurrent.entry.snooze || 0) + 1);
+  recordAlarmState("snoozed", {snooze: snoozes, nextAt: Date.now() + SNOOZE_MINUTES * 60000});
+  closeAlarm("Alarm " + SNOOZE_MINUTES + " dakika ertelendi (" + snoozes + "/" + SNOOZE_LIMIT + ").");
+}
+function dismissAlarm() {
+  if (!alarmCurrent) return;
+  recordAlarmState("skipped");
+  closeAlarm("Alarm kapatıldı; ilaç kullanılmadı olarak işaretlendi (uyarı ekranın üstünde kalır).");
+}
+// Zamanı gelen alarmı açar; 4 erteleme bittiyse hatırlatıcıyı tamamen kapatır.
+function checkReminders() {
+  // APK'da tam ekran alarm penceresi (Kotlin) çalar; uygulama içi pencere açılmaz.
+  if (fullScreenAlarmPlugin()) { renderReminderBanner(); return; }
+  if (alarmCurrent) return;
+  const dialog = $("alarmDialog");
+  if (dialog && dialog.open) return;
+  const now = new Date();
+  const log = readReminderLog();
+  let candidate = null;
+  for (const reminder of reminders) {
+    if (!reminder.enabled) continue;
+    const pending = pendingOccurrence(reminder, now, log);
+    if (!pending) continue;
+    if (pending.due.getTime() > now.getTime()) continue;
+    if (!candidate || pending.due.getTime() < candidate.due.getTime()) candidate = {...pending, reminder};
+  }
+  renderReminderBanner();
+  if (!candidate) return;
+  const snoozes = Number(candidate.entry && candidate.entry.snooze || 0);
+  if (snoozes >= SNOOZE_LIMIT) {
+    // "En fazla 4 erteleme" doldu: alarm bir daha çalmaz.
+    const key = reminderLogKey(candidate.reminder.id, candidate.at);
+    log[key] = {...(log[key] || {}), state:"missed", snooze: snoozes, due: candidate.at.toISOString(), at: Date.now()};
+    writeReminderLog(log);
+    renderReminderBanner();
+    return;
+  }
+  openAlarm(candidate.reminder, candidate.at, candidate.entry);
+}
+// Yakın dönemde çalması gereken alarmlar (planlı zamanlar + sürmekte olan ertelemeler).
+function reminderAlarmSchedule(from, to) {
+  const log = readReminderLog();
+  const out = [];
+  const seen = new Set();
+  const push = (reminder, ringAt, occurrence, snooze) => {
+    if (ringAt.getTime() <= Date.now()) return;
+    const key = reminder.id + "|" + occurrenceKey(occurrence) + "@" + ringAt.getTime();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({reminder, at: ringAt, occurrence, snooze: Number(snooze || 0)});
+  };
+  for (const reminder of reminders) {
+    if (!reminder.enabled) continue;
+    for (const at of occurrencesBetween(reminder, from, to)) {
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (entry && TERMINAL_STATES.includes(entry.state)) continue;
+      // Ertelenen doz aşağıdaki döngüde kendi zamanıyla eklenir.
+      if (entry && entry.state === "snoozed" && entry.nextAt) continue;
+      push(reminder, at, at, 0);
+    }
+  }
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || entry.state !== "snoozed" || !entry.nextAt) continue;
+    const next = new Date(Number(entry.nextAt));
+    if (next < from || next > to) continue;
+    const [reminderId, occurrence] = String(key).split("|");
+    const reminder = reminders.find(item => item.id === reminderId);
+    const occurrenceAt = parseOccurrenceKey(occurrence);
+    if (!reminder || !reminder.enabled || !occurrenceAt) continue;
+    push(reminder, next, occurrenceAt, entry.snooze);
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 48);
+}
+// Yerel bildirimler (tam ekran alarm eklentisi olmayan ortamlar için).
+function reminderNotificationsForNative(from, to) {
+  return reminderAlarmSchedule(from, to).map(item => ({
+    id: notificationIdFor("reminder|" + item.reminder.id + "|" + occurrenceKey(item.occurrence)),
+    title: reminderAlarmTitle(item.reminder),
+    body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
+    schedule: {at: item.at, allowWhileIdle: true},
+    silent: !settings.sound,
+    extra: {reminderId: item.reminder.id, occurrenceKey: occurrenceKey(item.occurrence)}
+  }));
+}
+// ---- Tam ekran alarm (özel Android Kotlin servisi) ----------------------
+// APK'da kilit ekranı üzerinde açılan alarm penceresi; uygulama kapalıyken de çalar.
+function fullScreenAlarmPlugin() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || typeof capacitor.isNativePlatform !== "function" || !capacitor.isNativePlatform()) return null;
+  const plugin = capacitor.Plugins && capacitor.Plugins.FullScreenAlarm;
+  return plugin && typeof plugin.schedule === "function" ? plugin : null;
+}
+let fullAlarmSyncAt = 0, fullAlarmSyncRunning = false;
+async function syncFullScreenAlarms(force = false) {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin) return 0;
+  if (!force && (fullAlarmSyncRunning || Date.now() - fullAlarmSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
+  fullAlarmSyncRunning = true;
+  try {
+    const schedule = settings.notificationsEnabled ? reminderAlarmSchedule(new Date(), new Date(Date.now() + 7 * 86400000)) : [];
+    const alarms = schedule.map(item => ({
+      // Aynı dozun ertelemeleri aynı kimliği kullanır; zamanı "at" belirler.
+      id: item.reminder.id + "|" + occurrenceKey(item.occurrence),
+      at: item.at.getTime(),
+      title: reminderAlarmTitle(item.reminder),
+      body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence),
+      sound: settings.sound,
+      vibrate: settings.vibrate,
+      snooze: item.snooze,
+      doneLabel: item.reminder.kind === "appointment" ? "Tamam" : "Kullandım"
+    }));
+    try { await plugin.cancelAll(); } catch (error) { console.warn("Eski tam ekran alarmlar temizlenemedi:", error); }
+    if (!alarms.length) { fullAlarmSyncAt = Date.now(); return 0; }
+    const result = await plugin.schedule({alarms});
+    fullAlarmSyncAt = Date.now();
+    return result && Number.isFinite(Number(result.count)) ? Number(result.count) : alarms.length;
+  } catch (error) {
+    console.warn("Tam ekran alarmlar planlanamadı:", error);
+    return 0;
+  } finally {
+    fullAlarmSyncRunning = false;
+  }
+}
+// Alarm penceresinde verilen kararları (Kullandım / 5 dk ertele / Kapat) kayda işler.
+let consumingAlarmActions = false;
+async function consumeNativeAlarmActions() {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.consumeActions !== "function" || consumingAlarmActions) return 0;
+  consumingAlarmActions = true;
+  try {
+    const result = await plugin.consumeActions();
+    const actions = result && Array.isArray(result.actions) ? result.actions : [];
+    if (!actions.length) return 0;
+    const log = readReminderLog();
+    let changed = 0;
+    for (const action of actions) {
+      const [reminderId, occurrence] = String(action && action.id || "").split("|");
+      const at = parseOccurrenceKey(occurrence);
+      if (!reminderId || !at) continue;
+      const key = reminderLogKey(reminderId, at);
+      const previous = log[key] || {};
+      const snooze = Number(previous.snooze || 0);
+      const base = {due: at.toISOString(), at: Date.now()};
+      if (action.action === "taken") log[key] = {state:"taken", snooze, ...base};
+      else if (action.action === "missed") log[key] = {state:"missed", snooze: Math.max(SNOOZE_LIMIT, snooze), ...base};
+      else if (action.action === "snoozed") log[key] = {state:"snoozed", snooze: Math.min(SNOOZE_LIMIT, snooze + 1), nextAt: Date.now() + SNOOZE_MINUTES * 60000, ...base};
+      else log[key] = {state:"skipped", snooze, ...base};
+      changed++;
+    }
+    if (!changed) return 0;
+    writeReminderLog(log);
+    renderReminderBanner();
+    renderReminderList();
+    syncFullScreenAlarms(true);
+    $("status").textContent = "Alarm yanıtı kaydedildi.";
+    return changed;
+  } catch (error) {
+    console.warn("Alarm yanıtları okunamadı:", error);
+    return 0;
+  } finally {
+    consumingAlarmActions = false;
+  }
+}
+// Webdeki (Commons) sonuçlar arasından seçilen fotoğraf, ilaç kimliğine bağlanır.
+function readWebPhotos() {
+  try {
+    const value = JSON.parse(localStorage.getItem(WEB_PHOTO_STORE) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+function writeWebPhoto(id, url) {
+  const store = readWebPhotos();
+  if (url) store[id] = url; else delete store[id];
+  try { localStorage.setItem(WEB_PHOTO_STORE, JSON.stringify(store)); } catch {}
+}
+function webPhotoFor(id) {
+  return id ? readWebPhotos()[id] || "" : "";
+}
+// --- Kutu fotoğrafı penceresi (webde arama + telefondan seçme) ---
+let photoDialogMedicineId = "";
+const rowThumbHolder = id => document.querySelector('.medicine-row[data-medicine-id="' + id + '"] .medicine-thumb');
+const rowPhotoRemove = id => document.querySelector('.medicine-row[data-medicine-id="' + id + '"] .photo-remove');
+function revealRowPhoto(id, holder, source) {
+  if (holder) mountThumb(holder, id, source);
+  const remove = rowPhotoRemove(id);
+  if (remove) remove.classList.remove("hidden");
+}
+function openPhotoDialog(id) {
+  const medicine = medicines.find(m => m.id === id);
+  if (!medicine) return;
+  photoDialogMedicineId = id;
+  const dialog = $("photoDialog");
+  if (!dialog) return;
+  $("photoMedicine").textContent = medicine.name;
+  $("photoQuery").value = medicineBrand(medicine.name) + " ilaç kutusu";
+  $("photoResults").innerHTML = "";
+  $("photoStatus").textContent = webPhotoFor(id)
+    ? "Bu ilaç için webden seçilmiş bir fotoğraf var. Yeni bir fotoğraf seçebilirsiniz."
+    : "İlaç kutusunun fotoğrafını arayın; beğendiğiniz görsele dokunun.";
+  $("photoRemove").classList.toggle("hidden", !webPhotoFor(id));
+  if (typeof dialog.showModal === "function") dialog.showModal();
+}
+async function searchPhotos() {
+  const query = String($("photoQuery").value || "").trim();
+  const results = $("photoResults");
+  if (!query) { $("photoStatus").textContent = "Aramak için bir ilaç adı yazın."; return; }
+  results.innerHTML = "";
+  $("photoStatus").textContent = "Aranıyor…";
+  try {
+    if (typeof fetch !== "function") throw new Error("Bu ortamda ağ yok.");
+    const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
+      + "&generator=search&gsrnamespace=6&gsrlimit=16"
+      + "&gsrsearch=" + encodeURIComponent(query)
+      + "&prop=imageinfo&iiprop=url&iiurlwidth=320";
+    const response = await fetch(endpoint, {credentials:"omit"});
+    if (!response || !response.ok) throw new Error("Arama başarısız (" + (response && response.status) + ").");
+    const data = await response.json();
+    const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+    const items = [];
+    for (const page of pages) {
+      const info = page && Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
+      const url = info && (info.thumburl || info.url);
+      if (!url) continue;
+      if (/\.(svg|pdf|ogv|webm|ogg|tif|tiff)(\?|$)/i.test(String(url))) continue;
+      items.push({url, title: String(page.title || "").replace(/^File:/, "")});
+    }
+    if (!items.length) {
+      $("photoStatus").textContent = "Sonuç bulunamadı. Arama kelimelerini değiştirip yeniden deneyin.";
+      return;
+    }
+    $("photoStatus").textContent = items.length + " sonuç — kullanmak istediğiniz fotoğrafa dokunun.";
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "photo-result";
+      button.title = item.title;
+      const image = document.createElement("img");
+      image.src = item.url;
+      image.alt = item.title;
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      button.append(image);
+      button.addEventListener("click", () => {
+        const id = photoDialogMedicineId;
+        writeWebPhoto(id, item.url);
+        revealRowPhoto(id, rowThumbHolder(id), {url: item.url});
+        $("photoDialog").close();
+        $("status").textContent = "Kutu fotoğrafı webden seçildi ve kaydedildi.";
+      });
+      results.append(button);
+    }
+  } catch (error) {
+    console.warn("Fotoğraf araması başarısız:", error);
+    $("photoStatus").textContent = "Arama yapılamadı: " + (error.message || error);
+  }
+}
+async function addPhotoFromFile(file) {
+  if (!file || !photoDialogMedicineId) return;
+  if (!/^image\//.test(file.type || "")) {
+    $("photoStatus").textContent = "Yalnızca resim dosyası seçebilirsiniz.";
+    return;
+  }
+  if (file.size > PHOTO_LIMIT) {
+    $("photoStatus").textContent = "Fotoğraf " + Math.round(PHOTO_LIMIT / 1048576) + " MB sınırını aşıyor.";
+    return;
+  }
+  try {
+    const id = photoDialogMedicineId;
+    await putMedicinePhoto(id, file);
+    photoBlobs.set(id, {name:file.name, type:file.type, size:file.size, at:Date.now(), blob:file});
+    revealRowPhoto(id, rowThumbHolder(id), {blob: file});
+    $("photoDialog").close();
+    $("status").textContent = "Kutu fotoğrafı bu cihaza kaydedildi.";
+  } catch (error) {
+    console.warn("Fotoğraf kaydedilemedi:", error);
+    $("photoStatus").textContent = "Fotoğraf kaydedilemedi: " + (error.message || error);
+  }
+}
+$("openReminders").addEventListener("click", () => {
+  hideAddMenu();
+  renderReminderList();
+  const dialog = $("reminderDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+});
+$("closeReminders").addEventListener("click", () => $("reminderDialog").close());
+$("reminderDialog").addEventListener("click", event => {
+  if (event.target === $("reminderDialog")) $("reminderDialog").close();
+});
+$("newReminder").addEventListener("click", () => openReminderForm());
+$("cancelReminder").addEventListener("click", () => { $("reminderFormDialog").close(); $("reminderForm").reset(); });
+$("reminderFormDialog").addEventListener("click", event => {
+  if (event.target === $("reminderFormDialog")) $("reminderFormDialog").close();
+});
+$("reminderForm").addEventListener("submit", saveReminderFromForm);
+$("reminderForm").elements.kind.addEventListener("change", syncReminderFormFields);
+$("reminderForm").elements.repeat.addEventListener("change", syncReminderFormFields);
+$("alarmDone").addEventListener("click", completeAlarm);
+$("alarmSnooze").addEventListener("click", snoozeAlarm);
+$("alarmClose").addEventListener("click", dismissAlarm);
+$("alarmDialog").addEventListener("cancel", event => { event.preventDefault(); dismissAlarm(); });
+$("closePhoto").addEventListener("click", () => $("photoDialog").close());
+$("photoDialog").addEventListener("click", event => {
+  if (event.target === $("photoDialog")) $("photoDialog").close();
+});
+$("photoSearch").addEventListener("click", searchPhotos);
+$("photoQuery").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); searchPhotos(); }
+});
+$("photoFile").addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  addPhotoFromFile(file);
+});
+$("photoRemove").addEventListener("click", () => {
+  if (!photoDialogMedicineId) return;
+  writeWebPhoto(photoDialogMedicineId, "");
+  const holder = rowThumbHolder(photoDialogMedicineId);
+  if (holder) resetThumb(holder);
+  $("photoRemove").classList.add("hidden");
+  $("status").textContent = "Webden seçilen fotoğraf kaldırıldı.";
+});
+function bindReminderNotificationAction() {
+  const plugin = nativeNotificationsPlugin();
+  if (!plugin || typeof plugin.addListener !== "function") return;
+  try {
+    plugin.addListener("localNotificationActionPerformed", event => {
+      const extra = event && event.notification && event.notification.extra;
+      if (!extra || !extra.reminderId) return;
+      const reminder = reminders.find(item => item.id === extra.reminderId);
+      const at = parseOccurrenceKey(extra.occurrenceKey);
+      if (!reminder || !at) return;
+      openAlarm(reminder, at, readReminderLog()[reminderLogKey(reminder.id, at)] || null);
+    });
+  } catch (error) { console.warn("Bildirim tıklaması dinlenemedi:", error); }
+}
+
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
@@ -795,9 +1579,9 @@ function render() {
   }
   const thumbs = [];
   pageItems.forEach(m => {
-    const row = document.createElement("article"); row.className = "medicine-row";
+    const row = document.createElement("article"); row.className = "medicine-row"; row.dataset.medicineId = m.id;
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="Kutu fotoğrafı ekle" title="Kutu fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><label class="secondary file-button">Fotoğraf ekle<input type="file" accept="image/*" class="medicine-photo-input"></label><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="Kutu fotoğrafı ekle" title="Kutu fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-full-name"><span>Tam ad</span><strong>'+esc(m.name)+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><button type="button" class="photo-add secondary">Fotoğraf ekle</button><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -814,34 +1598,15 @@ function render() {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
-    const photoInput = row.querySelector(".medicine-photo-input");
     const photoRemove = row.querySelector(".photo-remove");
-    photoInput.addEventListener("change", async event => {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-      if (!/^image\//.test(file.type || "")) {
-        $("status").textContent = "Kutu fotoğrafı için yalnızca resim dosyası seçebilirsiniz.";
-        return;
-      }
-      if (file.size > PHOTO_LIMIT) {
-        $("status").textContent = "Fotoğraf " + Math.round(PHOTO_LIMIT / 1048576) + " MB sınırını aşıyor.";
-        return;
-      }
-      try {
-        await putMedicinePhoto(m.id, file);
-        photoBlobs.set(m.id, {name: file.name, type: file.type, size: file.size, at: Date.now(), blob: file});
-        mountThumb(row.querySelector(".medicine-thumb"), m.id, {blob: file});
-        photoRemove.classList.remove("hidden");
-        $("status").textContent = m.name + " için kutu fotoğrafı bu cihaza kaydedildi.";
-      } catch (error) {
-        console.warn("Fotoğraf kaydedilemedi:", error);
-        $("status").textContent = "Fotoğraf kaydedilemedi: " + (error.message || error);
-      }
+    row.querySelector(".photo-add").addEventListener("click", event => {
+      event.stopPropagation();
+      openPhotoDialog(m.id);
     });
     photoRemove.addEventListener("click", async () => {
       try { await deleteMedicinePhoto(m.id); }
       catch (error) { console.warn("Fotoğraf silinemedi:", error); }
+      writeWebPhoto(m.id, "");
       photoBlobs.set(m.id, null);
       clearPhotoUrl(m.id);
       resetThumb(row.querySelector(".medicine-thumb"));
@@ -863,12 +1628,13 @@ function render() {
       });
     }
     root.append(row);
+    if (webPhotoFor(m.id) || photoBlobs.get(m.id)) photoRemove.classList.remove("hidden");
     const holder = row.querySelector(".medicine-thumb");
     if (holder) {
-      // Boş alana dokununca fotoğraf ekleme seçeneği açılır; satır genişlemez.
+      // Boş alana dokununca fotoğraf ekleme seçenekleri açılır; satır genişlemez.
       holder.addEventListener("click", event => {
         event.stopPropagation();
-        if (!holder.disabled) photoInput.click();
+        if (!holder.disabled) openPhotoDialog(m.id);
       });
       if (photoRemove.classList.contains("hidden")) resetThumb(holder);
       thumbs.push({id:m.id, name:m.name, holder, removeButton:photoRemove});
@@ -1407,6 +2173,10 @@ window.addEventListener("storage", event => {
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
 applyTextScale();
+reminders = readReminders();
+renderReminderBanner();
+bindReminderNotificationAction();
+consumeNativeAlarmActions().then(() => syncFullScreenAlarms(true));
 // Eski sürümün kimyasal yapı görseli önbelleği artık kullanılmıyor.
 dropLegacyImageCache();
 checkAppBuildNotice();
@@ -1420,6 +2190,8 @@ initNotificationDialog();
 checkMedicineAlerts();
 syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
+window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
+window.setTimeout(checkReminders,1500);
 })();

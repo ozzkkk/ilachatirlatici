@@ -5,6 +5,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -34,7 +37,19 @@ jobs:
         run: npm run sync
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
+      - name: Gradle özeti (hata durumunda)
+        if: failure()
+        run: |
+          {
+            echo "### APK derlemesi başarısız"
+            echo '```'
+            grep -m1 -A 40 "What went wrong" gradle-build.log || true
+            grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: ilac-takip-debug-apk
