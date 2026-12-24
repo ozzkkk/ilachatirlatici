@@ -72,3 +72,75 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .snapshot-row strong{display:block;font-size:14px;color:#222}
 .snapshot-row .hint{font-size:12px}
 .snapshot-row button{flex:0 0 auto;padding:8px 11px;font-size:13px}
+
+/* Toolbar: dört düğme de tek satırda kalsın (dar ekranlarda kısa etiketler kullanılır) */
+.toolbar-actions{flex-wrap:nowrap;gap:6px;justify-content:flex-end}
+.toolbar-actions>.add-menu-wrap{margin-right:0}
+.toolbar-actions>button,.toolbar-actions>.add-menu-wrap{flex:0 0 auto;min-width:0}
+.toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:9px 11px;font-size:13.5px;white-space:nowrap}
+@media(max-width:560px){
+  .toolbar{padding:7px 9px}
+  .toolbar-actions{justify-content:space-between;gap:5px}
+  .toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:8px 8px;font-size:12.5px}
+  .toolbar #archiveView{overflow:hidden;text-overflow:ellipsis}
+}
+
+/* Bildirim ayarları */
+.switch-row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:15px;color:#333;cursor:pointer}
+.switch-row input{width:20px;height:20px;accent-color:#176b52;margin:0;flex:0 0 auto}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.settings-grid label{font-size:13px;color:#555}
+.settings-grid input,.settings-grid select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222;background:#fff}
+.settings-grid input:disabled,.settings-grid select:disabled{opacity:.55}
+#settingsDialog .hint{margin:6px 0}
+@media(max-width:420px){.settings-grid{grid-template-columns:1fr}}
+
+/* Punto ölçeği: ayarlardan seçilen --text-scale tüm metinlere uygulanır */
+:root{--text-scale:1}
+body{font-size:calc(16px * var(--text-scale))}
+.status{font-size:calc(14px * var(--text-scale))}
+.hint{font-size:calc(13px * var(--text-scale))}
+.secondary,.primary,.danger,.upload{font-size:calc(15px * var(--text-scale))}
+.add-menu button,.menu-upload{font-size:calc(15px * var(--text-scale))}
+.medicine-title{font-size:calc(21px * var(--text-scale));white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.medicine-meta{font-size:calc(18px * var(--text-scale))}
+.details span{font-size:calc(13px * var(--text-scale))}
+.details strong{font-size:calc(15px * var(--text-scale))}
+.medicine-alert{font-size:calc(13px * var(--text-scale))}
+form label,.ocr-row label,.settings-grid label{font-size:calc(13px * var(--text-scale))}
+form input,.ocr-row input,.settings-grid input,.settings-grid select{font-size:calc(15px * var(--text-scale))}
+.switch-row{font-size:calc(15px * var(--text-scale))}
+footer{font-size:calc(12px * var(--text-scale))}
+@media(max-width:560px){
+  .medicine-title{font-size:calc(17px * var(--text-scale))}
+  .medicine-meta{font-size:calc(14px * var(--text-scale))}
+}
+
+/* İlaç adı + webden gelen görsel */
+.medicine-title-line{display:flex;align-items:flex-start;gap:10px}
+.medicine-title-line .medicine-title{flex:1 1 auto;min-width:0;margin:0 0 10px}
+.medicine-thumb{flex:0 0 auto;width:52px;height:52px;border-radius:10px;overflow:hidden;background:#f1f3f5;border:1px solid #e4e6e8;display:flex;align-items:center;justify-content:center}
+.medicine-thumb:empty{display:none}
+.medicine-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.medicine-full-name{grid-column:1/-1}
+.medicine-full-name strong{overflow-wrap:anywhere;word-break:break-word;user-select:text;-webkit-user-select:text;line-height:1.35}
+
+/* Prospektüs okuyucusu */
+.prospektus-dialog{width:min(96vw,720px);max-height:92vh;display:flex;flex-direction:column;gap:8px}
+.prospektus-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.prospektus-head h2{margin:0;font-size:calc(19px * var(--text-scale));line-height:1.3;overflow-wrap:anywhere}
+.prospektus-head .secondary{flex:0 0 auto}
+.prospektus-dialog .hint{margin:2px 0}
+.prospektus-text{flex:1 1 auto;min-height:180px;max-height:56vh;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc;font-size:calc(15px * var(--text-scale));line-height:1.55;color:#2b2b2b}
+.prospektus-text:focus-visible{outline:2px solid #16845d;outline-offset:2px}
+.prospektus-text p{margin:0 0 10px}
+.prospektus-text h3{margin:14px 0 6px;font-size:calc(16px * var(--text-scale));color:#176b52}
+.prospektus-text h3:first-child{margin-top:0}
+.prospektus-loading{margin:0}
+.prospektus-attach{display:flex;flex-direction:column;gap:8px}
+.prospektus-pdf-nav{display:flex;align-items:center;justify-content:center;gap:14px;font-size:calc(14px * var(--text-scale));color:#555}
+.prospektus-pdf-nav button{min-width:44px;padding:8px 10px;font-size:18px;line-height:1}
+.prospektus-canvas{max-width:100%;height:auto;border:1px solid #ddd;border-radius:8px;background:#fff;align-self:center}
+.prospektus-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:2px}
+.file-button{display:inline-flex;align-items:center;cursor:pointer}
+.file-button input{display:none}

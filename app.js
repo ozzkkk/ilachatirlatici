@@ -4,9 +4,54 @@ const $ = id => document.getElementById(id);
 
 const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
+const SETTINGS_STORE = "ilac-takip-settings-v1";
+// Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:1, webImages:true, webProspectus:true};
+const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
+function normalizeSettings(raw) {
+  const value = raw && typeof raw === "object" ? raw : {};
+  const dateSource = ["actual","prescribed","both"].includes(value.dateSource) ? value.dateSource : DEFAULT_SETTINGS.dateSource;
+  const daysBefore = Number.isFinite(Number(value.daysBefore)) ? Math.min(30, Math.max(0, Math.round(Number(value.daysBefore)))) : DEFAULT_SETTINGS.daysBefore;
+  const flag = (input, fallback) => input === undefined || input === null ? fallback : Boolean(input);
+  const scale = Number(value.textScale);
+  const textScale = TEXT_SCALE_OPTIONS.reduce((best, option) => Math.abs(option - (Number.isFinite(scale) ? scale : 1)) < Math.abs(best - (Number.isFinite(scale) ? scale : 1)) ? option : best, 1);
+  return {
+    notificationsEnabled: flag(value.notificationsEnabled, DEFAULT_SETTINGS.notificationsEnabled),
+    daysBefore,
+    dateSource,
+    sound: flag(value.sound, DEFAULT_SETTINGS.sound),
+    vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
+    textScale,
+    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages),
+    webProspectus: flag(value.webProspectus, DEFAULT_SETTINGS.webProspectus)
+  };
+}
+function readSettings() {
+  try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_STORE) || "{}")); }
+  catch { return {...DEFAULT_SETTINGS}; }
+}
+let settings = readSettings();
+const persistSettings = () => {
+  try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
+  catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
+};
+function applyTextScale() {
+  const scale = String(settings.textScale || 1);
+  document.documentElement.style.setProperty("--text-scale", scale);
+  document.documentElement.setAttribute("data-text-scale", scale);
+}
+const dateSourceLabel = source => source === "prescribed" ? "doz bitiş tarihi" : source === "both" ? "doz bitişi ve mevcut doz bitişi" : "mevcut doz bitişi";
+// Ayar seçimine göre bir ilaç için hangi tarih(ler) bildirim üretir.
+function notificationTargets(m) {
+  const targets = [];
+  const actual = actualEnd(m), prescribed = parseDateValue(m.prescribedEndDate);
+  if ((settings.dateSource === "actual" || settings.dateSource === "both") && actual) targets.push({kind:"actual", date:actual});
+  if ((settings.dateSource === "prescribed" || settings.dateSource === "both") && prescribed) targets.push({kind:"prescribed", date:prescribed});
+  return targets;
+}
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.4";
+const APP_BUILD = "2026.12.24.7";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -268,11 +313,360 @@ function daysUntil(date) {
   return Math.round((target-today)/86400000);
 }
 function activeMedicineAlerts() {
-  return medicines.filter(m=>!m.archived).map(m=>{
-    const end=actualEnd(m);if(!end)return null;
-    const days=daysUntil(end);return days<=3?{medicine:m,end,days}:null;
-  }).filter(Boolean).sort((a,b)=>a.days-b.days);
+  return medicines.filter(m=>!m.archived)
+    .flatMap(m=>notificationTargets(m).map(target=>{
+      const days=daysUntil(target.date);
+      return days<=settings.daysBefore?{medicine:m,end:target.date,days,kind:target.kind}:null;
+    }).filter(Boolean))
+    .sort((a,b)=>a.days-b.days);
 }
+// ---- İlaç görselleri (Wikipedia) ----------------------------------------
+// İlaç adı Wikipedia'da aranır ve sayfa görseli ilaç adının sağında gösterilir.
+// Sonuçlar localStorage'da önbelleklenir (görsel 30 gün, sonuçsuz arama 7 gün).
+const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
+const IMAGE_CACHE_LIMIT = 250;
+const IMAGE_TTL = 30 * 86400000;
+const IMAGE_MISS_TTL = 7 * 86400000;
+// Türkçe marka adlarını etken maddeye çevirerek Wikipedia isabetini artırır.
+const INGREDIENT_HINTS = {
+  parol:"Parasetamol", minoset:"Parasetamol", vermidon:"Parasetamol", calpol:"Parasetamol",
+  arveles:"Deksketoprofen", majezik:"Flurbiprofen", apranax:"Naproksen", nurofen:"İbuprofen",
+  brufen:"İbuprofen", dolven:"İbuprofen", voltaren:"Diklofenak", "aspirin":"Asetilsalisilik asit",
+  coraspin:"Asetilsalisilik asit", augmentin:"Amoksisilin", klavunat:"Amoksisilin",
+  flagyl:"Metronidazol", nexium:"Esomeprazol", lansor:"Lansoprazol", panto:"Pantoprazol",
+  pantpas:"Pantoprazol", beloc:"Metoprolol", concor:"Bisoprolol", norvasc:"Amlodipin",
+  delix:"Ramipril", coversyl:"Perindopril", glifor:"Metformin", forxiga:"Dapagliflozin",
+  eutirox:"Levotiroksin", levotiron:"Levotiroksin", progestan:"Progesteron",
+  duphaston:"Didrogesteron", crestor:"Rosuvastatin", lipitor:"Atorvastatin", zestat:"Simvastatin",
+  ventolin:"Salbutamol", seretide:"Salmeterol", symbicort:"Budesonid", singulair:"Montelukast"
+};
+let imageCache = null;
+function readImageCache() {
+  if (imageCache) return imageCache;
+  try {
+    const value = JSON.parse(localStorage.getItem(IMAGE_CACHE_STORE) || "{}");
+    imageCache = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { imageCache = {}; }
+  return imageCache;
+}
+function persistImageCache() {
+  const cache = readImageCache();
+  const keys = Object.keys(cache);
+  if (keys.length > IMAGE_CACHE_LIMIT) {
+    keys.sort((a, b) => Number(cache[a].at || 0) - Number(cache[b].at || 0));
+    for (const key of keys.slice(0, keys.length - IMAGE_CACHE_LIMIT)) delete cache[key];
+  }
+  try { localStorage.setItem(IMAGE_CACHE_STORE, JSON.stringify(cache)); } catch (error) { console.warn("Görsel önbelleği yazılamadı:", error); }
+}
+// "Parol 500 mg Film Kaplı Tablet" → "Parasetamol"
+function medicineSearchName(name) {
+  const raw = String(name || "").trim();
+  const tokens = normalizeMedicineName(raw).split(" ").filter(Boolean);
+  if (tokens.length && INGREDIENT_HINTS[tokens[0]]) return INGREDIENT_HINTS[tokens[0]];
+  const cleaned = raw
+    .replace(/\b\d+([.,]\d+)?\s*(mg|mcg|g|ml|iu|%)\b/gi, " ")
+    .replace(/\b\d+([.,]\d+)?\b/g, " ")
+    .replace(/\b(film|kapl[ıi]|tablet(leri)?|tb|kaps[üu]l|ampul|flakon|[şs]urup|damla(s[ıi])?|krem|merhem|jel|sprey|toz|sa[şs]e|sol[üu]syon|g[öo]z|fort|sr|xr|mr|plus|mg|ml|iu)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || raw;
+}
+async function fetchWikipediaThumb(lang, term) {
+  if (typeof fetch !== "function") return null;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 6000);
+  try {
+    const endpoint = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*"
+      + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=1"
+      + "&prop=pageimages&piprop=thumbnail&pithumbsize=256";
+    const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
+    if (!response || !response.ok) return null;
+    const data = await response.json();
+    const pages = data && data.query && data.query.pages;
+    if (!pages) return null;
+    for (const page of Object.values(pages)) {
+      const source = page && page.thumbnail && page.thumbnail.source;
+      if (typeof source === "string" && source) return source;
+    }
+    return null;
+  } catch (error) {
+    console.warn("İlaç görseli alınamadı:", error);
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+async function requestMedicineImage(name) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  const term = medicineSearchName(name);
+  if (!term) return null;
+  for (const lang of ["tr", "en"]) {
+    const url = await fetchWikipediaThumb(lang, term);
+    if (url) return url;
+  }
+  return null;
+}
+async function lookupMedicineImage(name) {
+  if (!settings.webImages) return null;
+  const key = normalizeMedicineName(name);
+  if (!key) return null;
+  const cache = readImageCache();
+  const cached = cache[key];
+  if (cached && Date.now() - Number(cached.at || 0) < (cached.url ? IMAGE_TTL : IMAGE_MISS_TTL)) {
+    return cached.url || null;
+  }
+  const url = await requestMedicineImage(name);
+  cache[key] = {url: url || null, at: Date.now()};
+  persistImageCache();
+  return url || null;
+}
+// Görünür satırlar için görseli arka planda yükler; hata/eksik sonuçta yer tutucuyu kaldırır.
+async function loadMedicineImages(entries) {
+  if (!settings.webImages) return;
+  await Promise.all(entries.map(async entry => {
+    const holder = entry && entry.holder;
+    if (!holder || !holder.isConnected) return;
+    const url = await lookupMedicineImage(entry.name);
+    if (!holder.isConnected) return;
+    if (!url) { holder.remove(); return; }
+    const image = document.createElement("img");
+    image.className = "medicine-image";
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    image.src = url;
+    image.addEventListener("error", () => { image.remove(); holder.remove(); });
+    holder.append(image);
+  }));
+}
+// ---- Prospektüs okuyucusu ------------------------------------------------
+// İki kaynak: (1) cihaza eklenen resmî PDF (IndexedDB + PDF.js), (2) Wikipedia özeti.
+// Özet bilgilendirme amaçlıdır; resmî kullanma talimatı yerine geçmez.
+const PROSPEKTUS_CACHE_STORE = "ilac-takip-prospektus-cache-v1";
+const PROSPEKTUS_TTL = 30 * 86400000;
+const PROSPEKTUS_CACHE_LIMIT = 40;
+const PROSPEKTUS_TEXT_LIMIT = 12000;
+const FILE_DB = "ilac-takip-dosya-v1";
+const FILE_STORE = "dosyalar";
+let prospektusMedicine = null, prospektusPdf = null, prospektusPage = 1, prospektusPageCount = 0;
+
+function readProspektusCache() {
+  try {
+    const value = JSON.parse(localStorage.getItem(PROSPEKTUS_CACHE_STORE) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+function writeProspektusCache(key, entry) {
+  const cache = readProspektusCache();
+  cache[key] = entry;
+  const keys = Object.keys(cache);
+  if (keys.length > PROSPEKTUS_CACHE_LIMIT) {
+    keys.sort((a, b) => Number(cache[a].at || 0) - Number(cache[b].at || 0));
+    for (const stale of keys.slice(0, keys.length - PROSPEKTUS_CACHE_LIMIT)) delete cache[stale];
+  }
+  try { localStorage.setItem(PROSPEKTUS_CACHE_STORE, JSON.stringify(cache)); }
+  catch (error) { console.warn("Prospektüs önbelleği yazılamadı:", error); }
+}
+async function fetchProspektusSummary(name) {
+  if (!settings.webProspectus || typeof fetch !== "function") return null;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  const key = normalizeMedicineName(name);
+  if (!key) return null;
+  const cache = readProspektusCache();
+  const cached = cache[key];
+  if (cached && Date.now() - Number(cached.at || 0) < PROSPEKTUS_TTL) return cached;
+  const term = medicineSearchName(name);
+  for (const lang of ["tr", "en"]) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 8000);
+    try {
+      const endpoint = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*"
+        + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=1"
+        + "&prop=extracts&explaintext=1&exsectionformat=wiki&exlimit=1";
+      const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
+      if (!response || !response.ok) continue;
+      const data = await response.json();
+      const pages = data && data.query && data.query.pages;
+      if (!pages) continue;
+      for (const page of Object.values(pages)) {
+        const extract = page && typeof page.extract === "string" ? page.extract.trim() : "";
+        if (!extract) continue;
+        const entry = {
+          title: String(page.title || term),
+          lang,
+          text: extract.slice(0, PROSPEKTUS_TEXT_LIMIT),
+          truncated: extract.length > PROSPEKTUS_TEXT_LIMIT,
+          at: Date.now()
+        };
+        writeProspektusCache(key, entry);
+        return entry;
+      }
+    } catch (error) {
+      console.warn("Prospektüs özeti alınamadı:", error);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  writeProspektusCache(key, {title:"", lang:"", text:"", at:Date.now()});
+  return null;
+}
+function renderProspektusText(entry) {
+  const container = $("prospektusText");
+  container.innerHTML = "";
+  if (!entry || !entry.text) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = settings.webProspectus
+      ? "Bu ilaç için web özeti bulunamadı. Resmî kullanma talimatını aşağıdaki bağlantıdan açabilir veya PDF olarak cihaza ekleyebilirsiniz."
+      : "Web özeti ayarlardan kapalı. Resmî kaynak bağlantısını kullanabilir veya PDF ekleyebilirsiniz.";
+    container.append(empty);
+    $("prospektusSource").textContent = "";
+    return;
+  }
+  const lines = entry.text.split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const heading = line.match(/^=+\s*(.+?)\s*=+$/);
+    if (heading) {
+      const h = document.createElement("h3");
+      h.textContent = heading[1];
+      container.append(h);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = line;
+      container.append(p);
+    }
+  }
+  if (entry.truncated) {
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "Özet kısaltıldı; tamamı için resmî kaynağı kullanın.";
+    container.append(note);
+  }
+  $("prospektusSource").textContent = (entry.lang === "en" ? "İngilizce Wikipedia" : "Wikipedia")
+    + " özeti — " + (entry.title || "") + ". Resmî kullanma talimatı değildir.";
+}
+function renderProspektusBody(entry) {
+  $("prospektusLoading").classList.add("hidden");
+  renderProspektusText(entry);
+}
+// --- Cihazdaki PDF (IndexedDB) ---
+function openFileDb() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) { reject(new Error("Bu ortamda dosya deposu yok.")); return; }
+    const request = window.indexedDB.open(FILE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Dosya deposu açılamadı."));
+  });
+}
+async function putProspektusFile(id, file) {
+  const db = await openFileDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(FILE_STORE, "readwrite");
+    tx.objectStore(FILE_STORE).put({name:file.name, type:file.type, size:file.size, at:Date.now(), blob:file}, "prospektus:" + id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("PDF kaydedilemedi."));
+  });
+  db.close();
+}
+async function getProspektusFile(id) {
+  const db = await openFileDb();
+  const value = await new Promise((resolve, reject) => {
+    const tx = db.transaction(FILE_STORE, "readonly");
+    const request = tx.objectStore(FILE_STORE).get("prospektus:" + id);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("PDF okunamadı."));
+  });
+  db.close();
+  return value;
+}
+async function deleteProspektusFile(id) {
+  const db = await openFileDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(FILE_STORE, "readwrite");
+    tx.objectStore(FILE_STORE).delete("prospektus:" + id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("PDF silinemedi."));
+  });
+  db.close();
+}
+async function drawProspektusPage() {
+  const canvas = $("prospektusCanvas");
+  if (!prospektusPdf || !canvas) return;
+  const page = await prospektusPdf.getPage(prospektusPage);
+  const base = page.getViewport({scale:1});
+  const available = Math.max(260, canvas.parentElement.clientWidth || 320);
+  const viewport = page.getViewport({scale: Math.min(2, available / base.width)});
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
+  $("prospektusPageInfo").textContent = prospektusPage + " / " + prospektusPageCount;
+  $("pdfPrev").disabled = prospektusPage <= 1;
+  $("pdfNext").disabled = prospektusPage >= prospektusPageCount;
+}
+async function showProspektusPdf(file) {
+  if (!window.pdfjsLib) {
+    $("status").textContent = "PDF okuyucu yüklenemedi; internet bağlantısını kontrol edin.";
+    return false;
+  }
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const data = file instanceof Blob ? await file.arrayBuffer() : file;
+    prospektusPdf = await pdfjsLib.getDocument({data}).promise;
+    prospektusPageCount = prospektusPdf.numPages;
+    prospektusPage = 1;
+    $("prospektusAttach").classList.remove("hidden");
+    $("prospektusText").classList.add("hidden");
+    await drawProspektusPage();
+    return true;
+  } catch (error) {
+    console.warn("PDF gösterilemedi:", error);
+    $("status").textContent = "PDF açılamadı: " + (error.message || error);
+    return false;
+  }
+}
+function resetProspektusPdf() {
+  if (prospektusPdf) { try { prospektusPdf.destroy(); } catch {} }
+  prospektusPdf = null; prospektusPage = 1; prospektusPageCount = 0;
+  $("prospektusAttach").classList.add("hidden");
+  $("prospektusText").classList.remove("hidden");
+  const canvas = $("prospektusCanvas");
+  if (canvas) { canvas.width = 0; canvas.height = 0; }
+  $("prospektusPageInfo").textContent = "";
+}
+async function openProspektus(id) {
+  const medicine = medicines.find(item => item.id === id);
+  if (!medicine) return;
+  prospektusMedicine = medicine;
+  const dialog = $("prospektusDialog");
+  resetProspektusPdf();
+  $("prospektusTitle").textContent = "Prospektüs — " + medicine.name;
+  $("prospektusMedicine").textContent = "Bu ekran bilgilendirme amaçlıdır; doz ve tedavi için hekiminize veya eczacınıza danışın.";
+  $("prospektusText").innerHTML = "";
+  $("prospektusLoading").classList.remove("hidden");
+  $("prospektusRemove").classList.add("hidden");
+  $("prospektusOfficial").dataset.query = medicine.name;
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  try {
+    const stored = await getProspektusFile(medicine.id);
+    if (stored && stored.blob) {
+      $("prospektusRemove").classList.remove("hidden");
+      const shown = await showProspektusPdf(stored.blob);
+      if (shown) { $("prospektusLoading").classList.add("hidden"); return; }
+    }
+  } catch (error) {
+    console.warn("Kayıtlı prospektüs okunamadı:", error);
+  }
+  const entry = await fetchProspektusSummary(medicine.name);
+  if (prospektusMedicine && prospektusMedicine.id === medicine.id) renderProspektusBody(entry);
+}
+
 // ---- Yerel bildirimler (Capacitor/Android) -------------------------------
 // Tarayıcıda Web Notification kullanılır; APK içinde (Capacitor WebView) ise
 // @capacitor/local-notifications ile cihazda zamanlanmış bildirim kurulur.
@@ -308,20 +702,23 @@ async function syncNativeNotifications(force = false) {
     const stale = (pending && pending.notifications ? pending.notifications : []).map(item => ({id:item.id}));
     if (stale.length && typeof plugin.cancel === "function") await plugin.cancel({notifications:stale});
     const notifications = [];
-    for (const m of medicines) {
-      if (m.archived) continue;
-      const end = actualEnd(m);
-      if (!end) continue;
-      // Bitişten 3 gün önce, sabah 09:00
-      const at = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 3, 9, 0, 0, 0);
-      if (at.getTime() <= Date.now()) continue;
-      notifications.push({
-        id: notificationIdFor(m.id + "|" + dateKey(at)),
-        title: "İlaç hatırlatması",
-        body: m.name + " ilacınızın tahmini bitişi " + fmt(end) + ". Eczaneden temin etmeyi planlayın.",
-        schedule: {at, allowWhileIdle: true},
-        extra: {medicineId: m.id}
-      });
+    if (settings.notificationsEnabled) {
+      for (const m of medicines) {
+        if (m.archived) continue;
+        for (const target of notificationTargets(m)) {
+          // Seçilen tarihten "daysBefore" gün önce, sabah 09:00
+          const at = new Date(target.date.getFullYear(), target.date.getMonth(), target.date.getDate() - settings.daysBefore, 9, 0, 0, 0);
+          if (at.getTime() <= Date.now()) continue;
+          notifications.push({
+            id: notificationIdFor(m.id + "|" + target.kind + "|" + dateKey(at)),
+            title: "İlaç hatırlatması",
+            body: m.name + " ilacınızın " + dateSourceLabel(target.kind) + " " + fmt(target.date) + ". Eczaneden temin etmeyi planlayın.",
+            schedule: {at, allowWhileIdle: true},
+            silent: !settings.sound,
+            extra: {medicineId: m.id, kind: target.kind}
+          });
+        }
+      }
     }
     if (notifications.length) await plugin.schedule({notifications});
     nativeSyncAt = Date.now();
@@ -338,6 +735,7 @@ const markNotificationPromptSeen = () => { try { localStorage.setItem(NOTIFICATI
 function setupNotificationPermissionPrompt() {
   // APK içinde izin, işletim sisteminin kendi diyaloğuyla istenir.
   if(nativeNotificationsPlugin()) { syncNativeNotifications(); return; }
+  if(!settings.notificationsEnabled) return;
   const dialog=$("notificationPermissionDialog");
   if(!dialog||dialog.open)return;
   if(!medicines.some(m=>!m.archived&&actualEnd(m)))return;
@@ -378,16 +776,20 @@ function initNotificationDialog() {
   });
 }
 async function sendMedicineNotification(alert) {
+  if(!settings.notificationsEnabled)return false;
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
-  const title=alert.days<0?"İlaç stok tahmini sona erdi":alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
+  const basis=alert.kind==="prescribed"?"doz bitiş tarihi":"tahmini stok bitişi";
+  const title=alert.days<0?(alert.kind==="prescribed"?"Reçete doz bitişi geçti":"İlaç stok tahmini sona erdi"):alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
   const timing=alert.days<0?Math.abs(alert.days)+" gün önce":alert.days===0?"bugün":alert.days+" gün içinde";
-  const body=alert.medicine.name+" ilacınızın tahmini stok bitişi "+timing+" ("+fmt(alert.end)+"). Eczaneden temin etmeyi planlayın.";
+  const body=alert.medicine.name+" ilacınızın "+basis+" "+timing+" ("+fmt(alert.end)+"). Eczaneden temin etmeyi planlayın.";
+  const options={body,tag:"ilac-"+alert.medicine.id+"-"+alert.kind+"-"+dateKey(alert.end),data:{url:"./"},silent:!settings.sound};
+  if(settings.vibrate)options.vibrate=[200,100,200];
   try {
     if("serviceWorker" in navigator) {
       const registration=notificationRegistration||await navigator.serviceWorker.ready;
       notificationRegistration=registration;
-      await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),data:{url:"./"}});
-    } else new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
+      await registration.showNotification(title,options);
+    } else new Notification(title,options);
     return true;
   } catch(error) {console.warn("İlaç bildirimi gösterilemedi:",error);return false;}
 }
@@ -400,14 +802,15 @@ async function checkMedicineAlerts() {
       panel.innerHTML="";panel.classList.toggle("hidden",alerts.length===0);
       alerts.forEach(alert=>{
         const item=document.createElement("div");item.className="medicine-alert";
-        const message=alert.days<0?"stok tahmini "+Math.abs(alert.days)+" gün önce sona erdi.":alert.days===0?"tahmini bitiş tarihi bugün.":alert.days===1?"tahmini bitişine 1 gün kaldı.":"tahmini bitişine "+alert.days+" gün kaldı.";
+        const basis=alert.kind==="prescribed"?"doz bitiş tarihi":"tahmini stok bitişi";
+        const message=alert.days<0?basis+" "+Math.abs(alert.days)+" gün önce geçti.":alert.days===0?basis+" bugün.":alert.days===1?basis+"ne 1 gün kaldı.":basis+"ne "+alert.days+" gün kaldı.";
         item.textContent=alert.medicine.name+" ilacınızın "+message+" Eczaneden temin etmeyi unutmayın.";panel.append(item);
       });
     }
     let sent={};
     try {const v=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))sent=v;}catch{sent={};}
     for(const alert of alerts) {
-      const key=dateKey(alert.end);if(sent[alert.medicine.id]===key)continue;
+      const key=dateKey(alert.end)+"|"+alert.kind+"|"+settings.daysBefore;if(sent[alert.medicine.id]===key)continue;
       if(await sendMedicineNotification(alert)){sent[alert.medicine.id]=key;try{localStorage.setItem(ALERT_STORE,JSON.stringify(sent));}catch{}}
     }
   } finally {alertCheckRunning=false;}
@@ -429,8 +832,12 @@ function render() {
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   selectedIds = new Set([...selectedIds].filter(id => visible.some(m => m.id === id)));
-  $("archiveView").textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
-  $("bulkArchive").textContent = showingArchive ? "Arşivden çıkar" : "Arşive kaldır";
+  $("archiveView").textContent = showingArchive ? "Aktif" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
+  $("archiveView").title = showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster";
+  $("archiveView").setAttribute("aria-label", showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster");
+  $("bulkArchive").textContent = showingArchive ? "Geri al" : "Arşivle";
+  $("bulkArchive").title = showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır";
+  $("bulkArchive").setAttribute("aria-label", showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır");
   $("bulkDelete").disabled = selectedIds.size === 0;
   $("bulkArchive").disabled = selectedIds.size === 0;
   $("selectAll").checked = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
@@ -463,10 +870,11 @@ function render() {
     root.innerHTML = '<p class="status">'+(showingArchive?'Arşivde ilaç bulunmuyor.':'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.')+'</p>';
     return;
   }
+  const thumbs = [];
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button>'+(settings.webImages?'<span class="medicine-thumb" aria-hidden="true"></span>':'')+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-full-name"><span>İlaç adı (tam)</span><strong>'+esc(m.name)+'</strong></div><div class="medicine-actions"><button type="button" class="prospektus secondary">Prospektüs</button><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -483,6 +891,7 @@ function render() {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
+    row.querySelector(".prospektus").addEventListener("click", () => openProspektus(m.id));
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
     if (showingArchive) {
       row.querySelector(".restore").addEventListener("click", () => {
@@ -498,7 +907,10 @@ function render() {
       });
     }
     root.append(row);
+    const holder = row.querySelector(".medicine-thumb");
+    if (holder) thumbs.push({name:m.name, holder});
   });
+  if (thumbs.length) loadMedicineImages(thumbs);
 }
 $("selectAll").addEventListener("change", event => {
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
@@ -862,6 +1274,175 @@ $("clearSnapshots").addEventListener("click", () => {
 $("snapshotDialog").addEventListener("click", event => {
   if (event.target === $("snapshotDialog")) $("snapshotDialog").close();
 });
+
+// ---- Bildirim ayarları ekranı -------------------------------------------
+function renderSettingsDialog() {
+  const enabled=$("settingEnabled"), days=$("settingDays"), source=$("settingSource"), sound=$("settingSound"), vibrate=$("settingVibrate");
+  if(!enabled||!days||!source||!sound||!vibrate)return;
+  $("settingTextScale").value=String(settings.textScale);
+  $("settingImages").checked=settings.webImages;
+  $("settingProspectus").checked=settings.webProspectus;
+  enabled.checked=settings.notificationsEnabled;
+  days.value=String(settings.daysBefore);
+  source.value=settings.dateSource;
+  sound.checked=settings.sound;
+  vibrate.checked=settings.vibrate;
+  days.disabled=!settings.notificationsEnabled;
+  source.disabled=!settings.notificationsEnabled;
+  sound.disabled=!settings.notificationsEnabled;
+  vibrate.disabled=!settings.notificationsEnabled;
+  $("settingsSummary").textContent=settings.notificationsEnabled
+    ? "Şu an: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce; ses "+(settings.sound?"açık":"kapalı")+", titreşim "+(settings.vibrate?"açık":"kapalı")+"."
+    : "Bildirimler kapalı: yalnızca uygulama içindeki uyarı paneli gösterilir.";
+}
+async function sendTestNotification() {
+  const title="İlaç Takip test bildirimi";
+  const body=settings.notificationsEnabled
+    ? "Bildirimler açık. "+dateSourceLabel(settings.dateSource)+"ne "+settings.daysBefore+" gün kala haber vereceğim."
+    : "Bildirimler kapalı. Bu test yalnızca izin durumunu gösterir.";
+  const plugin=nativeNotificationsPlugin();
+  if(plugin) {
+    try {
+      let permission=typeof plugin.checkPermissions==="function"?await plugin.checkPermissions():{display:"granted"};
+      let granted=permission&&permission.display==="granted";
+      if(!granted&&typeof plugin.requestPermissions==="function") {
+        permission=await plugin.requestPermissions();
+        granted=permission&&permission.display==="granted";
+      }
+      if(!granted){$("status").textContent="Bildirim izni verilmedi; test gönderilemedi.";return;}
+      await plugin.schedule({notifications:[{
+        id:notificationIdFor("test-"+todayKey()),
+        title,
+        body,
+        schedule:{at:new Date(Date.now()+3000),allowWhileIdle:true},
+        silent:!settings.sound
+      }]});
+      $("status").textContent="Test bildirimi birkaç saniye içinde görünecek.";
+    } catch(error) {
+      console.warn("Test bildirimi gönderilemedi:",error);
+      $("status").textContent="Test bildirimi gönderilemedi: "+(error.message||error);
+    }
+    return;
+  }
+  try {
+    if(!("Notification" in window)){ $("status").textContent="Bu tarayıcı bildirimleri desteklemiyor."; return; }
+    if(Notification.permission!=="granted") {
+      const permission=await Notification.requestPermission();
+      if(permission!=="granted"){ $("status").textContent="Bildirim izni verilmedi; test gönderilemedi."; return; }
+    }
+    const options={body,silent:!settings.sound,tag:"ilac-test-"+Date.now()};
+    if(settings.vibrate)options.vibrate=[200,100,200];
+    if("serviceWorker" in navigator) {
+      const registration=notificationRegistration||await navigator.serviceWorker.ready;
+      notificationRegistration=registration;
+      await registration.showNotification(title,options);
+    } else new Notification(title,options);
+    $("status").textContent="Test bildirimi gönderildi.";
+  } catch(error) {
+    console.warn("Test bildirimi gönderilemedi:",error);
+    $("status").textContent="Test bildirimi gönderilemedi: "+(error.message||error);
+  }
+}
+$("openSettings").addEventListener("click", () => {
+  hideAddMenu();
+  renderSettingsDialog();
+  const dialog=$("settingsDialog");
+  if(dialog&&typeof dialog.showModal==="function")dialog.showModal();
+});
+$("closeSettings").addEventListener("click", () => $("settingsDialog").close());
+$("settingEnabled").addEventListener("change", event => {
+  const disabled=!event.target.checked;
+  for(const id of ["settingDays","settingSource","settingSound","settingVibrate"]) $(id).disabled=disabled;
+});
+$("testNotification").addEventListener("click", sendTestNotification);
+$("settingTextScale").addEventListener("change", event => {
+  document.documentElement.style.setProperty("--text-scale", String(Number(event.target.value)||1));
+});
+$("applySettings").addEventListener("click", () => {
+  const previousImages=settings.webImages;
+  settings=normalizeSettings({
+    notificationsEnabled:$("settingEnabled").checked,
+    daysBefore:Number($("settingDays").value),
+    dateSource:$("settingSource").value,
+    sound:$("settingSound").checked,
+    vibrate:$("settingVibrate").checked,
+    textScale:Number($("settingTextScale").value),
+    webImages:$("settingImages").checked,
+    webProspectus:$("settingProspectus").checked
+  });
+  persistSettings();
+  applyTextScale();
+  renderSettingsDialog();
+  $("settingsDialog").close();
+  // Görsel ayarı değiştiyse yer tutucuları temizle; açıldıysa yeniden yüklenir.
+  if(previousImages!==settings.webImages) document.querySelectorAll(".medicine-thumb").forEach(el=>el.remove());
+  render();
+  checkMedicineAlerts();
+  syncNativeNotifications(true);
+  $("status").textContent=settings.notificationsEnabled
+    ? "Bildirim ayarları kaydedildi: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce."
+    : "Bildirim ayarları kaydedildi: bildirimler kapalı.";
+});
+$("settingsDialog").addEventListener("click", event => {
+  if (event.target === $("settingsDialog")) $("settingsDialog").close();
+});
+
+// ---- Prospektüs okuyucusu ekranı ----------------------------------------
+$("prospektusDialog").addEventListener("click", event => {
+  if (event.target === $("prospektusDialog")) $("prospektusDialog").close();
+});
+$("closeProspektus").addEventListener("click", () => $("prospektusDialog").close());
+$("prospektusOfficial").addEventListener("click", event => {
+  const query = (event.currentTarget.dataset.query || "").trim();
+  if (!query) return;
+  const url = "https://www.google.com/search?q=" + encodeURIComponent(query + " kullanma talimatı pdf titck");
+  window.open(url, "_blank", "noopener");
+});
+$("pdfPrev").addEventListener("click", async () => {
+  if (!prospektusPdf || prospektusPage <= 1) return;
+  prospektusPage -= 1; await drawProspektusPage();
+});
+$("pdfNext").addEventListener("click", async () => {
+  if (!prospektusPdf || prospektusPage >= prospektusPageCount) return;
+  prospektusPage += 1; await drawProspektusPage();
+});
+$("prospektusFile").addEventListener("change", async event => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file || !prospektusMedicine) return;
+  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+    $("status").textContent = "Yalnızca PDF ekleyebilirsiniz.";
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    $("status").textContent = "PDF 25 MB sınırını aşıyor.";
+    return;
+  }
+  try {
+    await putProspektusFile(prospektusMedicine.id, file);
+    $("prospektusRemove").classList.remove("hidden");
+    $("prospektusLoading").classList.add("hidden");
+    await showProspektusPdf(file);
+    $("status").textContent = "Prospektüs PDF'i bu cihaza kaydedildi.";
+  } catch (error) {
+    console.warn("PDF kaydedilemedi:", error);
+    $("status").textContent = "PDF kaydedilemedi: " + (error.message || error);
+  }
+});
+$("prospektusRemove").addEventListener("click", async () => {
+  if (!prospektusMedicine) return;
+  if (!window.confirm("Bu ilacın kayıtlı PDF prospektüsü silinsin mi?")) return;
+  try {
+    await deleteProspektusFile(prospektusMedicine.id);
+    resetProspektusPdf();
+    $("prospektusRemove").classList.add("hidden");
+    $("status").textContent = "Kayıtlı prospektüs silindi.";
+    const entry = await fetchProspektusSummary(prospektusMedicine.name);
+    renderProspektusBody(entry);
+  } catch (error) {
+    $("status").textContent = "PDF silinemedi: " + (error.message || error);
+  }
+});
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
   try{
@@ -920,6 +1501,12 @@ window.addEventListener("storage", event => {
   render(); checkMedicineAlerts();
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
+applyTextScale();
+// Dosya deposu (IndexedDB) yoksa PDF ekleme seçeneği gösterilmez.
+if (!("indexedDB" in window)) {
+  const fileLabel = $("prospektusFile") && $("prospektusFile").closest("label");
+  if (fileLabel) fileLabel.classList.add("hidden");
+}
 checkAppBuildNotice();
 reconcileStock();
 // Mevcut veri için de bir başlangıç kopyası olsun (aynı içerik tekrar eklenmez).
