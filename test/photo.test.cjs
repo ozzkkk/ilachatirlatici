@@ -49,6 +49,8 @@ const readStore = () => new Promise(res => {
   check("fotoğraf kaydedildi mesajı", /kutu fotoğrafı bu cihaza kaydedildi/.test(app.statusText()), true);
   check("görsel yerleşti", doc.querySelector(".medicine-thumb img")?.getAttribute("src"), "blob:test-foto");
   check("kaldır düğmesi göründü", doc.querySelector(".photo-remove").classList.contains("hidden"), false);
+  check("fotoğraf varken alan dokunmaya kapalı", doc.querySelector(".medicine-thumb").disabled, true);
+  check("fotoğraf varken \"+\" yer tutucusu yok", doc.querySelector(".medicine-thumb .thumb-plus"), null);
   check("IndexedDB'ye yazıldı", await readStore(), ["foto:m1"]);
 
   // Yeniden çizimde (onay kutusuna tıklama) fotoğraf IndexedDB'den geri gelir
@@ -63,6 +65,8 @@ const readStore = () => new Promise(res => {
   await tick();
   check("silindi mesajı", /Kutu fotoğrafı silindi/.test(app.statusText()), true);
   check("görsel kalktı", doc.querySelector(".medicine-thumb img"), null);
+  check("kaldırınca \"+\" yer tutucusu geri geldi", doc.querySelector(".medicine-thumb .thumb-plus")?.textContent, "＋");
+  check("alan yeniden dokunulabilir", doc.querySelector(".medicine-thumb").disabled, false);
   check("IndexedDB boş", await readStore(), []);
   check("hata kaydı yok", app.errors.length, 0);
   app.close();

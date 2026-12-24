@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.8";
+const APP_BUILD = "2026.12.24.9";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -518,6 +518,16 @@ async function deleteMedicinePhoto(id) {
   });
   db.close();
 }
+// Boş görsel alanı: dokununca fotoğraf seçme penceresi açılır.
+const THUMB_PLACEHOLDER = '<span class="thumb-plus" aria-hidden="true">＋</span>';
+function resetThumb(holder) {
+  if (!holder) return;
+  holder.innerHTML = THUMB_PLACEHOLDER;
+  holder.disabled = false;
+  holder.classList.remove("has-image");
+  holder.setAttribute("aria-label", "Kutu fotoğrafı ekle");
+  holder.setAttribute("title", "Kutu fotoğrafı ekle");
+}
 const photoUrls = new Map();
 // Her çizimde IndexedDB'yi yeniden açmamak için fotoğraflar bellekte tutulur.
 const photoBlobs = new Map();
@@ -537,7 +547,6 @@ function clearPhotoUrl(id) {
 // Yer tutucuya kutu fotoğrafını yerleştirir (blob → cihazdaki fotoğraf, url → webden gelen görsel).
 function mountThumb(holder, id, {blob, url} = {}) {
   if (!holder) return;
-  holder.innerHTML = "";
   clearPhotoUrl(id);
   let src = url || "";
   if (blob) {
@@ -546,6 +555,11 @@ function mountThumb(holder, id, {blob, url} = {}) {
     photoUrls.set(id, src);
   }
   if (!src) return;
+  holder.innerHTML = "";
+  holder.classList.add("has-image");
+  holder.disabled = true;
+  holder.setAttribute("aria-label", "Kutu fotoğrafı");
+  holder.removeAttribute("title");
   const image = document.createElement("img");
   image.className = "medicine-image";
   image.alt = "";
@@ -553,7 +567,7 @@ function mountThumb(holder, id, {blob, url} = {}) {
   image.decoding = "async";
   if (!blob) image.referrerPolicy = "no-referrer";
   image.src = src;
-  image.addEventListener("error", () => { image.remove(); });
+  image.addEventListener("error", () => { resetThumb(holder); });
   holder.append(image);
 }
 // Görünür satırlar için görseli arka planda yükler: önce cihazdaki fotoğraf, sonra web araması.
@@ -783,7 +797,7 @@ function render() {
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><span class="medicine-thumb" aria-hidden="true"></span></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><label class="secondary file-button">Fotoğraf ekle<input type="file" accept="image/*" class="medicine-photo-input"></label><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="Kutu fotoğrafı ekle" title="Kutu fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><label class="secondary file-button">Fotoğraf ekle<input type="file" accept="image/*" class="medicine-photo-input"></label><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -830,8 +844,7 @@ function render() {
       catch (error) { console.warn("Fotoğraf silinemedi:", error); }
       photoBlobs.set(m.id, null);
       clearPhotoUrl(m.id);
-      const holder = row.querySelector(".medicine-thumb");
-      if (holder) holder.innerHTML = "";
+      resetThumb(row.querySelector(".medicine-thumb"));
       photoRemove.classList.add("hidden");
       $("status").textContent = "Kutu fotoğrafı silindi.";
     });
@@ -851,7 +864,15 @@ function render() {
     }
     root.append(row);
     const holder = row.querySelector(".medicine-thumb");
-    if (holder) thumbs.push({id:m.id, name:m.name, holder, removeButton:row.querySelector(".photo-remove")});
+    if (holder) {
+      // Boş alana dokununca fotoğraf ekleme seçeneği açılır; satır genişlemez.
+      holder.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!holder.disabled) photoInput.click();
+      });
+      if (photoRemove.classList.contains("hidden")) resetThumb(holder);
+      thumbs.push({id:m.id, name:m.name, holder, removeButton:photoRemove});
+    }
   });
   if (thumbs.length) loadMedicineImages(thumbs);
 }
@@ -1315,8 +1336,7 @@ $("applySettings").addEventListener("click", () => {
   applyTextScale();
   renderSettingsDialog();
   $("settingsDialog").close();
-  // Görsel ayarı değiştiyse yer tutucuları temizle; açıldıysa yeniden yüklenir.
-  if(previousImages!==settings.webImages) document.querySelectorAll(".medicine-thumb").forEach(el=>el.remove());
+  // Görsel ayarı değiştiyse satırlar yeniden çizilir; görseller yeniden yüklenir.
   render();
   checkMedicineAlerts();
   syncNativeNotifications(true);

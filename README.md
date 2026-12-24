@@ -38,7 +38,7 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - XLSX, XLS ve CSV içe aktarma; Türkçe sütun başlıklarını eşleme
 - OCR ve tablo sonuçlarını düzenleyip onaylama
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
-- İlaç kutusu fotoğrafı: satır genişletilip "Fotoğraf ekle" ile cihazdan çekilen/seçilen kutu fotoğrafı ilaç adının sağında gösterilir (IndexedDB, internetsiz çalışır)
+- İlaç kutusu fotoğrafı: satır genişletilip "Fotoğraf ekle" ile **veya** ilaç adının sağındaki boş görsel alanına (＋) dokunularak cihazdan fotoğraf eklenir (IndexedDB, internetsiz çalışır); fotoğraf gelince alan dokunmaya kapanır, "Kaldır" ile silinince ＋ geri gelir
 - Web araması (isteğe bağlı): kutu fotoğrafı bulunamazsa Wikipedia/Commons'ta marka adı aranır; yalnızca kutu/ürün fotoğrafına benzeyen görseller kabul edilir, kimyasal yapı (formül) görselleri elenir
 - Uzun ilaç adları satırda sarmalanır; ayrıntı bölümünde ad tekrarı yok
 - Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi

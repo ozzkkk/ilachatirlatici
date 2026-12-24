@@ -79,7 +79,8 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   });
   await tick();
   check("formül görseli yok sayıldı", imageOf(app), null);
-  check("boş yer tutucu gizli (CSS :empty)", app.document.querySelector(".medicine-thumb")?.children.length, 0);
+  check("görsel alanı dokunulabilir kaldı", app.document.querySelector(".medicine-thumb")?.tagName, "BUTTON");
+  check("alanda \"+\" yer tutucusu var", app.document.querySelector(".medicine-thumb .thumb-plus")?.textContent, "＋");
 
   // --- 4) Önbellek: ikinci açılışta ağa çıkılmaz ---------------------------
   const carry = { [IMAGE_CACHE_STORE]: boxCache };
@@ -145,6 +146,17 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   await tick();
   check("satırda ad tam metin olarak duruyor", app.document.querySelector(".medicine-title").textContent.includes(LONG_NAME), true);
   check("ayrıntı başlangıçta kapalı", app.document.querySelector(".details").classList.contains("hidden"), true);
+  // Görseli bulunamayan ilaçta boş alana dokunmak satırı genişletmeden dosya seçiciyi açar.
+  const thumb = app.document.querySelector(".medicine-thumb");
+  const fileInput = app.document.querySelector(".medicine-photo-input");
+  let pickerOpened = 0;
+  fileInput.click = () => { pickerOpened += 1; };
+  check("dokunma öncesi alan etkin", thumb.disabled, false);
+  check("alanda \"ekle\" etiketi", thumb.getAttribute("aria-label"), "Kutu fotoğrafı ekle");
+  thumb.click();
+  await tick(10);
+  check("alana dokununca dosya seçici açıldı", pickerOpened, 1);
+  check("dokunma satırı genişletmedi", app.document.querySelector(".details").classList.contains("hidden"), true);
   app.document.querySelector(".medicine-title-toggle").click();
   await tick(10);
   check("genişletince ayrıntı açıldı", app.document.querySelector(".details").classList.contains("hidden"), false);
@@ -153,6 +165,7 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   check("prospektüs düğmesi kaldırıldı", app.document.querySelector(".prospektus"), null);
   check("prospektüs penceresi kaldırıldı", app.document.getElementById("prospektusDialog"), null);
   check("kutu fotoğrafı ekleme düğmesi var", app.document.querySelector(".details .medicine-photo-input")?.getAttribute("accept"), "image/*");
+
   check("fotoğraf kaldırma düğmesi başlangıçta gizli", app.document.querySelector(".details .photo-remove").classList.contains("hidden"), true);
 
   // Fotoğraf seçilince (bu ortamda IndexedDB yok) uygulama bozulmadan bilgi verir.
