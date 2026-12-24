@@ -5,6 +5,10 @@ name: Build Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -34,7 +38,19 @@ jobs:
         run: npm run sync
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
+      - name: Gradle başarısızsa hatayı PR'a yaz
+        if: failure()
+        run: |
+          {
+            echo "### APK derlemesi başarısız"
+            echo '```'
+            tail -c 12000 gradle-build.log || echo "gradle-build.log yok"
+            echo '```'
+          } > failure.md
+          gh pr comment 10 --body-file failure.md || gh issue comment 1 --body-file failure.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v7
         with:
           name: ilac-takip-debug-apk
