@@ -30,16 +30,56 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDKMANAGER" --version
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null
+          # Paket indirmeleri ara sıra takılır: 3 deneme, aralarda bekleme.
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null; then
+              echo "Android SDK paketleri hazır (deneme $attempt)."
+              exit 0
+            fi
+            echo "::warning::Android SDK paketleri indirilemedi (deneme $attempt/3); tekrar denenecek."
+            sleep 15
+          done
+          echo "::error::Android SDK paketleri 3 denemede indirilemedi."
+          exit 1
       - name: Install dependencies
-        run: npm ci
+        run: |
+          # npm kayıt sunucusu ara sıra 5xx döner: 3 deneme.
+          for attempt in 1 2 3; do
+            if npm ci; then
+              echo "Bağımlılıklar kuruldu (deneme $attempt)."
+              exit 0
+            fi
+            echo "::warning::npm ci başarısız (deneme $attempt/3); tekrar denenecek."
+            sleep 15
+          done
+          echo "::error::Bağımlılıklar 3 denemede kurulamadı."
+          exit 1
       - name: Sync web assets into the Android project
         run: npm run sync
       - name: Assemble debug APK
         working-directory: android
+        env:
+          # Gradle/Maven indirmeleri ara sıra zaman aşımına uğruyor: 3 deneme, artan bekleme.
+          ATTEMPTS: 3
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
+          wait_seconds=15
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            echo "::group::Gradle denemesi $attempt/$ATTEMPTS"
+            if ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log; then
+              echo "::endgroup::"
+              echo "APK derlendi (deneme $attempt)."
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -lt "$ATTEMPTS" ]; then
+              echo "::warning::Gradle derlemesi başarısız (deneme $attempt/$ATTEMPTS); ${wait_seconds} sn sonra tekrar denenecek."
+              sleep "$wait_seconds"
+              wait_seconds=$((wait_seconds * 2))
+            fi
+          done
+          echo "::error::APK $ATTEMPTS denemede derlenemedi."
+          exit 1
       - name: Gradle özeti (hata durumunda)
         if: failure()
         run: |
