@@ -38,7 +38,9 @@ jobs:
         run: npm run sync
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
       - name: Gradle başarısızsa hatayı PR'a yaz
         if: failure()
         run: |
