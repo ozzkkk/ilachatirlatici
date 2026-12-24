@@ -8,21 +8,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.11">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.12">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.11">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.12">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.11" defer></script>
+  <script src="./app.js?v=2026.12.24.12" defer></script>
 </head>
 <body>
   <header class="topbar">
     <strong>İlaç Takip</strong>
-    <button id="openReminders" type="button" class="secondary topbar-button" title="Hatırlatıcılar ve alarmlar" aria-label="Hatırlatıcılar ve alarmlar">🔔 Hatırlatıcılar</button>
-  </header>
-  <nav class="toolbar">
+    <nav class="toolbar topbar-menu" aria-label="Menü">
     <div class="toolbar-actions">
       <div class="add-menu-wrap">
       <button id="addMedicine" type="button" class="secondary" aria-expanded="false" aria-controls="addMenu">İlaç Ekle <span class="menu-caret">▾</span></button>
@@ -38,12 +36,19 @@
         <button id="openSnapshots" type="button">Yedek geçmişi</button>
       </div>
       </div>
+      <div class="add-menu-wrap">
+      <button id="archiveAction" type="button" class="secondary" aria-expanded="false" aria-controls="archiveMenu">Arşivle <span class="menu-caret">▾</span></button>
+      <div id="archiveMenu" class="add-menu hidden">
+        <button id="bulkArchive" type="button" disabled title="Seçili ilaçları arşive kaldır" aria-label="Seçili ilaçları arşive kaldır">Arşivle</button>
+        <button id="archiveView" type="button" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
+      </div>
+      </div>
+      <button id="openReminders" type="button" class="secondary" title="Hatırlatıcılar ve alarmlar" aria-label="Hatırlatıcılar ve alarmlar">🔔 Hatırlatıcı</button>
       <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
-      <button id="bulkArchive" type="button" class="secondary" disabled title="Seçili ilaçları arşive kaldır" aria-label="Seçili ilaçları arşive kaldır">Arşivle</button>
-      <button id="archiveView" type="button" class="secondary" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
       <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
     </div>
-  </nav>
+    </nav>
+  </header>
   <div id="reminderBanner" class="reminder-banner hidden" role="alert" aria-live="assertive"></div>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>

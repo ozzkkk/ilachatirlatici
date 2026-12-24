@@ -177,3 +177,21 @@ footer{font-size:calc(12px * var(--text-scale))}
 .alarm-dialog .hint{margin:2px 0}
 .alarm-actions{justify-content:center;flex-wrap:wrap;margin-top:12px}
 .alarm-actions button{min-width:96px}
+
+/* Üst satır menü: İlaç Ekle · Arşivle ▾ · Hatırlatıcı · Sil
+   Menü, uygulama adıyla aynı satırda durur; dar ekranda kendi satırına iner. */
+.topbar{height:auto;min-height:54px;flex-wrap:wrap;gap:8px 10px;padding:7px 12px}
+.topbar>strong{flex:1 1 auto;min-width:0}
+.topbar-menu{position:relative;flex:0 1 auto;max-width:100%;padding:0;margin:0;background:none;justify-content:flex-end}
+.topbar-menu .toolbar-actions{width:auto;max-width:100%;justify-content:flex-end}
+.topbar .menu-caret{margin-left:4px}
+@media(max-width:560px){
+  .topbar{padding:7px 9px;gap:6px}
+  .topbar-menu{flex:1 1 100%}
+  .topbar-menu .toolbar-actions{justify-content:space-between;gap:5px;width:100%}
+  .topbar .secondary,.topbar .danger{padding:8px 9px;font-size:12.5px}
+}
+@media(max-width:380px){
+  .topbar-menu .toolbar-actions{flex-wrap:wrap}
+  .topbar .secondary,.topbar .danger{padding:7px 7px;font-size:12px}
+}

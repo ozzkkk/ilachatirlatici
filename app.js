@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.11";
+const APP_BUILD = "2026.12.24.12";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1687,8 +1687,12 @@ function openMedicine(id = null) {
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
-function positionAddMenu() {
-  const menu = $("addMenu"), trigger = $("addMedicine");
+// Üst satır menüleri: İlaç Ekle ve Arşivle aynı açılır menü mantığını kullanır.
+const TOOLBAR_MENUS = [
+  {trigger: "addMedicine", menu: "addMenu"},
+  {trigger: "archiveAction", menu: "archiveMenu"}
+];
+function positionMenu(menu, trigger) {
   if (!menu || !trigger || menu.classList.contains("hidden")) return;
   const rect = trigger.getBoundingClientRect();
   const margin = 12;
@@ -1704,25 +1708,41 @@ function positionAddMenu() {
   menu.style.left = left + "px";
   menu.style.top = top + "px";
 }
-function hideAddMenu() {
-  $("addMenu").classList.add("hidden");
-  $("addMedicine").setAttribute("aria-expanded","false");
+function positionAddMenu() {
+  TOOLBAR_MENUS.forEach(item => positionMenu($(item.menu), $(item.trigger)));
 }
-$("addMedicine").addEventListener("click", event => {
-  event.preventDefault();
-  event.stopPropagation();
-  const menu = $("addMenu");
-  const willOpen = menu.classList.contains("hidden");
-  if (willOpen) {
-    menu.classList.remove("hidden");
-    $("addMedicine").setAttribute("aria-expanded","true");
-    positionAddMenu();
-  } else hideAddMenu();
+function hideToolbarMenu(triggerId, menuId) {
+  const menu = $(menuId), trigger = $(triggerId);
+  if (!menu || !trigger) return;
+  menu.classList.add("hidden");
+  trigger.setAttribute("aria-expanded","false");
+}
+function hideAddMenu() {
+  TOOLBAR_MENUS.forEach(item => hideToolbarMenu(item.trigger, item.menu));
+}
+TOOLBAR_MENUS.forEach(item => {
+  const menu = $(item.menu), trigger = $(item.trigger);
+  if (!menu || !trigger) return;
+  trigger.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const willOpen = menu.classList.contains("hidden");
+    hideAddMenu();
+    if (willOpen) {
+      menu.classList.remove("hidden");
+      trigger.setAttribute("aria-expanded","true");
+      positionMenu(menu, trigger);
+    }
+  });
+  // Menüdeki bir işlem seçilince menü kapanır.
+  menu.addEventListener("click", event => {
+    event.stopPropagation();
+    if (event.target.closest("button")) hideAddMenu();
+  });
 });
 window.addEventListener("resize", positionAddMenu);
 window.addEventListener("scroll", positionAddMenu, true);
 document.addEventListener("keydown", event => { if (event.key === "Escape") hideAddMenu(); });
-$("addMenu").addEventListener("click", event => event.stopPropagation());
 document.addEventListener("click", event => {
   if (!event.target.closest(".add-menu-wrap")) hideAddMenu();
 });
