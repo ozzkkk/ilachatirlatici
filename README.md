@@ -28,6 +28,7 @@ node test/images.test.cjs    # webden kutu fotoğrafı araması, kaldırılan al
 node test/photo.test.cjs     # kutu fotoğrafı penceresi: telefondan ekleme (IndexedDB) + webde arama
 node test/reminder.test.cjs  # hatırlatıcılar: saatlik/günlük/haftalık/aylık, alarm, 4 erteleme sınırı, üst uyarı
 node test/alarm-native.test.cjs # tam ekran alarm köprüsü (Kotlin): planlama, alarm penceresi kararları
+node test/menu.test.cjs     # üst satır menü: sıra, Arşivle açılır menüsü, arşiv görünümü
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Fotoğraf testi gerçek bir IndexedDB uygulamasıyla (`fake-indexeddb`) çalışır. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom ve fake-indexeddb yalnızca geliştirme/test içindir.
@@ -43,7 +44,8 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - İlaç kutusu fotoğrafı: satır genişletilip "Fotoğraf ekle" ile **veya** ilaç adının sağındaki boş görsel alanına (＋) dokunularak cihazdan fotoğraf eklenir (IndexedDB, internetsiz çalışır); fotoğraf gelince alan dokunmaya kapanır, "Kaldır" ile silinince ＋ geri gelir
 - Web araması (isteğe bağlı): kutu fotoğrafı bulunamazsa Wikipedia/Commons'ta marka adı aranır; yalnızca kutu/ürün fotoğrafına benzeyen görseller kabul edilir, kimyasal yapı (formül) görselleri elenir
 - Uzun ilaç adları satırda sarmalanır; satır genişletildiğinde "Tam ad" alanında tam metin görünür
-- **Hatırlatıcılar ve alarmlar** (🔔 üst çubuk): ilaç kullanımı ve randevu için saatlik / günlük / haftalık / aylık tekrar eden alarmlar; alarm zamanı gelince sesli/titreşimli pencere açılır, **5 dk ertele** (en fazla **4** kez) ve **Kullandım/Kapat** düğmeleri; 4 erteleme bitince alarm tamamen kapanır ve kullanılmayan ilaç için **ekranın üstünde kırmızı uyarı** görünür; APK'da uygulama kapalıyken **tam ekran alarm** (kilit ekranının üzerinde, ses + titreşim) çalar
+- **Üst satır menü** (tek satırda, soldan sağa): **İlaç Ekle ▾** · **Arşivle ▾** (açılır menü: *Arşivle* = seçili ilaçları arşive kaldır / geri al, *Arşiv* = arşivlenmiş ilaçları göster) · **🔔 Hatırlatıcı** · **Sil**.
+- **Hatırlatıcılar ve alarmlar** (🔔 üst satır menüde): ilaç kullanımı ve randevu için saatlik / günlük / haftalık / aylık tekrar eden alarmlar; alarm zamanı gelince sesli/titreşimli pencere açılır, **5 dk ertele** (en fazla **4** kez) ve **Kullandım/Kapat** düğmeleri; 4 erteleme bitince alarm tamamen kapanır ve kullanılmayan ilaç için **ekranın üstünde kırmızı uyarı** görünür; APK'da uygulama kapalıyken **tam ekran alarm** (kilit ekranının üzerinde, ses + titreşim) çalar
 - Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme
