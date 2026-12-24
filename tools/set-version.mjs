@@ -39,7 +39,8 @@ const targets = (version) => [
   ["index.html", /manifest\.webmanifest\?v=[^"]+/, "manifest.webmanifest?v=" + version],
   ["sw.js", /app\.js\?v=[^"'`]+/, "app.js?v=" + version],
   ["sw.js", /styles\.css\?v=[^"'`]+/, "styles.css?v=" + version],
-  ["sw.js", /manifest\.webmanifest\?v=[^"'`]+/, "manifest.webmanifest?v=" + version]
+  ["sw.js", /manifest\.webmanifest\?v=[^"'`]+/, "manifest.webmanifest?v=" + version],
+  ["package.json", /"version": "[^"]+"/, '"version": "' + version + '"']
 ];
 
 function apply(version) {
