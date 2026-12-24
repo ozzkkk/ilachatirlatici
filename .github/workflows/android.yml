@@ -47,7 +47,8 @@ jobs:
           {
             echo "### APK derlemesi başarısız"
             echo '```'
-            tail -c 12000 gradle-build.log || echo "gradle-build.log yok"
+            grep -m1 -A 40 "What went wrong" gradle-build.log || true
+            grep -E "error:|^e: |^> " gradle-build.log | head -40 || true
             echo '```'
           } > failure.md
           gh pr comment 10 --body-file failure.md || gh issue comment 1 --body-file failure.md
