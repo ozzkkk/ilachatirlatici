@@ -6,18 +6,23 @@ const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true};
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:1, webImages:true};
+const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
   const dateSource = ["actual","prescribed","both"].includes(value.dateSource) ? value.dateSource : DEFAULT_SETTINGS.dateSource;
   const daysBefore = Number.isFinite(Number(value.daysBefore)) ? Math.min(30, Math.max(0, Math.round(Number(value.daysBefore)))) : DEFAULT_SETTINGS.daysBefore;
   const flag = (input, fallback) => input === undefined || input === null ? fallback : Boolean(input);
+  const scale = Number(value.textScale);
+  const textScale = TEXT_SCALE_OPTIONS.reduce((best, option) => Math.abs(option - (Number.isFinite(scale) ? scale : 1)) < Math.abs(best - (Number.isFinite(scale) ? scale : 1)) ? option : best, 1);
   return {
     notificationsEnabled: flag(value.notificationsEnabled, DEFAULT_SETTINGS.notificationsEnabled),
     daysBefore,
     dateSource,
     sound: flag(value.sound, DEFAULT_SETTINGS.sound),
-    vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate)
+    vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
+    textScale,
+    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages)
   };
 }
 function readSettings() {
@@ -29,6 +34,11 @@ const persistSettings = () => {
   try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
   catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
 };
+function applyTextScale() {
+  const scale = String(settings.textScale || 1);
+  document.documentElement.style.setProperty("--text-scale", scale);
+  document.documentElement.setAttribute("data-text-scale", scale);
+}
 const dateSourceLabel = source => source === "prescribed" ? "doz bitiş tarihi" : source === "both" ? "doz bitişi ve mevcut doz bitişi" : "mevcut doz bitişi";
 // Ayar seçimine göre bir ilaç için hangi tarih(ler) bildirim üretir.
 function notificationTargets(m) {
@@ -40,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.5";
+const APP_BUILD = "2026.12.24.6";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -309,6 +319,126 @@ function activeMedicineAlerts() {
     }).filter(Boolean))
     .sort((a,b)=>a.days-b.days);
 }
+// ---- İlaç görselleri (Wikipedia) ----------------------------------------
+// İlaç adı Wikipedia'da aranır ve sayfa görseli ilaç adının sağında gösterilir.
+// Sonuçlar localStorage'da önbelleklenir (görsel 30 gün, sonuçsuz arama 7 gün).
+const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
+const IMAGE_CACHE_LIMIT = 250;
+const IMAGE_TTL = 30 * 86400000;
+const IMAGE_MISS_TTL = 7 * 86400000;
+// Türkçe marka adlarını etken maddeye çevirerek Wikipedia isabetini artırır.
+const INGREDIENT_HINTS = {
+  parol:"Parasetamol", minoset:"Parasetamol", vermidon:"Parasetamol", calpol:"Parasetamol",
+  arveles:"Deksketoprofen", majezik:"Flurbiprofen", apranax:"Naproksen", nurofen:"İbuprofen",
+  brufen:"İbuprofen", dolven:"İbuprofen", voltaren:"Diklofenak", "aspirin":"Asetilsalisilik asit",
+  coraspin:"Asetilsalisilik asit", augmentin:"Amoksisilin", klavunat:"Amoksisilin",
+  flagyl:"Metronidazol", nexium:"Esomeprazol", lansor:"Lansoprazol", panto:"Pantoprazol",
+  pantpas:"Pantoprazol", beloc:"Metoprolol", concor:"Bisoprolol", norvasc:"Amlodipin",
+  delix:"Ramipril", coversyl:"Perindopril", glifor:"Metformin", forxiga:"Dapagliflozin",
+  eutirox:"Levotiroksin", levotiron:"Levotiroksin", progestan:"Progesteron",
+  duphaston:"Didrogesteron", crestor:"Rosuvastatin", lipitor:"Atorvastatin", zestat:"Simvastatin",
+  ventolin:"Salbutamol", seretide:"Salmeterol", symbicort:"Budesonid", singulair:"Montelukast"
+};
+let imageCache = null;
+function readImageCache() {
+  if (imageCache) return imageCache;
+  try {
+    const value = JSON.parse(localStorage.getItem(IMAGE_CACHE_STORE) || "{}");
+    imageCache = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { imageCache = {}; }
+  return imageCache;
+}
+function persistImageCache() {
+  const cache = readImageCache();
+  const keys = Object.keys(cache);
+  if (keys.length > IMAGE_CACHE_LIMIT) {
+    keys.sort((a, b) => Number(cache[a].at || 0) - Number(cache[b].at || 0));
+    for (const key of keys.slice(0, keys.length - IMAGE_CACHE_LIMIT)) delete cache[key];
+  }
+  try { localStorage.setItem(IMAGE_CACHE_STORE, JSON.stringify(cache)); } catch (error) { console.warn("Görsel önbelleği yazılamadı:", error); }
+}
+// "Parol 500 mg Film Kaplı Tablet" → "Parasetamol"
+function medicineSearchName(name) {
+  const raw = String(name || "").trim();
+  const tokens = normalizeMedicineName(raw).split(" ").filter(Boolean);
+  if (tokens.length && INGREDIENT_HINTS[tokens[0]]) return INGREDIENT_HINTS[tokens[0]];
+  const cleaned = raw
+    .replace(/\b\d+([.,]\d+)?\s*(mg|mcg|g|ml|iu|%)\b/gi, " ")
+    .replace(/\b\d+([.,]\d+)?\b/g, " ")
+    .replace(/\b(film|kapl[ıi]|tablet(leri)?|tb|kaps[üu]l|ampul|flakon|[şs]urup|damla(s[ıi])?|krem|merhem|jel|sprey|toz|sa[şs]e|sol[üu]syon|g[öo]z|fort|sr|xr|mr|plus|mg|ml|iu)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || raw;
+}
+async function fetchWikipediaThumb(lang, term) {
+  if (typeof fetch !== "function") return null;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 6000);
+  try {
+    const endpoint = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*"
+      + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=1"
+      + "&prop=pageimages&piprop=thumbnail&pithumbsize=256";
+    const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
+    if (!response || !response.ok) return null;
+    const data = await response.json();
+    const pages = data && data.query && data.query.pages;
+    if (!pages) return null;
+    for (const page of Object.values(pages)) {
+      const source = page && page.thumbnail && page.thumbnail.source;
+      if (typeof source === "string" && source) return source;
+    }
+    return null;
+  } catch (error) {
+    console.warn("İlaç görseli alınamadı:", error);
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+async function requestMedicineImage(name) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  const term = medicineSearchName(name);
+  if (!term) return null;
+  for (const lang of ["tr", "en"]) {
+    const url = await fetchWikipediaThumb(lang, term);
+    if (url) return url;
+  }
+  return null;
+}
+async function lookupMedicineImage(name) {
+  if (!settings.webImages) return null;
+  const key = normalizeMedicineName(name);
+  if (!key) return null;
+  const cache = readImageCache();
+  const cached = cache[key];
+  if (cached && Date.now() - Number(cached.at || 0) < (cached.url ? IMAGE_TTL : IMAGE_MISS_TTL)) {
+    return cached.url || null;
+  }
+  const url = await requestMedicineImage(name);
+  cache[key] = {url: url || null, at: Date.now()};
+  persistImageCache();
+  return url || null;
+}
+// Görünür satırlar için görseli arka planda yükler; hata/eksik sonuçta yer tutucuyu kaldırır.
+async function loadMedicineImages(entries) {
+  if (!settings.webImages) return;
+  await Promise.all(entries.map(async entry => {
+    const holder = entry && entry.holder;
+    if (!holder || !holder.isConnected) return;
+    const url = await lookupMedicineImage(entry.name);
+    if (!holder.isConnected) return;
+    if (!url) { holder.remove(); return; }
+    const image = document.createElement("img");
+    image.className = "medicine-image";
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    image.src = url;
+    image.addEventListener("error", () => { image.remove(); holder.remove(); });
+    holder.append(image);
+  }));
+}
 // ---- Yerel bildirimler (Capacitor/Android) -------------------------------
 // Tarayıcıda Web Notification kullanılır; APK içinde (Capacitor WebView) ise
 // @capacitor/local-notifications ile cihazda zamanlanmış bildirim kurulur.
@@ -512,10 +642,11 @@ function render() {
     root.innerHTML = '<p class="status">'+(showingArchive?'Arşivde ilaç bulunmuyor.':'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.')+'</p>';
     return;
   }
+  const thumbs = [];
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button>'+(settings.webImages?'<span class="medicine-thumb" aria-hidden="true"></span>':'')+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-full-name"><span>İlaç adı (tam)</span><strong>'+esc(m.name)+'</strong></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -547,7 +678,10 @@ function render() {
       });
     }
     root.append(row);
+    const holder = row.querySelector(".medicine-thumb");
+    if (holder) thumbs.push({name:m.name, holder});
   });
+  if (thumbs.length) loadMedicineImages(thumbs);
 }
 $("selectAll").addEventListener("change", event => {
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
@@ -916,6 +1050,8 @@ $("snapshotDialog").addEventListener("click", event => {
 function renderSettingsDialog() {
   const enabled=$("settingEnabled"), days=$("settingDays"), source=$("settingSource"), sound=$("settingSound"), vibrate=$("settingVibrate");
   if(!enabled||!days||!source||!sound||!vibrate)return;
+  $("settingTextScale").value=String(settings.textScale);
+  $("settingImages").checked=settings.webImages;
   enabled.checked=settings.notificationsEnabled;
   days.value=String(settings.daysBefore);
   source.value=settings.dateSource;
@@ -989,17 +1125,26 @@ $("settingEnabled").addEventListener("change", event => {
   for(const id of ["settingDays","settingSource","settingSound","settingVibrate"]) $(id).disabled=disabled;
 });
 $("testNotification").addEventListener("click", sendTestNotification);
+$("settingTextScale").addEventListener("change", event => {
+  document.documentElement.style.setProperty("--text-scale", String(Number(event.target.value)||1));
+});
 $("applySettings").addEventListener("click", () => {
+  const previousImages=settings.webImages;
   settings=normalizeSettings({
     notificationsEnabled:$("settingEnabled").checked,
     daysBefore:Number($("settingDays").value),
     dateSource:$("settingSource").value,
     sound:$("settingSound").checked,
-    vibrate:$("settingVibrate").checked
+    vibrate:$("settingVibrate").checked,
+    textScale:Number($("settingTextScale").value),
+    webImages:$("settingImages").checked
   });
   persistSettings();
+  applyTextScale();
   renderSettingsDialog();
   $("settingsDialog").close();
+  // Görsel ayarı değiştiyse yer tutucuları temizle; açıldıysa yeniden yüklenir.
+  if(previousImages!==settings.webImages) document.querySelectorAll(".medicine-thumb").forEach(el=>el.remove());
   render();
   checkMedicineAlerts();
   syncNativeNotifications(true);
@@ -1068,6 +1213,7 @@ window.addEventListener("storage", event => {
   render(); checkMedicineAlerts();
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
+applyTextScale();
 checkAppBuildNotice();
 reconcileStock();
 // Mevcut veri için de bir başlangıç kopyası olsun (aynı içerik tekrar eklenmez).

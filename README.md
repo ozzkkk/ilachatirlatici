@@ -24,6 +24,7 @@ node test/stock.test.cjs     # günlük stok düşümü (tekrar etmez, kaçırı
 node test/device.test.cjs    # cihazdaki yedek geçmişi, sekmeler arası senkron, bildirim diyaloğu
 node test/native.test.cjs    # Capacitor yerel bildirim köprüsü (APK)
 node test/settings.test.cjs  # bildirim ayarları + toolbar etiketleri
+node test/images.test.cjs    # webden ilaç görseli, uzun ad, punto ayarı
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom yalnızca geliştirme/test içindir.
@@ -36,7 +37,9 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - XLSX, XLS ve CSV içe aktarma; Türkçe sütun başlıklarını eşleme
 - OCR ve tablo sonuçlarını düzenleyip onaylama
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
-- Bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
+- İlaç görseli: ilaç adı Wikipedia'da aranır, sayfa görseli ilaç adının sağında gösterilir (kapatılabilir, sonuçlar cihazda önbelleklenir)
+- Uzun ilaç adları: satırda sarmalanır, satır genişletildiğinde "İlaç adı (tam)" alanında tam metin görünür
+- Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme
 - Aynı tarayıcıda açık sekmeler arasında otomatik senkron (son yazan kazanır sorunu yok)
@@ -68,6 +71,7 @@ Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte g
 - Otomatik yedek kopyaları yalnızca bu cihazda ve uygulamanın depolama alanında durur; uygulama verisi silinirse kopyalar da silinir.
 - Uygulama kapalıyken tam zamanında bildirim için Push API ve sunucu tarafı zamanlama gerekir; bu statik GitHub Pages sürümünde etkin değildir.
 - OCR kodu Tesseract.js **v5** çıktısına (`data.lines`, `data.words`) bağlıdır; `index.html` bu yüzden `5.1.1` sürümüne sabitlenmiştir. v6+ yalnızca `data.blocks` döndürdüğü için yükseltme `findMedicineAnchors` fonksiyonunun yeniden yazılmasını gerektirir.
+- İlaç görseli Wikipedia API'sinden alınır: yalnızca ilaç adı (marka adları etken maddeye çevrilerek) sorgulanır, görsel URL'leri ve sonuçsuz aramalar cihazda önbelleklenir (görsel 30 gün, sonuçsuz 7 gün). Ayarlardan kapatılabilir; kapalıyken hiçbir ağ isteği yapılmaz. Her ilaç için görsel bulunamayabilir.
 - İlk OCR/PDF/Excel kullanımı için ilgili CDN kütüphanelerinin indirilmesi gerekir.
 - OCR sonucu kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Kesilmiş ilaç adları otomatik tamamlanmaz.
 - Stok bitiş tarihi, girilen mevcut miktar ve günlük kullanım üzerinden yapılan tahmindir; tıbbi doz önerisi değildir.
