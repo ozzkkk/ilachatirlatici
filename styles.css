@@ -65,3 +65,10 @@ button:disabled{opacity:.48;cursor:not-allowed}
 
 /* Backup and restore actions are grouped inside the add menu. */
 .menu-separator{height:1px;margin:5px 7px;background:#e4e6e8;flex:0 0 auto}
+
+/* Yerel yedek geçmişi */
+.snapshot-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;margin:12px 0}
+.snapshot-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid #e4e6e8;border-radius:8px;background:#fafbfc}
+.snapshot-row strong{display:block;font-size:14px;color:#222}
+.snapshot-row .hint{font-size:12px}
+.snapshot-row button{flex:0 0 auto;padding:8px 11px;font-size:13px}

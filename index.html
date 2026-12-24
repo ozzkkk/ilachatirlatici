@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.1">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.2">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.1">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.2">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.1" defer></script>
+  <script src="./app.js?v=2026.12.24.2" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -33,6 +33,7 @@
         <hr class="menu-separator" role="separator">
         <button id="exportBackup" type="button">Yedek indir</button>
         <button id="importBackupButton" type="button">Yedekten geri yükle</button>
+        <button id="openSnapshots" type="button">Yedek geçmişi</button>
       </div>
       </div>
       <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
@@ -56,6 +57,15 @@
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
+  <dialog id="snapshotDialog" aria-labelledby="snapshotTitle">
+    <h2 id="snapshotTitle">Yedek geçmişi</h2>
+    <p class="hint">Liste her değiştiğinde bu cihazda son 10 kopya saklanır. Bir kopyayı geri yüklemek mevcut listeyi değiştirir.</p>
+    <div id="snapshotList" class="snapshot-list"></div>
+    <div class="review-actions">
+      <button id="clearSnapshots" type="button" class="secondary">Geçmişi temizle</button>
+      <button id="closeSnapshots" type="button" class="primary">Kapat</button>
+    </div>
+  </dialog>
   <dialog id="notificationPermissionDialog" aria-labelledby="notificationPermissionTitle">
     <div class="notification-prompt">
       <h2 id="notificationPermissionTitle">İlaç hatırlatıcı bildirimleri</h2>
@@ -79,6 +89,6 @@
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
-  <footer>Veriler bu cihazın tarayıcısında saklanır. Stok uyarıları uygulama açıkken kontrol edilir; uygulama kapalıyken zamanlanmış bildirim için sunucu tabanlı anlık bildirim altyapısı gerekir.</footer>
+  <footer>Veriler yalnızca bu cihazda saklanır; son 10 değişiklik otomatik yedek olarak tutulur (bulut yok). Uygulama verisi silinirse yedekler de silinir; kalıcı yedek için “Yedek indir” kullanın. Stok uyarıları uygulama açıkken kontrol edilir.</footer>
 </body>
 </html>

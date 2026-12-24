@@ -8,16 +8,24 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=2026.12.24.1",
-  "./styles.css?v=2026.12.24.1",
-  "./app.js?v=2026.12.24.1",
+  "./manifest.webmanifest?v=2026.12.24.2",
+  "./styles.css?v=2026.12.24.2",
+  "./app.js?v=2026.12.24.2",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);
 
 self.addEventListener("install", event => {
   hadPreviousWorker = Boolean(self.registration.active);
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // Varlıkları tek tek ön yükle: biri 404 verirse install düşmesin, kalanlar önbelleğe girsin.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(ASSETS.map(async url => {
+      try { await cache.add(url); }
+      catch (error) { console.warn("Varlık ön yüklenemedi:", url, error); }
+    }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {

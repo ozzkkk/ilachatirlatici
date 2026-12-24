@@ -6,7 +6,7 @@ const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.1";
+const APP_BUILD = "2026.12.24.2";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -53,7 +53,7 @@ if(medicines.length) {
   catch(error) { console.warn("Eski ilaç kayıtları güncellenemedi:",error); }
 }
 const save=()=>{
-  try {localStorage.setItem(STORE,JSON.stringify(medicines));}
+  try {localStorage.setItem(STORE,JSON.stringify(medicines));pushSnapshot(medicines);}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
   render();checkMedicineAlerts();setupNotificationPermissionPrompt();
 };
@@ -135,6 +135,78 @@ async function restoreBackupFile(file) {
     $("backupFileInput").value = "";
   }
 }
+// ---- Yerel yedek geçmişi -------------------------------------------------
+// Veriler yalnızca bu cihazda tutulur: her değişiklikte son SNAPSHOT_LIMIT kopya
+// localStorage'a yazılır. Bulut/senkron yoktur; APK (WebView) içinde de dosya indirmeye
+// gerek kalmadan geri dönüş imkânı verir.
+const SNAPSHOT_STORE = "ilac-takip-snapshots-v1";
+const SNAPSHOT_LIMIT = 10;
+function snapshotSignature(records) {
+  return JSON.stringify(records.map(m => [m.id,m.name,m.prescriptionDate,m.prescribedEndDate,m.stock,m.dailyUse,m.stockUpdatedAt,Boolean(m.archived)]));
+}
+function readSnapshots() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SNAPSHOT_STORE) || "[]");
+    return Array.isArray(value) ? value.filter(item => item && typeof item.at === "string" && Array.isArray(item.medicines)) : [];
+  } catch { return []; }
+}
+function writeSnapshots(list) {
+  try { localStorage.setItem(SNAPSHOT_STORE, JSON.stringify(list)); return true; }
+  catch (error) { console.warn("Yedek geçmişi yazılamadı:", error); return false; }
+}
+function pushSnapshot(records) {
+  const snapshots = readSnapshots();
+  const latest = snapshots[snapshots.length - 1];
+  // Aynı içerik tekrar tekrar kaydedilmesin.
+  if (latest && snapshotSignature(latest.medicines) === snapshotSignature(records)) return false;
+  snapshots.push({ at: new Date().toISOString(), medicines: records.map(m => ({...m})) });
+  while (snapshots.length > SNAPSHOT_LIMIT) snapshots.shift();
+  // Depolama kotası dolarsa en eski kopyalardan vazgeçip tekrar dene.
+  while (snapshots.length > 1 && !writeSnapshots(snapshots)) snapshots.shift();
+  writeSnapshots(snapshots);
+  if ($("snapshotDialog")?.open) renderSnapshots();
+  return true;
+}
+const fmtSnapshotWhen = at => {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "—";
+  return fmt(d) + " " + d.toLocaleTimeString("tr-TR", {hour:"2-digit", minute:"2-digit"});
+};
+function renderSnapshots() {
+  const list = $("snapshotList");
+  if (!list) return;
+  list.innerHTML = "";
+  const snapshots = readSnapshots().reverse();
+  if (!snapshots.length) {
+    list.innerHTML = '<p class="hint">Henüz otomatik yedek yok. Liste her değiştiğinde bu cihazda son ' + SNAPSHOT_LIMIT + ' kopya saklanır.</p>';
+    return;
+  }
+  for (const snapshot of snapshots) {
+    const row = document.createElement("div"); row.className = "snapshot-row";
+    const label = document.createElement("div");
+    const when = document.createElement("strong"); when.textContent = fmtSnapshotWhen(snapshot.at);
+    const count = document.createElement("span"); count.className = "hint"; count.textContent = snapshot.medicines.length + " ilaç";
+    label.append(when, count);
+    const button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Geri yükle";
+    button.addEventListener("click", () => restoreSnapshot(snapshot));
+    row.append(label, button);
+    list.append(row);
+  }
+}
+function restoreSnapshot(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.medicines)) return;
+  if (!window.confirm(fmtSnapshotWhen(snapshot.at) + " tarihli yedek (" + snapshot.medicines.length + " ilaç) geri yüklensin mi? Mevcut liste bu yedekle değiştirilecek.")) return;
+  // Geri alma şansı kalsın diye mevcut durum da geçmişe eklenir.
+  pushSnapshot(medicines);
+  const restored = snapshot.medicines.filter(m => m && typeof m === "object").map(normalizeMedicine);
+  try { localStorage.setItem(STORE, JSON.stringify(restored)); }
+  catch (error) { $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error); return; }
+  medicines = restored;
+  try { localStorage.removeItem(ALERT_STORE); } catch {}
+  selectedIds.clear(); currentPage = 1; showingArchive = false;
+  render(); checkMedicineAlerts(); renderSnapshots();
+  $("status").textContent = restored.length + " ilaç kaydı " + fmtSnapshotWhen(snapshot.at) + " tarihli yedekten geri yüklendi.";
+}
 const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function dayDiff(fromKey, toKey) {
@@ -202,32 +274,31 @@ function activeMedicineAlerts() {
   }).filter(Boolean).sort((a,b)=>a.days-b.days);
 }
 const NOTIFICATION_PROMPT_KEY = "ilac-notification-permission-asked-v1";
+const markNotificationPromptSeen = () => { try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {} };
 function setupNotificationPermissionPrompt() {
   const dialog=$("notificationPermissionDialog");
-  const allow=$("allowNotificationPermission");
-  const skip=$("skipNotificationPermission");
-  if(!dialog||!allow||!skip||dialog.open)return;
+  if(!dialog||dialog.open)return;
   if(!medicines.some(m=>!m.archived&&actualEnd(m)))return;
-  if(!("Notification" in window)) {
-    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
-    return;
-  }
-  if(Notification.permission!=="default") {
-    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
-    return;
-  }
+  if(!("Notification" in window)) { markNotificationPromptSeen(); return; }
+  if(Notification.permission!=="default") { markNotificationPromptSeen(); return; }
   try { if(localStorage.getItem(NOTIFICATION_PROMPT_KEY)==="1")return; }
   catch { return; }
   if(typeof dialog.showModal!=="function")return;
   dialog.showModal();
-  skip.addEventListener("click",()=>{
-    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
-    dialog.close();
-  },{once:true});
+}
+// Diyalog düğmeleri bir kez bağlanır: ESC ile kapatma da "bir kez soruldu" sayılır,
+// böylece diyalog her kayıtta yeniden açılmaz ve dinleyiciler çoğalmaz.
+function initNotificationDialog() {
+  const dialog=$("notificationPermissionDialog");
+  const allow=$("allowNotificationPermission");
+  const skip=$("skipNotificationPermission");
+  if(!dialog||!allow||!skip)return;
+  dialog.addEventListener("cancel",markNotificationPromptSeen);
+  skip.addEventListener("click",()=>{ markNotificationPromptSeen(); dialog.close(); });
   allow.addEventListener("click",async()=>{
     // Store the attempt first: even if the native prompt is dismissed,
     // the app will not ask again on the next launch on this browser.
-    try { localStorage.setItem(NOTIFICATION_PROMPT_KEY,"1"); } catch {}
+    markNotificationPromptSeen();
     dialog.close();
     try {
       const permission=await Notification.requestPermission();
@@ -242,7 +313,7 @@ function setupNotificationPermissionPrompt() {
       console.warn("Bildirim izni alınamadı:",error);
       $("status").textContent="Bildirim izni alınamadı. Uyarıları uygulama içinde görebilirsiniz.";
     }
-  },{once:true});
+  });
 }
 async function sendMedicineNotification(alert) {
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
@@ -713,6 +784,22 @@ $("fileInput").addEventListener("change",async event=>{
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
 $("importBackupButton").addEventListener("click", () => { hideAddMenu(); $("backupFileInput").click(); });
 $("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));
+$("openSnapshots").addEventListener("click", () => {
+  hideAddMenu();
+  renderSnapshots();
+  const dialog = $("snapshotDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+});
+$("closeSnapshots").addEventListener("click", () => $("snapshotDialog").close());
+$("clearSnapshots").addEventListener("click", () => {
+  if (!window.confirm("Cihazdaki tüm otomatik yedekler silinsin mi?")) return;
+  try { localStorage.removeItem(SNAPSHOT_STORE); } catch {}
+  renderSnapshots();
+  $("status").textContent = "Otomatik yedek geçmişi temizlendi.";
+});
+$("snapshotDialog").addEventListener("click", event => {
+  if (event.target === $("snapshotDialog")) $("snapshotDialog").close();
+});
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
   try{
@@ -759,11 +846,26 @@ if ("serviceWorker" in navigator) {
     }
   });
 }
+// Aynı tarayıcıda başka bir sekmede yapılan değişiklikler bu sekmeye de yansısın
+// (son yazan kazanır yerine, liste her iki sekmede de güncel kalır).
+window.addEventListener("storage", event => {
+  if (event.key !== STORE) return;
+  let stored;
+  try { stored = JSON.parse(event.newValue || "[]"); } catch { return; }
+  if (!Array.isArray(stored)) return;
+  medicines = stored.filter(m => m && typeof m === "object").map(normalizeMedicine);
+  selectedIds.clear();
+  render(); checkMedicineAlerts();
+  $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
+});
 checkAppBuildNotice();
 reconcileStock();
+// Mevcut veri için de bir başlangıç kopyası olsun (aynı içerik tekrar eklenmez).
+pushSnapshot(medicines);
 render();
 scheduleStockDeduction();
 setupNotificationPermissionPrompt();
+initNotificationDialog();
 checkMedicineAlerts();
 window.addEventListener("focus",checkMedicineAlerts);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();}});
