@@ -4,9 +4,43 @@ const $ = id => document.getElementById(id);
 
 const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
+const SETTINGS_STORE = "ilac-takip-settings-v1";
+// Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true};
+function normalizeSettings(raw) {
+  const value = raw && typeof raw === "object" ? raw : {};
+  const dateSource = ["actual","prescribed","both"].includes(value.dateSource) ? value.dateSource : DEFAULT_SETTINGS.dateSource;
+  const daysBefore = Number.isFinite(Number(value.daysBefore)) ? Math.min(30, Math.max(0, Math.round(Number(value.daysBefore)))) : DEFAULT_SETTINGS.daysBefore;
+  const flag = (input, fallback) => input === undefined || input === null ? fallback : Boolean(input);
+  return {
+    notificationsEnabled: flag(value.notificationsEnabled, DEFAULT_SETTINGS.notificationsEnabled),
+    daysBefore,
+    dateSource,
+    sound: flag(value.sound, DEFAULT_SETTINGS.sound),
+    vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate)
+  };
+}
+function readSettings() {
+  try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_STORE) || "{}")); }
+  catch { return {...DEFAULT_SETTINGS}; }
+}
+let settings = readSettings();
+const persistSettings = () => {
+  try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
+  catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
+};
+const dateSourceLabel = source => source === "prescribed" ? "doz bitiş tarihi" : source === "both" ? "doz bitişi ve mevcut doz bitişi" : "mevcut doz bitişi";
+// Ayar seçimine göre bir ilaç için hangi tarih(ler) bildirim üretir.
+function notificationTargets(m) {
+  const targets = [];
+  const actual = actualEnd(m), prescribed = parseDateValue(m.prescribedEndDate);
+  if ((settings.dateSource === "actual" || settings.dateSource === "both") && actual) targets.push({kind:"actual", date:actual});
+  if ((settings.dateSource === "prescribed" || settings.dateSource === "both") && prescribed) targets.push({kind:"prescribed", date:prescribed});
+  return targets;
+}
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.4";
+const APP_BUILD = "2026.12.24.5";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -268,10 +302,12 @@ function daysUntil(date) {
   return Math.round((target-today)/86400000);
 }
 function activeMedicineAlerts() {
-  return medicines.filter(m=>!m.archived).map(m=>{
-    const end=actualEnd(m);if(!end)return null;
-    const days=daysUntil(end);return days<=3?{medicine:m,end,days}:null;
-  }).filter(Boolean).sort((a,b)=>a.days-b.days);
+  return medicines.filter(m=>!m.archived)
+    .flatMap(m=>notificationTargets(m).map(target=>{
+      const days=daysUntil(target.date);
+      return days<=settings.daysBefore?{medicine:m,end:target.date,days,kind:target.kind}:null;
+    }).filter(Boolean))
+    .sort((a,b)=>a.days-b.days);
 }
 // ---- Yerel bildirimler (Capacitor/Android) -------------------------------
 // Tarayıcıda Web Notification kullanılır; APK içinde (Capacitor WebView) ise
@@ -308,20 +344,23 @@ async function syncNativeNotifications(force = false) {
     const stale = (pending && pending.notifications ? pending.notifications : []).map(item => ({id:item.id}));
     if (stale.length && typeof plugin.cancel === "function") await plugin.cancel({notifications:stale});
     const notifications = [];
-    for (const m of medicines) {
-      if (m.archived) continue;
-      const end = actualEnd(m);
-      if (!end) continue;
-      // Bitişten 3 gün önce, sabah 09:00
-      const at = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 3, 9, 0, 0, 0);
-      if (at.getTime() <= Date.now()) continue;
-      notifications.push({
-        id: notificationIdFor(m.id + "|" + dateKey(at)),
-        title: "İlaç hatırlatması",
-        body: m.name + " ilacınızın tahmini bitişi " + fmt(end) + ". Eczaneden temin etmeyi planlayın.",
-        schedule: {at, allowWhileIdle: true},
-        extra: {medicineId: m.id}
-      });
+    if (settings.notificationsEnabled) {
+      for (const m of medicines) {
+        if (m.archived) continue;
+        for (const target of notificationTargets(m)) {
+          // Seçilen tarihten "daysBefore" gün önce, sabah 09:00
+          const at = new Date(target.date.getFullYear(), target.date.getMonth(), target.date.getDate() - settings.daysBefore, 9, 0, 0, 0);
+          if (at.getTime() <= Date.now()) continue;
+          notifications.push({
+            id: notificationIdFor(m.id + "|" + target.kind + "|" + dateKey(at)),
+            title: "İlaç hatırlatması",
+            body: m.name + " ilacınızın " + dateSourceLabel(target.kind) + " " + fmt(target.date) + ". Eczaneden temin etmeyi planlayın.",
+            schedule: {at, allowWhileIdle: true},
+            silent: !settings.sound,
+            extra: {medicineId: m.id, kind: target.kind}
+          });
+        }
+      }
     }
     if (notifications.length) await plugin.schedule({notifications});
     nativeSyncAt = Date.now();
@@ -338,6 +377,7 @@ const markNotificationPromptSeen = () => { try { localStorage.setItem(NOTIFICATI
 function setupNotificationPermissionPrompt() {
   // APK içinde izin, işletim sisteminin kendi diyaloğuyla istenir.
   if(nativeNotificationsPlugin()) { syncNativeNotifications(); return; }
+  if(!settings.notificationsEnabled) return;
   const dialog=$("notificationPermissionDialog");
   if(!dialog||dialog.open)return;
   if(!medicines.some(m=>!m.archived&&actualEnd(m)))return;
@@ -378,16 +418,20 @@ function initNotificationDialog() {
   });
 }
 async function sendMedicineNotification(alert) {
+  if(!settings.notificationsEnabled)return false;
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
-  const title=alert.days<0?"İlaç stok tahmini sona erdi":alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
+  const basis=alert.kind==="prescribed"?"doz bitiş tarihi":"tahmini stok bitişi";
+  const title=alert.days<0?(alert.kind==="prescribed"?"Reçete doz bitişi geçti":"İlaç stok tahmini sona erdi"):alert.days===0?"İlaç bugün bitiyor":alert.days===1?"İlaç 1 gün içinde bitiyor":"İlaç bitişi yaklaşıyor";
   const timing=alert.days<0?Math.abs(alert.days)+" gün önce":alert.days===0?"bugün":alert.days+" gün içinde";
-  const body=alert.medicine.name+" ilacınızın tahmini stok bitişi "+timing+" ("+fmt(alert.end)+"). Eczaneden temin etmeyi planlayın.";
+  const body=alert.medicine.name+" ilacınızın "+basis+" "+timing+" ("+fmt(alert.end)+"). Eczaneden temin etmeyi planlayın.";
+  const options={body,tag:"ilac-"+alert.medicine.id+"-"+alert.kind+"-"+dateKey(alert.end),data:{url:"./"},silent:!settings.sound};
+  if(settings.vibrate)options.vibrate=[200,100,200];
   try {
     if("serviceWorker" in navigator) {
       const registration=notificationRegistration||await navigator.serviceWorker.ready;
       notificationRegistration=registration;
-      await registration.showNotification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end),data:{url:"./"}});
-    } else new Notification(title,{body,tag:"ilac-"+alert.medicine.id+"-"+dateKey(alert.end)});
+      await registration.showNotification(title,options);
+    } else new Notification(title,options);
     return true;
   } catch(error) {console.warn("İlaç bildirimi gösterilemedi:",error);return false;}
 }
@@ -400,14 +444,15 @@ async function checkMedicineAlerts() {
       panel.innerHTML="";panel.classList.toggle("hidden",alerts.length===0);
       alerts.forEach(alert=>{
         const item=document.createElement("div");item.className="medicine-alert";
-        const message=alert.days<0?"stok tahmini "+Math.abs(alert.days)+" gün önce sona erdi.":alert.days===0?"tahmini bitiş tarihi bugün.":alert.days===1?"tahmini bitişine 1 gün kaldı.":"tahmini bitişine "+alert.days+" gün kaldı.";
+        const basis=alert.kind==="prescribed"?"doz bitiş tarihi":"tahmini stok bitişi";
+        const message=alert.days<0?basis+" "+Math.abs(alert.days)+" gün önce geçti.":alert.days===0?basis+" bugün.":alert.days===1?basis+"ne 1 gün kaldı.":basis+"ne "+alert.days+" gün kaldı.";
         item.textContent=alert.medicine.name+" ilacınızın "+message+" Eczaneden temin etmeyi unutmayın.";panel.append(item);
       });
     }
     let sent={};
     try {const v=JSON.parse(localStorage.getItem(ALERT_STORE)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))sent=v;}catch{sent={};}
     for(const alert of alerts) {
-      const key=dateKey(alert.end);if(sent[alert.medicine.id]===key)continue;
+      const key=dateKey(alert.end)+"|"+alert.kind+"|"+settings.daysBefore;if(sent[alert.medicine.id]===key)continue;
       if(await sendMedicineNotification(alert)){sent[alert.medicine.id]=key;try{localStorage.setItem(ALERT_STORE,JSON.stringify(sent));}catch{}}
     }
   } finally {alertCheckRunning=false;}
@@ -429,8 +474,12 @@ function render() {
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   selectedIds = new Set([...selectedIds].filter(id => visible.some(m => m.id === id)));
-  $("archiveView").textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
-  $("bulkArchive").textContent = showingArchive ? "Arşivden çıkar" : "Arşive kaldır";
+  $("archiveView").textContent = showingArchive ? "Aktif" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
+  $("archiveView").title = showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster";
+  $("archiveView").setAttribute("aria-label", showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster");
+  $("bulkArchive").textContent = showingArchive ? "Geri al" : "Arşivle";
+  $("bulkArchive").title = showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır";
+  $("bulkArchive").setAttribute("aria-label", showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır");
   $("bulkDelete").disabled = selectedIds.size === 0;
   $("bulkArchive").disabled = selectedIds.size === 0;
   $("selectAll").checked = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
@@ -861,6 +910,105 @@ $("clearSnapshots").addEventListener("click", () => {
 });
 $("snapshotDialog").addEventListener("click", event => {
   if (event.target === $("snapshotDialog")) $("snapshotDialog").close();
+});
+
+// ---- Bildirim ayarları ekranı -------------------------------------------
+function renderSettingsDialog() {
+  const enabled=$("settingEnabled"), days=$("settingDays"), source=$("settingSource"), sound=$("settingSound"), vibrate=$("settingVibrate");
+  if(!enabled||!days||!source||!sound||!vibrate)return;
+  enabled.checked=settings.notificationsEnabled;
+  days.value=String(settings.daysBefore);
+  source.value=settings.dateSource;
+  sound.checked=settings.sound;
+  vibrate.checked=settings.vibrate;
+  days.disabled=!settings.notificationsEnabled;
+  source.disabled=!settings.notificationsEnabled;
+  sound.disabled=!settings.notificationsEnabled;
+  vibrate.disabled=!settings.notificationsEnabled;
+  $("settingsSummary").textContent=settings.notificationsEnabled
+    ? "Şu an: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce; ses "+(settings.sound?"açık":"kapalı")+", titreşim "+(settings.vibrate?"açık":"kapalı")+"."
+    : "Bildirimler kapalı: yalnızca uygulama içindeki uyarı paneli gösterilir.";
+}
+async function sendTestNotification() {
+  const title="İlaç Takip test bildirimi";
+  const body=settings.notificationsEnabled
+    ? "Bildirimler açık. "+dateSourceLabel(settings.dateSource)+"ne "+settings.daysBefore+" gün kala haber vereceğim."
+    : "Bildirimler kapalı. Bu test yalnızca izin durumunu gösterir.";
+  const plugin=nativeNotificationsPlugin();
+  if(plugin) {
+    try {
+      let permission=typeof plugin.checkPermissions==="function"?await plugin.checkPermissions():{display:"granted"};
+      let granted=permission&&permission.display==="granted";
+      if(!granted&&typeof plugin.requestPermissions==="function") {
+        permission=await plugin.requestPermissions();
+        granted=permission&&permission.display==="granted";
+      }
+      if(!granted){$("status").textContent="Bildirim izni verilmedi; test gönderilemedi.";return;}
+      await plugin.schedule({notifications:[{
+        id:notificationIdFor("test-"+todayKey()),
+        title,
+        body,
+        schedule:{at:new Date(Date.now()+3000),allowWhileIdle:true},
+        silent:!settings.sound
+      }]});
+      $("status").textContent="Test bildirimi birkaç saniye içinde görünecek.";
+    } catch(error) {
+      console.warn("Test bildirimi gönderilemedi:",error);
+      $("status").textContent="Test bildirimi gönderilemedi: "+(error.message||error);
+    }
+    return;
+  }
+  try {
+    if(!("Notification" in window)){ $("status").textContent="Bu tarayıcı bildirimleri desteklemiyor."; return; }
+    if(Notification.permission!=="granted") {
+      const permission=await Notification.requestPermission();
+      if(permission!=="granted"){ $("status").textContent="Bildirim izni verilmedi; test gönderilemedi."; return; }
+    }
+    const options={body,silent:!settings.sound,tag:"ilac-test-"+Date.now()};
+    if(settings.vibrate)options.vibrate=[200,100,200];
+    if("serviceWorker" in navigator) {
+      const registration=notificationRegistration||await navigator.serviceWorker.ready;
+      notificationRegistration=registration;
+      await registration.showNotification(title,options);
+    } else new Notification(title,options);
+    $("status").textContent="Test bildirimi gönderildi.";
+  } catch(error) {
+    console.warn("Test bildirimi gönderilemedi:",error);
+    $("status").textContent="Test bildirimi gönderilemedi: "+(error.message||error);
+  }
+}
+$("openSettings").addEventListener("click", () => {
+  hideAddMenu();
+  renderSettingsDialog();
+  const dialog=$("settingsDialog");
+  if(dialog&&typeof dialog.showModal==="function")dialog.showModal();
+});
+$("closeSettings").addEventListener("click", () => $("settingsDialog").close());
+$("settingEnabled").addEventListener("change", event => {
+  const disabled=!event.target.checked;
+  for(const id of ["settingDays","settingSource","settingSound","settingVibrate"]) $(id).disabled=disabled;
+});
+$("testNotification").addEventListener("click", sendTestNotification);
+$("applySettings").addEventListener("click", () => {
+  settings=normalizeSettings({
+    notificationsEnabled:$("settingEnabled").checked,
+    daysBefore:Number($("settingDays").value),
+    dateSource:$("settingSource").value,
+    sound:$("settingSound").checked,
+    vibrate:$("settingVibrate").checked
+  });
+  persistSettings();
+  renderSettingsDialog();
+  $("settingsDialog").close();
+  render();
+  checkMedicineAlerts();
+  syncNativeNotifications(true);
+  $("status").textContent=settings.notificationsEnabled
+    ? "Bildirim ayarları kaydedildi: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce."
+    : "Bildirim ayarları kaydedildi: bildirimler kapalı.";
+});
+$("settingsDialog").addEventListener("click", event => {
+  if (event.target === $("settingsDialog")) $("settingsDialog").close();
 });
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();

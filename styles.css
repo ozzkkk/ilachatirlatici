@@ -72,3 +72,25 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .snapshot-row strong{display:block;font-size:14px;color:#222}
 .snapshot-row .hint{font-size:12px}
 .snapshot-row button{flex:0 0 auto;padding:8px 11px;font-size:13px}
+
+/* Toolbar: dört düğme de tek satırda kalsın (dar ekranlarda kısa etiketler kullanılır) */
+.toolbar-actions{flex-wrap:nowrap;gap:6px;justify-content:flex-end}
+.toolbar-actions>.add-menu-wrap{margin-right:0}
+.toolbar-actions>button,.toolbar-actions>.add-menu-wrap{flex:0 0 auto;min-width:0}
+.toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:9px 11px;font-size:13.5px;white-space:nowrap}
+@media(max-width:560px){
+  .toolbar{padding:7px 9px}
+  .toolbar-actions{justify-content:space-between;gap:5px}
+  .toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:8px 8px;font-size:12.5px}
+  .toolbar #archiveView{overflow:hidden;text-overflow:ellipsis}
+}
+
+/* Bildirim ayarları */
+.switch-row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:15px;color:#333;cursor:pointer}
+.switch-row input{width:20px;height:20px;accent-color:#176b52;margin:0;flex:0 0 auto}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.settings-grid label{font-size:13px;color:#555}
+.settings-grid input,.settings-grid select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222;background:#fff}
+.settings-grid input:disabled,.settings-grid select:disabled{opacity:.55}
+#settingsDialog .hint{margin:6px 0}
+@media(max-width:420px){.settings-grid{grid-template-columns:1fr}}

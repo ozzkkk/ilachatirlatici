@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.4">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.5">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.4">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.5">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.4" defer></script>
+  <script src="./app.js?v=2026.12.24.5" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -31,15 +31,16 @@
         <label class="menu-upload">Görsel / PDF ile aktar<input id="fileInput" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label>
         <button id="pasteImage" type="button">Panodan görsel yapıştır</button>
         <hr class="menu-separator" role="separator">
+        <button id="openSettings" type="button">Bildirim ayarları</button>
+        <hr class="menu-separator" role="separator">
         <button id="exportBackup" type="button">Yedek indir</button>
         <button id="importBackupButton" type="button">Yedekten geri yükle</button>
         <button id="openSnapshots" type="button">Yedek geçmişi</button>
       </div>
       </div>
       <button id="bulkDelete" type="button" class="danger" disabled>Sil</button>
-      <button id="bulkArchive" type="button" class="secondary" disabled>Arşive kaldır</button>
-      
-      <button id="archiveView" type="button" class="secondary">Arşiv (0)</button>
+      <button id="bulkArchive" type="button" class="secondary" disabled title="Seçili ilaçları arşive kaldır" aria-label="Seçili ilaçları arşive kaldır">Arşivle</button>
+      <button id="archiveView" type="button" class="secondary" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
       <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
     </div>
   </nav>
@@ -57,6 +58,27 @@
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">Bildirim ayarları</h2>
+    <label class="switch-row"><input id="settingEnabled" type="checkbox"> Bildirimleri aç</label>
+    <div class="settings-grid">
+      <label>Kaç gün önce<input id="settingDays" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
+      <label>Hangi tarihe göre<select id="settingSource">
+        <option value="actual">Mevcut doz bitişi (hesaplanan)</option>
+        <option value="prescribed">Doz bitiş tarihi (reçete)</option>
+        <option value="both">İkisi de</option>
+      </select></label>
+    </div>
+    <label class="switch-row"><input id="settingSound" type="checkbox"> Bildirim sesi</label>
+    <label class="switch-row"><input id="settingVibrate" type="checkbox"> Titreşim</label>
+    <p id="settingsSummary" class="hint"></p>
+    <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
+    <div class="review-actions">
+      <button id="testNotification" type="button" class="secondary">Test bildirimi</button>
+      <button id="closeSettings" type="button" class="secondary">Kapat</button>
+      <button id="applySettings" type="button" class="primary">Kaydet</button>
+    </div>
+  </dialog>
   <dialog id="snapshotDialog" aria-labelledby="snapshotTitle">
     <h2 id="snapshotTitle">Yedek geçmişi</h2>
     <p class="hint">Liste her değiştiğinde bu cihazda son 10 kopya saklanır. Bir kopyayı geri yüklemek mevcut listeyi değiştirir.</p>
@@ -89,6 +111,6 @@
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
-  <footer>Veriler yalnızca bu cihazda saklanır; son 10 değişiklik otomatik yedek olarak tutulur (bulut yok). Uygulama verisi silinirse yedekler de silinir; kalıcı yedek için “Yedek indir” kullanın. Stok uyarıları uygulama açıkken kontrol edilir.</footer>
+  <footer>Veriler yalnızca bu cihazda saklanır; son 10 değişiklik otomatik yedek olarak tutulur (bulut yok). Uygulama verisi silinirse yedekler de silinir; kalıcı yedek için “Yedek indir” kullanın. APK’da bildirimler kapalıyken de gelir; tarayıcıda uyarılar uygulama açıkken kontrol edilir.</footer>
 </body>
 </html>

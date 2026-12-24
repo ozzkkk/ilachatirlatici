@@ -22,6 +22,8 @@ node tools/set-version.mjs --check        # kayma var mı doğrula (CI bunu çal
 npm install --no-save jsdom@26
 node test/stock.test.cjs     # günlük stok düşümü (tekrar etmez, kaçırılan günleri sayar)
 node test/device.test.cjs    # cihazdaki yedek geçmişi, sekmeler arası senkron, bildirim diyaloğu
+node test/native.test.cjs    # Capacitor yerel bildirim köprüsü (APK)
+node test/settings.test.cjs  # bildirim ayarları + toolbar etiketleri
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom yalnızca geliştirme/test içindir.
@@ -34,7 +36,8 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - XLSX, XLS ve CSV içe aktarma; Türkçe sütun başlıklarını eşleme
 - OCR ve tablo sonuçlarını düzenleyip onaylama
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
-- Fiili stok bitişinden 3 gün önce bildirim; uygulama açıkken düzenli kontrol
+- Bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
+- Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme
 - Aynı tarayıcıda açık sekmeler arasında otomatik senkron (son yazan kazanır sorunu yok)
 - PWA manifesti ve çevrimdışı uygulama kabuğu
@@ -53,7 +56,8 @@ Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte g
 
 - **Paket adı / ad:** `com.ozzkkk.ilactakip`, "İlaç Takip" (`capacitor.config.json`).
 - **İmzalama:** Play Store veya cihaza kalıcı kurulum için kendi keystore'unuzla release APK/AAB alın (`*.jks`/`*.keystore` `.gitignore` içinde). Debug APK yalnızca test içindir.
-- **Bildirimler:** APK içinde tarayıcı bildirimi yerine `@capacitor/local-notifications` kullanılır. Her ilaç için **tahmini bitişten 3 gün önce 09:00**'da cihazda zamanlanmış bildirim kurulur; liste/ilaç değişince eski bildirimler iptal edilip yeniden kurulur. Cihaz yeniden başlatıldığında eklentinin `BOOT_COMPLETED` alıcısı zamanlamayı geri yükler.
+- **Bildirimler:** APK içinde tarayıcı bildirimi yerine `@capacitor/local-notifications` kullanılır. Menüdeki **Bildirim ayarları** ekranındaki seçimlere göre (kaç gün önce, hangi tarih, ses) her ilaç için **09:00**'da cihazda zamanlanmış bildirim kurulur; liste/ayar değişince eski bildirimler iptal edilip yeniden kurulur. Cihaz yeniden başlatıldığında eklentinin `BOOT_COMPLETED` alıcısı zamanlamayı geri yükler. "Test bildirimi" düğmesi izni ve sesi cihazda doğrular.
+- **Bildirim tonu:** Tarayıcıda ses/titreşim işletim sistemi tarafından yönetilir (özel ton seçilemez). APK'da "ses kapalı" seçeneği `silent` olarak uygulanır; özel bir ton dosyası istiyorsanız `android/app/src/main/res/raw/` altına ses ekleyip `sound` alanını o dosya adıyla göndermek gerekir.
 - **Android izinleri:** `POST_NOTIFICATIONS` (Android 13+ izin diyaloğu), `SCHEDULE_EXACT_ALARM` (tam zamanlı uyarı; kullanıcı cihaz ayarlarından kapatabilir), `RECEIVE_BOOT_COMPLETED`, `VIBRATE`.
 - **Gizlilik:** `android:allowBackup="false"` — ilaç verisi Android yedeğine/Drive'a çıkmaz, cihazda kalır. Uygulama verisi silinirse otomatik yedek geçmişi de silinir; kalıcı yedek için "Yedek indir" JSON'unu kullanın.
 - **Web davranışı:** Tarayıcıda çalışırken bu köprü devre dışıdır; in-app uyarı paneli ve (izin verilirse) Web Notification aynen kullanılır.
