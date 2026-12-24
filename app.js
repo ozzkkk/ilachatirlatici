@@ -6,7 +6,7 @@ const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:1, webImages:true, webProspectus:true};
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:1, webImages:true};
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
@@ -22,8 +22,7 @@ function normalizeSettings(raw) {
     sound: flag(value.sound, DEFAULT_SETTINGS.sound),
     vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
     textScale,
-    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages),
-    webProspectus: flag(value.webProspectus, DEFAULT_SETTINGS.webProspectus)
+    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages)
   };
 }
 function readSettings() {
@@ -51,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.7";
+const APP_BUILD = "2026.12.24.9";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -320,26 +319,45 @@ function activeMedicineAlerts() {
     }).filter(Boolean))
     .sort((a,b)=>a.days-b.days);
 }
-// ---- İlaç görselleri (Wikipedia) ----------------------------------------
-// İlaç adı Wikipedia'da aranır ve sayfa görseli ilaç adının sağında gösterilir.
-// Sonuçlar localStorage'da önbelleklenir (görsel 30 gün, sonuçsuz arama 7 gün).
-const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
+// ---- İlaç kutusu görseli -------------------------------------------------
+// Satırda ilaç adının sağında ilacın kutusunun fotoğrafı gösterilir.
+// Kaynak önceliği:
+//   1) Cihazdan eklenen fotoğraf (IndexedDB) — her zaman önce gelir, internetsiz çalışır.
+//   2) Wikipedia / Wikimedia Commons araması — yalnızca kutu/ürün fotoğrafına benzeyen
+//      görseller kabul edilir; kimyasal yapı (formül) görselleri elenir.
+const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v2";
+const LEGACY_IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
 const IMAGE_CACHE_LIMIT = 250;
 const IMAGE_TTL = 30 * 86400000;
 const IMAGE_MISS_TTL = 7 * 86400000;
-// Türkçe marka adlarını etken maddeye çevirerek Wikipedia isabetini artırır.
-const INGREDIENT_HINTS = {
-  parol:"Parasetamol", minoset:"Parasetamol", vermidon:"Parasetamol", calpol:"Parasetamol",
-  arveles:"Deksketoprofen", majezik:"Flurbiprofen", apranax:"Naproksen", nurofen:"İbuprofen",
-  brufen:"İbuprofen", dolven:"İbuprofen", voltaren:"Diklofenak", "aspirin":"Asetilsalisilik asit",
-  coraspin:"Asetilsalisilik asit", augmentin:"Amoksisilin", klavunat:"Amoksisilin",
-  flagyl:"Metronidazol", nexium:"Esomeprazol", lansor:"Lansoprazol", panto:"Pantoprazol",
-  pantpas:"Pantoprazol", beloc:"Metoprolol", concor:"Bisoprolol", norvasc:"Amlodipin",
-  delix:"Ramipril", coversyl:"Perindopril", glifor:"Metformin", forxiga:"Dapagliflozin",
-  eutirox:"Levotiroksin", levotiron:"Levotiroksin", progestan:"Progesteron",
-  duphaston:"Didrogesteron", crestor:"Rosuvastatin", lipitor:"Atorvastatin", zestat:"Simvastatin",
-  ventolin:"Salbutamol", seretide:"Salmeterol", symbicort:"Budesonid", singulair:"Montelukast"
-};
+const PHOTO_DB = "ilac-takip-foto-v1";
+const PHOTO_STORE = "foto";
+const PHOTO_LIMIT = 8 * 1024 * 1024;
+// Kutu/ürün fotoğrafına işaret eden dosya adı parçaları ve elenen görsel türleri.
+const PHOTO_HINTS = /(box|pack|package|packaging|packet|blister|carton|kutu|ambalaj|karton|tablet|kapsul|kapsül|capsule|pill|medicine|medicament|ilac|ilaç|drug|foto|photo|product)/i;
+const STRUCTURE_HINTS = /(structure|formula|formül|skeletal|skeleton|molecul|molekül|ball|stick|spacefill|conformer|isomer|chemical|kimyasal|pharmacophore|synthesis|pathway|reaction|diagram|schema|chart|logo|icon|map|\.svg)/i;
+// "Şğüöçı" gibi harfleri arama karşılaştırması için sadeleştirir.
+function foldText(value) {
+  return String(value || "")
+    .toLocaleLowerCase("tr")
+    .replace(/ı/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g")
+    .replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+// "Parol 500 mg Film Kaplı Tablet" → "Parol" (marka adı)
+function medicineBrand(name) {
+  const raw = String(name || "").trim();
+  const first = raw.split(/\s+/).filter(Boolean)[0] || "";
+  const brand = first.replace(/[^\p{L}\p{N}]/gu, "");
+  return brand.length >= 3 ? brand : raw;
+}
+// Kimyasal yapı/formül görselleri ile logoları eler; kutu fotoğrafı ise kabul eder.
+function isBoxPhoto(url) {
+  const text = String(url || "");
+  if (!text) return false;
+  if (STRUCTURE_HINTS.test(text)) return false;
+  return PHOTO_HINTS.test(text);
+}
 let imageCache = null;
 function readImageCache() {
   if (imageCache) return imageCache;
@@ -358,39 +376,68 @@ function persistImageCache() {
   }
   try { localStorage.setItem(IMAGE_CACHE_STORE, JSON.stringify(cache)); } catch (error) { console.warn("Görsel önbelleği yazılamadı:", error); }
 }
-// "Parol 500 mg Film Kaplı Tablet" → "Parasetamol"
-function medicineSearchName(name) {
-  const raw = String(name || "").trim();
-  const tokens = normalizeMedicineName(raw).split(" ").filter(Boolean);
-  if (tokens.length && INGREDIENT_HINTS[tokens[0]]) return INGREDIENT_HINTS[tokens[0]];
-  const cleaned = raw
-    .replace(/\b\d+([.,]\d+)?\s*(mg|mcg|g|ml|iu|%)\b/gi, " ")
-    .replace(/\b\d+([.,]\d+)?\b/g, " ")
-    .replace(/\b(film|kapl[ıi]|tablet(leri)?|tb|kaps[üu]l|ampul|flakon|[şs]urup|damla(s[ıi])?|krem|merhem|jel|sprey|toz|sa[şs]e|sol[üu]syon|g[öo]z|fort|sr|xr|mr|plus|mg|ml|iu)\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned || raw;
+// Eski sürüm etken madde sayfasının (kimyasal yapı) görselini önbelleğe almıştı; temizlenir.
+function dropLegacyImageCache() {
+  try { localStorage.removeItem(LEGACY_IMAGE_CACHE_STORE); } catch {}
 }
-async function fetchWikipediaThumb(lang, term) {
+async function fetchWikipediaBoxPhoto(lang, term, brand) {
   if (typeof fetch !== "function") return null;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 6000);
   try {
     const endpoint = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*"
-      + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=1"
-      + "&prop=pageimages&piprop=thumbnail&pithumbsize=256";
+      + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=3"
+      + "&prop=pageimages&piprop=thumbnail&pithumbsize=320";
     const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
     if (!response || !response.ok) return null;
     const data = await response.json();
     const pages = data && data.query && data.query.pages;
     if (!pages) return null;
+    const needle = foldText(brand);
     for (const page of Object.values(pages)) {
       const source = page && page.thumbnail && page.thumbnail.source;
-      if (typeof source === "string" && source) return source;
+      if (typeof source !== "string" || !source) continue;
+      // Yalnızca ilaç adıyla ilgili sayfalar ve kutu fotoğrafına benzeyen görseller kabul edilir.
+      if (needle && !foldText(page.title).includes(needle) && !foldText(source).includes(needle)) continue;
+      if (!isBoxPhoto(source)) continue;
+      return source;
     }
     return null;
   } catch (error) {
-    console.warn("İlaç görseli alınamadı:", error);
+    console.warn("İlaç kutusu görseli alınamadı:", error);
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+// Wikimedia Commons'ta ilaç kutusu fotoğrafı arar (dosya adı marka adını içermelidir).
+async function fetchCommonsBoxPhoto(brand) {
+  if (typeof fetch !== "function") return null;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 6000);
+  try {
+    const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
+      + "&generator=search&gsrnamespace=6&gsrlimit=8"
+      + "&gsrsearch=" + encodeURIComponent(brand + " medicine box photo")
+      + "&prop=imageinfo&iiprop=url&iiurlwidth=320";
+    const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
+    if (!response || !response.ok) return null;
+    const data = await response.json();
+    const pages = data && data.query && data.query.pages;
+    if (!pages) return null;
+    const needle = foldText(brand);
+    for (const page of Object.values(pages)) {
+      const info = page && Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
+      const url = info && (info.thumburl || info.url);
+      if (typeof url !== "string" || !url) continue;
+      const label = String(page.title || url);
+      if (needle && !foldText(label).includes(needle)) continue;
+      if (!isBoxPhoto(label)) continue;
+      return url;
+    }
+    return null;
+  } catch (error) {
+    console.warn("Commons'ta ilaç görseli alınamadı:", error);
     return null;
   } finally {
     window.clearTimeout(timer);
@@ -398,13 +445,14 @@ async function fetchWikipediaThumb(lang, term) {
 }
 async function requestMedicineImage(name) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
-  const term = medicineSearchName(name);
-  if (!term) return null;
+  const brand = medicineBrand(name);
+  if (!brand) return null;
   for (const lang of ["tr", "en"]) {
-    const url = await fetchWikipediaThumb(lang, term);
+    const term = brand + (lang === "tr" ? " ilaç" : " medicine");
+    const url = await fetchWikipediaBoxPhoto(lang, term, brand);
     if (url) return url;
   }
-  return null;
+  return fetchCommonsBoxPhoto(brand);
 }
 async function lookupMedicineImage(name) {
   if (!settings.webImages) return null;
@@ -420,251 +468,126 @@ async function lookupMedicineImage(name) {
   persistImageCache();
   return url || null;
 }
-// Görünür satırlar için görseli arka planda yükler; hata/eksik sonuçta yer tutucuyu kaldırır.
+// --- Cihazdaki kutu fotoğrafı (IndexedDB) ---
+function openPhotoDb() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) { reject(new Error("Bu ortamda fotoğraf deposu yok.")); return; }
+    const request = window.indexedDB.open(PHOTO_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Fotoğraf deposu açılamadı."));
+  });
+}
+async function putMedicinePhoto(id, file) {
+  const db = await openPhotoDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, "readwrite");
+    tx.objectStore(PHOTO_STORE).put({name:file.name, type:file.type, size:file.size, at:Date.now(), blob:file}, "foto:" + id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Fotoğraf kaydedilemedi."));
+  });
+  db.close();
+}
+async function getMedicinePhoto(id) {
+  if (!id) return null;
+  try {
+    const db = await openPhotoDb();
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, "readonly");
+      const request = tx.objectStore(PHOTO_STORE).get("foto:" + id);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("Fotoğraf okunamadı."));
+    });
+    db.close();
+    return value && value.blob ? value : null;
+  } catch (error) {
+    console.warn("Kayıtlı fotoğraf okunamadı:", error);
+    return null;
+  }
+}
+async function deleteMedicinePhoto(id) {
+  const db = await openPhotoDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, "readwrite");
+    tx.objectStore(PHOTO_STORE).delete("foto:" + id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Fotoğraf silinemedi."));
+  });
+  db.close();
+}
+// Boş görsel alanı: dokununca fotoğraf seçme penceresi açılır.
+const THUMB_PLACEHOLDER = '<span class="thumb-plus" aria-hidden="true">＋</span>';
+function resetThumb(holder) {
+  if (!holder) return;
+  holder.innerHTML = THUMB_PLACEHOLDER;
+  holder.disabled = false;
+  holder.classList.remove("has-image");
+  holder.setAttribute("aria-label", "Kutu fotoğrafı ekle");
+  holder.setAttribute("title", "Kutu fotoğrafı ekle");
+}
+const photoUrls = new Map();
+// Her çizimde IndexedDB'yi yeniden açmamak için fotoğraflar bellekte tutulur.
+const photoBlobs = new Map();
+async function cachedMedicinePhoto(id) {
+  if (!id) return null;
+  if (photoBlobs.has(id)) return photoBlobs.get(id);
+  const value = await getMedicinePhoto(id);
+  photoBlobs.set(id, value);
+  return value;
+}
+function clearPhotoUrl(id) {
+  const url = photoUrls.get(id);
+  if (!url) return;
+  photoUrls.delete(id);
+  try { URL.revokeObjectURL(url); } catch {}
+}
+// Yer tutucuya kutu fotoğrafını yerleştirir (blob → cihazdaki fotoğraf, url → webden gelen görsel).
+function mountThumb(holder, id, {blob, url} = {}) {
+  if (!holder) return;
+  clearPhotoUrl(id);
+  let src = url || "";
+  if (blob) {
+    if (typeof URL.createObjectURL !== "function") return;
+    src = URL.createObjectURL(blob);
+    photoUrls.set(id, src);
+  }
+  if (!src) return;
+  holder.innerHTML = "";
+  holder.classList.add("has-image");
+  holder.disabled = true;
+  holder.setAttribute("aria-label", "Kutu fotoğrafı");
+  holder.removeAttribute("title");
+  const image = document.createElement("img");
+  image.className = "medicine-image";
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  if (!blob) image.referrerPolicy = "no-referrer";
+  image.src = src;
+  image.addEventListener("error", () => { resetThumb(holder); });
+  holder.append(image);
+}
+// Görünür satırlar için görseli arka planda yükler: önce cihazdaki fotoğraf, sonra web araması.
 async function loadMedicineImages(entries) {
-  if (!settings.webImages) return;
   await Promise.all(entries.map(async entry => {
     const holder = entry && entry.holder;
     if (!holder || !holder.isConnected) return;
+    const stored = entry.id ? await cachedMedicinePhoto(entry.id) : null;
+    if (!holder.isConnected) return;
+    if (stored && stored.blob) {
+      mountThumb(holder, entry.id, {blob: stored.blob});
+      if (entry.removeButton) entry.removeButton.classList.remove("hidden");
+      return;
+    }
+    if (!settings.webImages) return;
     const url = await lookupMedicineImage(entry.name);
     if (!holder.isConnected) return;
-    if (!url) { holder.remove(); return; }
-    const image = document.createElement("img");
-    image.className = "medicine-image";
-    image.alt = "";
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.referrerPolicy = "no-referrer";
-    image.src = url;
-    image.addEventListener("error", () => { image.remove(); holder.remove(); });
-    holder.append(image);
+    if (!url) return;
+    mountThumb(holder, entry.id, {url});
   }));
-}
-// ---- Prospektüs okuyucusu ------------------------------------------------
-// İki kaynak: (1) cihaza eklenen resmî PDF (IndexedDB + PDF.js), (2) Wikipedia özeti.
-// Özet bilgilendirme amaçlıdır; resmî kullanma talimatı yerine geçmez.
-const PROSPEKTUS_CACHE_STORE = "ilac-takip-prospektus-cache-v1";
-const PROSPEKTUS_TTL = 30 * 86400000;
-const PROSPEKTUS_CACHE_LIMIT = 40;
-const PROSPEKTUS_TEXT_LIMIT = 12000;
-const FILE_DB = "ilac-takip-dosya-v1";
-const FILE_STORE = "dosyalar";
-let prospektusMedicine = null, prospektusPdf = null, prospektusPage = 1, prospektusPageCount = 0;
-
-function readProspektusCache() {
-  try {
-    const value = JSON.parse(localStorage.getItem(PROSPEKTUS_CACHE_STORE) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  } catch { return {}; }
-}
-function writeProspektusCache(key, entry) {
-  const cache = readProspektusCache();
-  cache[key] = entry;
-  const keys = Object.keys(cache);
-  if (keys.length > PROSPEKTUS_CACHE_LIMIT) {
-    keys.sort((a, b) => Number(cache[a].at || 0) - Number(cache[b].at || 0));
-    for (const stale of keys.slice(0, keys.length - PROSPEKTUS_CACHE_LIMIT)) delete cache[stale];
-  }
-  try { localStorage.setItem(PROSPEKTUS_CACHE_STORE, JSON.stringify(cache)); }
-  catch (error) { console.warn("Prospektüs önbelleği yazılamadı:", error); }
-}
-async function fetchProspektusSummary(name) {
-  if (!settings.webProspectus || typeof fetch !== "function") return null;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
-  const key = normalizeMedicineName(name);
-  if (!key) return null;
-  const cache = readProspektusCache();
-  const cached = cache[key];
-  if (cached && Date.now() - Number(cached.at || 0) < PROSPEKTUS_TTL) return cached;
-  const term = medicineSearchName(name);
-  for (const lang of ["tr", "en"]) {
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = window.setTimeout(() => { if (controller) controller.abort(); }, 8000);
-    try {
-      const endpoint = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*"
-        + "&generator=search&gsrsearch=" + encodeURIComponent(term) + "&gsrlimit=1"
-        + "&prop=extracts&explaintext=1&exsectionformat=wiki&exlimit=1";
-      const response = await fetch(endpoint, {credentials:"omit", signal:controller ? controller.signal : undefined});
-      if (!response || !response.ok) continue;
-      const data = await response.json();
-      const pages = data && data.query && data.query.pages;
-      if (!pages) continue;
-      for (const page of Object.values(pages)) {
-        const extract = page && typeof page.extract === "string" ? page.extract.trim() : "";
-        if (!extract) continue;
-        const entry = {
-          title: String(page.title || term),
-          lang,
-          text: extract.slice(0, PROSPEKTUS_TEXT_LIMIT),
-          truncated: extract.length > PROSPEKTUS_TEXT_LIMIT,
-          at: Date.now()
-        };
-        writeProspektusCache(key, entry);
-        return entry;
-      }
-    } catch (error) {
-      console.warn("Prospektüs özeti alınamadı:", error);
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  writeProspektusCache(key, {title:"", lang:"", text:"", at:Date.now()});
-  return null;
-}
-function renderProspektusText(entry) {
-  const container = $("prospektusText");
-  container.innerHTML = "";
-  if (!entry || !entry.text) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
-    empty.textContent = settings.webProspectus
-      ? "Bu ilaç için web özeti bulunamadı. Resmî kullanma talimatını aşağıdaki bağlantıdan açabilir veya PDF olarak cihaza ekleyebilirsiniz."
-      : "Web özeti ayarlardan kapalı. Resmî kaynak bağlantısını kullanabilir veya PDF ekleyebilirsiniz.";
-    container.append(empty);
-    $("prospektusSource").textContent = "";
-    return;
-  }
-  const lines = entry.text.split(/\r?\n/);
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    const heading = line.match(/^=+\s*(.+?)\s*=+$/);
-    if (heading) {
-      const h = document.createElement("h3");
-      h.textContent = heading[1];
-      container.append(h);
-    } else {
-      const p = document.createElement("p");
-      p.textContent = line;
-      container.append(p);
-    }
-  }
-  if (entry.truncated) {
-    const note = document.createElement("p");
-    note.className = "hint";
-    note.textContent = "Özet kısaltıldı; tamamı için resmî kaynağı kullanın.";
-    container.append(note);
-  }
-  $("prospektusSource").textContent = (entry.lang === "en" ? "İngilizce Wikipedia" : "Wikipedia")
-    + " özeti — " + (entry.title || "") + ". Resmî kullanma talimatı değildir.";
-}
-function renderProspektusBody(entry) {
-  $("prospektusLoading").classList.add("hidden");
-  renderProspektusText(entry);
-}
-// --- Cihazdaki PDF (IndexedDB) ---
-function openFileDb() {
-  return new Promise((resolve, reject) => {
-    if (!("indexedDB" in window)) { reject(new Error("Bu ortamda dosya deposu yok.")); return; }
-    const request = window.indexedDB.open(FILE_DB, 1);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE);
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Dosya deposu açılamadı."));
-  });
-}
-async function putProspektusFile(id, file) {
-  const db = await openFileDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(FILE_STORE, "readwrite");
-    tx.objectStore(FILE_STORE).put({name:file.name, type:file.type, size:file.size, at:Date.now(), blob:file}, "prospektus:" + id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error("PDF kaydedilemedi."));
-  });
-  db.close();
-}
-async function getProspektusFile(id) {
-  const db = await openFileDb();
-  const value = await new Promise((resolve, reject) => {
-    const tx = db.transaction(FILE_STORE, "readonly");
-    const request = tx.objectStore(FILE_STORE).get("prospektus:" + id);
-    request.onsuccess = () => resolve(request.result || null);
-    request.onerror = () => reject(request.error || new Error("PDF okunamadı."));
-  });
-  db.close();
-  return value;
-}
-async function deleteProspektusFile(id) {
-  const db = await openFileDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(FILE_STORE, "readwrite");
-    tx.objectStore(FILE_STORE).delete("prospektus:" + id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error("PDF silinemedi."));
-  });
-  db.close();
-}
-async function drawProspektusPage() {
-  const canvas = $("prospektusCanvas");
-  if (!prospektusPdf || !canvas) return;
-  const page = await prospektusPdf.getPage(prospektusPage);
-  const base = page.getViewport({scale:1});
-  const available = Math.max(260, canvas.parentElement.clientWidth || 320);
-  const viewport = page.getViewport({scale: Math.min(2, available / base.width)});
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
-  $("prospektusPageInfo").textContent = prospektusPage + " / " + prospektusPageCount;
-  $("pdfPrev").disabled = prospektusPage <= 1;
-  $("pdfNext").disabled = prospektusPage >= prospektusPageCount;
-}
-async function showProspektusPdf(file) {
-  if (!window.pdfjsLib) {
-    $("status").textContent = "PDF okuyucu yüklenemedi; internet bağlantısını kontrol edin.";
-    return false;
-  }
-  try {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    const data = file instanceof Blob ? await file.arrayBuffer() : file;
-    prospektusPdf = await pdfjsLib.getDocument({data}).promise;
-    prospektusPageCount = prospektusPdf.numPages;
-    prospektusPage = 1;
-    $("prospektusAttach").classList.remove("hidden");
-    $("prospektusText").classList.add("hidden");
-    await drawProspektusPage();
-    return true;
-  } catch (error) {
-    console.warn("PDF gösterilemedi:", error);
-    $("status").textContent = "PDF açılamadı: " + (error.message || error);
-    return false;
-  }
-}
-function resetProspektusPdf() {
-  if (prospektusPdf) { try { prospektusPdf.destroy(); } catch {} }
-  prospektusPdf = null; prospektusPage = 1; prospektusPageCount = 0;
-  $("prospektusAttach").classList.add("hidden");
-  $("prospektusText").classList.remove("hidden");
-  const canvas = $("prospektusCanvas");
-  if (canvas) { canvas.width = 0; canvas.height = 0; }
-  $("prospektusPageInfo").textContent = "";
-}
-async function openProspektus(id) {
-  const medicine = medicines.find(item => item.id === id);
-  if (!medicine) return;
-  prospektusMedicine = medicine;
-  const dialog = $("prospektusDialog");
-  resetProspektusPdf();
-  $("prospektusTitle").textContent = "Prospektüs — " + medicine.name;
-  $("prospektusMedicine").textContent = "Bu ekran bilgilendirme amaçlıdır; doz ve tedavi için hekiminize veya eczacınıza danışın.";
-  $("prospektusText").innerHTML = "";
-  $("prospektusLoading").classList.remove("hidden");
-  $("prospektusRemove").classList.add("hidden");
-  $("prospektusOfficial").dataset.query = medicine.name;
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  try {
-    const stored = await getProspektusFile(medicine.id);
-    if (stored && stored.blob) {
-      $("prospektusRemove").classList.remove("hidden");
-      const shown = await showProspektusPdf(stored.blob);
-      if (shown) { $("prospektusLoading").classList.add("hidden"); return; }
-    }
-  } catch (error) {
-    console.warn("Kayıtlı prospektüs okunamadı:", error);
-  }
-  const entry = await fetchProspektusSummary(medicine.name);
-  if (prospektusMedicine && prospektusMedicine.id === medicine.id) renderProspektusBody(entry);
 }
 
 // ---- Yerel bildirimler (Capacitor/Android) -------------------------------
@@ -874,7 +797,7 @@ function render() {
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row";
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button>'+(settings.webImages?'<span class="medicine-thumb" aria-hidden="true"></span>':'')+'</div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-full-name"><span>İlaç adı (tam)</span><strong>'+esc(m.name)+'</strong></div><div class="medicine-actions"><button type="button" class="prospektus secondary">Prospektüs</button><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'">İlaç Adı　'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="Kutu fotoğrafı ekle" title="Kutu fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div></div><button type="button" class="expand" aria-label="İlaç ayrıntıları" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div><span>Mevcut ilaç miktarı</span><strong>'+esc(m.stock??0)+'</strong></div><div><span>Günlük kullanım miktarı</span><strong>'+esc(m.dailyUse??0)+'</strong></div><div><span>Stok tahmini</span><strong>'+(actual?fmt(actual):"Hesaplanamadı")+'</strong></div><div class="medicine-photo"><span>Kutu fotoğrafı</span><span class="photo-actions"><label class="secondary file-button">Fotoğraf ekle<input type="file" accept="image/*" class="medicine-photo-input"></label><button type="button" class="photo-remove secondary hidden">Kaldır</button></span></div><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -891,7 +814,40 @@ function render() {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
-    row.querySelector(".prospektus").addEventListener("click", () => openProspektus(m.id));
+    const photoInput = row.querySelector(".medicine-photo-input");
+    const photoRemove = row.querySelector(".photo-remove");
+    photoInput.addEventListener("change", async event => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (!/^image\//.test(file.type || "")) {
+        $("status").textContent = "Kutu fotoğrafı için yalnızca resim dosyası seçebilirsiniz.";
+        return;
+      }
+      if (file.size > PHOTO_LIMIT) {
+        $("status").textContent = "Fotoğraf " + Math.round(PHOTO_LIMIT / 1048576) + " MB sınırını aşıyor.";
+        return;
+      }
+      try {
+        await putMedicinePhoto(m.id, file);
+        photoBlobs.set(m.id, {name: file.name, type: file.type, size: file.size, at: Date.now(), blob: file});
+        mountThumb(row.querySelector(".medicine-thumb"), m.id, {blob: file});
+        photoRemove.classList.remove("hidden");
+        $("status").textContent = m.name + " için kutu fotoğrafı bu cihaza kaydedildi.";
+      } catch (error) {
+        console.warn("Fotoğraf kaydedilemedi:", error);
+        $("status").textContent = "Fotoğraf kaydedilemedi: " + (error.message || error);
+      }
+    });
+    photoRemove.addEventListener("click", async () => {
+      try { await deleteMedicinePhoto(m.id); }
+      catch (error) { console.warn("Fotoğraf silinemedi:", error); }
+      photoBlobs.set(m.id, null);
+      clearPhotoUrl(m.id);
+      resetThumb(row.querySelector(".medicine-thumb"));
+      photoRemove.classList.add("hidden");
+      $("status").textContent = "Kutu fotoğrafı silindi.";
+    });
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
     if (showingArchive) {
       row.querySelector(".restore").addEventListener("click", () => {
@@ -908,7 +864,15 @@ function render() {
     }
     root.append(row);
     const holder = row.querySelector(".medicine-thumb");
-    if (holder) thumbs.push({name:m.name, holder});
+    if (holder) {
+      // Boş alana dokununca fotoğraf ekleme seçeneği açılır; satır genişlemez.
+      holder.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!holder.disabled) photoInput.click();
+      });
+      if (photoRemove.classList.contains("hidden")) resetThumb(holder);
+      thumbs.push({id:m.id, name:m.name, holder, removeButton:photoRemove});
+    }
   });
   if (thumbs.length) loadMedicineImages(thumbs);
 }
@@ -1281,7 +1245,6 @@ function renderSettingsDialog() {
   if(!enabled||!days||!source||!sound||!vibrate)return;
   $("settingTextScale").value=String(settings.textScale);
   $("settingImages").checked=settings.webImages;
-  $("settingProspectus").checked=settings.webProspectus;
   enabled.checked=settings.notificationsEnabled;
   days.value=String(settings.daysBefore);
   source.value=settings.dateSource;
@@ -1367,15 +1330,13 @@ $("applySettings").addEventListener("click", () => {
     sound:$("settingSound").checked,
     vibrate:$("settingVibrate").checked,
     textScale:Number($("settingTextScale").value),
-    webImages:$("settingImages").checked,
-    webProspectus:$("settingProspectus").checked
+    webImages:$("settingImages").checked
   });
   persistSettings();
   applyTextScale();
   renderSettingsDialog();
   $("settingsDialog").close();
-  // Görsel ayarı değiştiyse yer tutucuları temizle; açıldıysa yeniden yüklenir.
-  if(previousImages!==settings.webImages) document.querySelectorAll(".medicine-thumb").forEach(el=>el.remove());
+  // Görsel ayarı değiştiyse satırlar yeniden çizilir; görseller yeniden yüklenir.
   render();
   checkMedicineAlerts();
   syncNativeNotifications(true);
@@ -1387,62 +1348,6 @@ $("settingsDialog").addEventListener("click", event => {
   if (event.target === $("settingsDialog")) $("settingsDialog").close();
 });
 
-// ---- Prospektüs okuyucusu ekranı ----------------------------------------
-$("prospektusDialog").addEventListener("click", event => {
-  if (event.target === $("prospektusDialog")) $("prospektusDialog").close();
-});
-$("closeProspektus").addEventListener("click", () => $("prospektusDialog").close());
-$("prospektusOfficial").addEventListener("click", event => {
-  const query = (event.currentTarget.dataset.query || "").trim();
-  if (!query) return;
-  const url = "https://www.google.com/search?q=" + encodeURIComponent(query + " kullanma talimatı pdf titck");
-  window.open(url, "_blank", "noopener");
-});
-$("pdfPrev").addEventListener("click", async () => {
-  if (!prospektusPdf || prospektusPage <= 1) return;
-  prospektusPage -= 1; await drawProspektusPage();
-});
-$("pdfNext").addEventListener("click", async () => {
-  if (!prospektusPdf || prospektusPage >= prospektusPageCount) return;
-  prospektusPage += 1; await drawProspektusPage();
-});
-$("prospektusFile").addEventListener("change", async event => {
-  const file = event.target.files && event.target.files[0];
-  event.target.value = "";
-  if (!file || !prospektusMedicine) return;
-  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-    $("status").textContent = "Yalnızca PDF ekleyebilirsiniz.";
-    return;
-  }
-  if (file.size > 25 * 1024 * 1024) {
-    $("status").textContent = "PDF 25 MB sınırını aşıyor.";
-    return;
-  }
-  try {
-    await putProspektusFile(prospektusMedicine.id, file);
-    $("prospektusRemove").classList.remove("hidden");
-    $("prospektusLoading").classList.add("hidden");
-    await showProspektusPdf(file);
-    $("status").textContent = "Prospektüs PDF'i bu cihaza kaydedildi.";
-  } catch (error) {
-    console.warn("PDF kaydedilemedi:", error);
-    $("status").textContent = "PDF kaydedilemedi: " + (error.message || error);
-  }
-});
-$("prospektusRemove").addEventListener("click", async () => {
-  if (!prospektusMedicine) return;
-  if (!window.confirm("Bu ilacın kayıtlı PDF prospektüsü silinsin mi?")) return;
-  try {
-    await deleteProspektusFile(prospektusMedicine.id);
-    resetProspektusPdf();
-    $("prospektusRemove").classList.add("hidden");
-    $("status").textContent = "Kayıtlı prospektüs silindi.";
-    const entry = await fetchProspektusSummary(prospektusMedicine.name);
-    renderProspektusBody(entry);
-  } catch (error) {
-    $("status").textContent = "PDF silinemedi: " + (error.message || error);
-  }
-});
 $("pasteImage").addEventListener("click",async()=>{
   hideAddMenu();
   try{
@@ -1502,11 +1407,8 @@ window.addEventListener("storage", event => {
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
 applyTextScale();
-// Dosya deposu (IndexedDB) yoksa PDF ekleme seçeneği gösterilmez.
-if (!("indexedDB" in window)) {
-  const fileLabel = $("prospektusFile") && $("prospektusFile").closest("label");
-  if (fileLabel) fileLabel.classList.add("hidden");
-}
+// Eski sürümün kimyasal yapı görseli önbelleği artık kullanılmıyor.
+dropLegacyImageCache();
 checkAppBuildNotice();
 reconcileStock();
 // Mevcut veri için de bir başlangıç kopyası olsun (aynı içerik tekrar eklenmez).

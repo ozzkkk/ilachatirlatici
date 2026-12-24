@@ -116,31 +116,23 @@ footer{font-size:calc(12px * var(--text-scale))}
   .medicine-meta{font-size:calc(14px * var(--text-scale))}
 }
 
-/* İlaç adı + webden gelen görsel */
+/* İlaç adı + ilaç kutusunun fotoğrafı */
 .medicine-title-line{display:flex;align-items:flex-start;gap:10px}
 .medicine-title-line .medicine-title{flex:1 1 auto;min-width:0;margin:0 0 10px}
-.medicine-thumb{flex:0 0 auto;width:52px;height:52px;border-radius:10px;overflow:hidden;background:#f1f3f5;border:1px solid #e4e6e8;display:flex;align-items:center;justify-content:center}
-.medicine-thumb:empty{display:none}
-.medicine-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.medicine-full-name{grid-column:1/-1}
-.medicine-full-name strong{overflow-wrap:anywhere;word-break:break-word;user-select:text;-webkit-user-select:text;line-height:1.35}
+/* Boşken dokunulabilir "＋" alanı; fotoğraf gelince aynı alanda görsel görünür. */
+.medicine-thumb{flex:0 0 auto;width:52px;height:52px;padding:0;border-radius:10px;overflow:hidden;background:#f7f8fa;border:1px dashed #c2c8ce;display:flex;align-items:center;justify-content:center;color:#8b9298;font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
+.medicine-thumb:hover{background:#eef1f4;border-color:#9aa3ab}
+.medicine-thumb:focus-visible{outline:2px solid #16845d;outline-offset:2px}
+.medicine-thumb.has-image{cursor:default;background:#fff;border:1px solid #e4e6e8}
+.medicine-thumb:disabled{cursor:default}
+.thumb-plus{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+/* Kutu fotoğrafı kırpılmaz; kutunun tamamı görünsün. */
+.medicine-thumb img{width:100%;height:100%;object-fit:contain;display:block}
 
-/* Prospektüs okuyucusu */
-.prospektus-dialog{width:min(96vw,720px);max-height:92vh;display:flex;flex-direction:column;gap:8px}
-.prospektus-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.prospektus-head h2{margin:0;font-size:calc(19px * var(--text-scale));line-height:1.3;overflow-wrap:anywhere}
-.prospektus-head .secondary{flex:0 0 auto}
-.prospektus-dialog .hint{margin:2px 0}
-.prospektus-text{flex:1 1 auto;min-height:180px;max-height:56vh;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc;font-size:calc(15px * var(--text-scale));line-height:1.55;color:#2b2b2b}
-.prospektus-text:focus-visible{outline:2px solid #16845d;outline-offset:2px}
-.prospektus-text p{margin:0 0 10px}
-.prospektus-text h3{margin:14px 0 6px;font-size:calc(16px * var(--text-scale));color:#176b52}
-.prospektus-text h3:first-child{margin-top:0}
-.prospektus-loading{margin:0}
-.prospektus-attach{display:flex;flex-direction:column;gap:8px}
-.prospektus-pdf-nav{display:flex;align-items:center;justify-content:center;gap:14px;font-size:calc(14px * var(--text-scale));color:#555}
-.prospektus-pdf-nav button{min-width:44px;padding:8px 10px;font-size:18px;line-height:1}
-.prospektus-canvas{max-width:100%;height:auto;border:1px solid #ddd;border-radius:8px;background:#fff;align-self:center}
-.prospektus-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:2px}
+/* Kutu fotoğrafı ekleme/kaldırma (satır ayrıntısında) */
+.medicine-photo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.medicine-photo .photo-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.medicine-photo .file-button{font-size:calc(13px * var(--text-scale));padding:6px 10px;border:1px solid #d5d8dc;border-radius:8px;background:#fff;color:#2b2b2b}
+.medicine-photo .photo-remove{font-size:calc(13px * var(--text-scale));padding:6px 10px}
 .file-button{display:inline-flex;align-items:center;cursor:pointer}
 .file-button input{display:none}
