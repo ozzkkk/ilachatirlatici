@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   apk:
@@ -41,7 +40,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
-      - name: Gradle başarısızsa hatayı PR'a yaz
+      - name: Gradle özeti (hata durumunda)
         if: failure()
         run: |
           {
@@ -50,10 +49,7 @@ jobs:
             grep -m1 -A 40 "What went wrong" gradle-build.log || true
             grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
             echo '```'
-          } > failure.md
-          gh pr comment 10 --body-file failure.md || gh issue comment 1 --body-file failure.md
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: ilac-takip-debug-apk
