@@ -18,7 +18,8 @@ const FIXED = new Date(2026, 11, 24, 12, 0).getTime();
 
 const reminder = overrides => ({
   id: "r1", kind: "medicine", title: "", medicineId: "m1", repeat: "daily", time: "09:00",
-  weekday: 4, dayOfMonth: 1, startDate: "2026-12-01", endDate: "", enabled: true, ...overrides
+  weekday: 4, dayOfMonth: 1, startDate: "2026-12-01", endDate: "", enabled: true,
+  createdAt: new Date(2026, 11, 20, 8, 0).getTime(), ...overrides
 });
 const logKey = (id, at) => id + "|" + at;
 const logOf = app => JSON.parse(app.window.localStorage.getItem(REMINDER_LOG_STORE) || "{}");

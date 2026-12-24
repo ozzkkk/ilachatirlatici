@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.10";
+const APP_BUILD = "2026.12.24.11";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -614,6 +614,8 @@ function notificationIdFor(key) {
   return hash || 1;
 }
 async function syncNativeNotifications(force = false) {
+  // Tam ekran alarmlar ayrı bir köprüyle planlanır; her senkronda tazelenir.
+  syncFullScreenAlarms(force);
   const plugin = nativeNotificationsPlugin();
   if (!plugin) return 0;
   if (!force && (nativeSyncRunning || Date.now() - nativeSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
@@ -649,7 +651,8 @@ async function syncNativeNotifications(force = false) {
         }
       }
     }
-    if (settings.notificationsEnabled) {
+    // Kilit ekranı alarmı varsa hatırlatıcılar orada çalar; burada ikinci kez planlanmaz.
+    if (settings.notificationsEnabled && !fullScreenAlarmPlugin()) {
       notifications.push(...reminderNotificationsForNative(new Date(), new Date(Date.now() + 7 * 86400000)));
     }
     if (notifications.length) await plugin.schedule({notifications});
@@ -913,7 +916,9 @@ function missedMedicineDoses(now = new Date()) {
   const missed = [];
   for (const reminder of reminders) {
     if (!reminder.enabled || reminder.kind !== "medicine") continue;
-    const list = occurrencesBetween(reminder, from, now);
+    // Hatırlatıcı oluşturulmadan önceki dozlar "kullanılmadı" sayılmaz.
+    const created = Number(reminder.createdAt || 0);
+    const list = occurrencesBetween(reminder, from, now).filter(at => at.getTime() >= created);
     if (!list.length) continue;
     const at = list[list.length - 1];
     const entry = log[reminderLogKey(reminder.id, at)];
@@ -1192,6 +1197,8 @@ function dismissAlarm() {
 }
 // Zamanı gelen alarmı açar; 4 erteleme bittiyse hatırlatıcıyı tamamen kapatır.
 function checkReminders() {
+  // APK'da tam ekran alarm penceresi (Kotlin) çalar; uygulama içi pencere açılmaz.
+  if (fullScreenAlarmPlugin()) { renderReminderBanner(); return; }
   if (alarmCurrent) return;
   const dialog = $("alarmDialog");
   if (dialog && dialog.open) return;
@@ -1218,28 +1225,129 @@ function checkReminders() {
   }
   openAlarm(candidate.reminder, candidate.at, candidate.entry);
 }
-// Yerel bildirimler için yakın dönem alarmları (uygulama kapalıyken çalsın).
-function reminderNotificationsForNative(from, to) {
+// Yakın dönemde çalması gereken alarmlar (planlı zamanlar + sürmekte olan ertelemeler).
+function reminderAlarmSchedule(from, to) {
   const log = readReminderLog();
   const out = [];
+  const seen = new Set();
+  const push = (reminder, ringAt, occurrence, snooze) => {
+    if (ringAt.getTime() <= Date.now()) return;
+    const key = reminder.id + "|" + occurrenceKey(occurrence) + "@" + ringAt.getTime();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({reminder, at: ringAt, occurrence, snooze: Number(snooze || 0)});
+  };
   for (const reminder of reminders) {
     if (!reminder.enabled) continue;
     for (const at of occurrencesBetween(reminder, from, to)) {
-      if (at.getTime() <= Date.now()) continue;
       const entry = log[reminderLogKey(reminder.id, at)];
       if (entry && TERMINAL_STATES.includes(entry.state)) continue;
-      out.push({
-        id: notificationIdFor("reminder|" + reminder.id + "|" + occurrenceKey(at)),
-        title: reminderAlarmTitle(reminder),
-        body: reminderDisplayName(reminder) + " · " + timeLabel(at) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
-        schedule: {at, allowWhileIdle: true},
-        silent: !settings.sound,
-        extra: {reminderId: reminder.id, occurrenceKey: occurrenceKey(at)}
-      });
-      if (out.length >= 48) return out;
+      // Ertelenen doz aşağıdaki döngüde kendi zamanıyla eklenir.
+      if (entry && entry.state === "snoozed" && entry.nextAt) continue;
+      push(reminder, at, at, 0);
     }
   }
-  return out;
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || entry.state !== "snoozed" || !entry.nextAt) continue;
+    const next = new Date(Number(entry.nextAt));
+    if (next < from || next > to) continue;
+    const [reminderId, occurrence] = String(key).split("|");
+    const reminder = reminders.find(item => item.id === reminderId);
+    const occurrenceAt = parseOccurrenceKey(occurrence);
+    if (!reminder || !reminder.enabled || !occurrenceAt) continue;
+    push(reminder, next, occurrenceAt, entry.snooze);
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 48);
+}
+// Yerel bildirimler (tam ekran alarm eklentisi olmayan ortamlar için).
+function reminderNotificationsForNative(from, to) {
+  return reminderAlarmSchedule(from, to).map(item => ({
+    id: notificationIdFor("reminder|" + item.reminder.id + "|" + occurrenceKey(item.occurrence)),
+    title: reminderAlarmTitle(item.reminder),
+    body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
+    schedule: {at: item.at, allowWhileIdle: true},
+    silent: !settings.sound,
+    extra: {reminderId: item.reminder.id, occurrenceKey: occurrenceKey(item.occurrence)}
+  }));
+}
+// ---- Tam ekran alarm (özel Android Kotlin servisi) ----------------------
+// APK'da kilit ekranı üzerinde açılan alarm penceresi; uygulama kapalıyken de çalar.
+function fullScreenAlarmPlugin() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || typeof capacitor.isNativePlatform !== "function" || !capacitor.isNativePlatform()) return null;
+  const plugin = capacitor.Plugins && capacitor.Plugins.FullScreenAlarm;
+  return plugin && typeof plugin.schedule === "function" ? plugin : null;
+}
+let fullAlarmSyncAt = 0, fullAlarmSyncRunning = false;
+async function syncFullScreenAlarms(force = false) {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin) return 0;
+  if (!force && (fullAlarmSyncRunning || Date.now() - fullAlarmSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
+  fullAlarmSyncRunning = true;
+  try {
+    const schedule = settings.notificationsEnabled ? reminderAlarmSchedule(new Date(), new Date(Date.now() + 7 * 86400000)) : [];
+    const alarms = schedule.map(item => ({
+      // Aynı dozun ertelemeleri aynı kimliği kullanır; zamanı "at" belirler.
+      id: item.reminder.id + "|" + occurrenceKey(item.occurrence),
+      at: item.at.getTime(),
+      title: reminderAlarmTitle(item.reminder),
+      body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence),
+      sound: settings.sound,
+      vibrate: settings.vibrate,
+      snooze: item.snooze,
+      doneLabel: item.reminder.kind === "appointment" ? "Tamam" : "Kullandım"
+    }));
+    try { await plugin.cancelAll(); } catch (error) { console.warn("Eski tam ekran alarmlar temizlenemedi:", error); }
+    if (!alarms.length) { fullAlarmSyncAt = Date.now(); return 0; }
+    const result = await plugin.schedule({alarms});
+    fullAlarmSyncAt = Date.now();
+    return result && Number.isFinite(Number(result.count)) ? Number(result.count) : alarms.length;
+  } catch (error) {
+    console.warn("Tam ekran alarmlar planlanamadı:", error);
+    return 0;
+  } finally {
+    fullAlarmSyncRunning = false;
+  }
+}
+// Alarm penceresinde verilen kararları (Kullandım / 5 dk ertele / Kapat) kayda işler.
+let consumingAlarmActions = false;
+async function consumeNativeAlarmActions() {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.consumeActions !== "function" || consumingAlarmActions) return 0;
+  consumingAlarmActions = true;
+  try {
+    const result = await plugin.consumeActions();
+    const actions = result && Array.isArray(result.actions) ? result.actions : [];
+    if (!actions.length) return 0;
+    const log = readReminderLog();
+    let changed = 0;
+    for (const action of actions) {
+      const [reminderId, occurrence] = String(action && action.id || "").split("|");
+      const at = parseOccurrenceKey(occurrence);
+      if (!reminderId || !at) continue;
+      const key = reminderLogKey(reminderId, at);
+      const previous = log[key] || {};
+      const snooze = Number(previous.snooze || 0);
+      const base = {due: at.toISOString(), at: Date.now()};
+      if (action.action === "taken") log[key] = {state:"taken", snooze, ...base};
+      else if (action.action === "missed") log[key] = {state:"missed", snooze: Math.max(SNOOZE_LIMIT, snooze), ...base};
+      else if (action.action === "snoozed") log[key] = {state:"snoozed", snooze: Math.min(SNOOZE_LIMIT, snooze + 1), nextAt: Date.now() + SNOOZE_MINUTES * 60000, ...base};
+      else log[key] = {state:"skipped", snooze, ...base};
+      changed++;
+    }
+    if (!changed) return 0;
+    writeReminderLog(log);
+    renderReminderBanner();
+    renderReminderList();
+    syncFullScreenAlarms(true);
+    $("status").textContent = "Alarm yanıtı kaydedildi.";
+    return changed;
+  } catch (error) {
+    console.warn("Alarm yanıtları okunamadı:", error);
+    return 0;
+  } finally {
+    consumingAlarmActions = false;
+  }
 }
 // Webdeki (Commons) sonuçlar arasından seçilen fotoğraf, ilaç kimliğine bağlanır.
 function readWebPhotos() {
@@ -2068,6 +2176,7 @@ applyTextScale();
 reminders = readReminders();
 renderReminderBanner();
 bindReminderNotificationAction();
+consumeNativeAlarmActions().then(() => syncFullScreenAlarms(true));
 // Eski sürümün kimyasal yapı görseli önbelleği artık kullanılmıyor.
 dropLegacyImageCache();
 checkAppBuildNotice();
@@ -2081,8 +2190,8 @@ initNotificationDialog();
 checkMedicineAlerts();
 syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();checkReminders();}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
-window.setInterval(checkReminders,REMINDER_CHECK_INTERVAL);
+window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);
 })();

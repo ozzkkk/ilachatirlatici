@@ -1,0 +1,200 @@
+package com.ozzkkk.ilactakip.alarm
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Tam ekran alarmların AlarmManager ile planlanması.
+ * - Android 5+ : setAlarmClock (tam zamanlı, sistem saat simgesiyle birlikte)
+ * - İzin yoksa  : setExactAndAllowWhileIdle, o da olmazsa yaklaşık set()
+ * Planlanan alarmlar reboot sonrası yeniden kurulabilsin diye SharedPreferences'ta tutulur.
+ */
+object AlarmScheduler {
+    private const val TAG = "AlarmScheduler"
+    private const val PREFS = "ilac_alarm_prefs"
+    private const val KEY_ALARMS = "alarms"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun readAll(context: Context): MutableMap<String, JSONObject> {
+        val map = linkedMapOf<String, JSONObject>()
+        val raw = prefs(context).getString(KEY_ALARMS, null) ?: return map
+        try {
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                map[item.optString("key")] = item
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "Kayıtlı alarmlar okunamadı", error)
+        }
+        return map
+    }
+
+    private fun writeAll(context: Context, map: Map<String, JSONObject>) {
+        val array = JSONArray()
+        map.values.forEach { array.put(it) }
+        prefs(context).edit().putString(KEY_ALARMS, array.toString()).apply()
+    }
+
+    private fun requestCode(id: String, at: Long): Int = (id + "|" + at).hashCode()
+
+    private fun alarmIntent(context: Context, id: String, at: Long, title: String, body: String, sound: Boolean, vibrate: Boolean, snooze: Int): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM
+            // Aynı hatırlatıcının farklı zamanları ayrı PendingIntent olsun diye benzersiz data.
+            data = Uri.parse("ilacalarm://" + Uri.encode(id) + "/" + at)
+            putExtra("id", id)
+            putExtra("at", at)
+            putExtra("title", title)
+            putExtra("body", body)
+            putExtra("sound", sound)
+            putExtra("vibrate", vibrate)
+            putExtra("snooze", snooze)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode(id, at),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    fun schedule(
+        context: Context,
+        id: String,
+        at: Long,
+        title: String,
+        body: String,
+        sound: Boolean,
+        vibrate: Boolean,
+        snooze: Int,
+        doneLabel: String = "Tamam"
+    ) {
+        if (id.isBlank() || at <= System.currentTimeMillis()) return
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = alarmIntent(context, id, at, title, body, sound, vibrate, snooze)
+        val showIntent = PendingIntent.getActivity(
+            context,
+            requestCode(id, at),
+            Intent(context, AlarmActivity::class.java).apply {
+                putExtra("id", id)
+                putExtra("at", at)
+                putExtra("title", title)
+                putExtra("body", body)
+                putExtra("sound", sound)
+                putExtra("vibrate", vibrate)
+                putExtra("snooze", snooze)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                // Çalar saat olarak kurulur: tam zamanlıdır ve "Rahatsız etme"den muaftır.
+                manager.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent), pending)
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, at, pending)
+            }
+        } catch (error: SecurityException) {
+            Log.w(TAG, "Tam zamanlı alarm izni yok, yaklaşık alarm kuruluyor", error)
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            } catch (fallback: Exception) {
+                Log.w(TAG, "setExactAndAllowWhileIdle başarısız, set() kullanılıyor", fallback)
+                manager.set(AlarmManager.RTC_WAKEUP, at, pending)
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "Alarm kurulamadı", error)
+            return
+        }
+        val all = readAll(context)
+        all[id + "@" + at] = JSONObject().apply {
+            put("key", id + "@" + at)
+            put("id", id)
+            put("at", at)
+            put("title", title)
+            put("body", body)
+            put("sound", sound)
+            put("vibrate", vibrate)
+            put("snooze", snooze)
+            put("doneLabel", doneLabel)
+        }
+        writeAll(context, all)
+    }
+
+    fun cancel(context: Context, id: String) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val all = readAll(context)
+        val keys = all.filterValues { it.optString("id") == id }.keys.toList()
+        for (key in keys) {
+            val item = all[key] ?: continue
+            val at = item.optLong("at", 0L)
+            if (at <= 0L) continue
+            manager.cancel(
+                alarmIntent(
+                    context, id, at,
+                    item.optString("title", ""), item.optString("body", ""),
+                    item.optBoolean("sound", true), item.optBoolean("vibrate", true), item.optInt("snooze", 0),
+                    item.optString("doneLabel", "Tamam")
+                )
+            )
+            all.remove(key)
+        }
+        writeAll(context, all)
+    }
+
+    fun cancelAll(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val all = readAll(context)
+        for (item in all.values) {
+            val id = item.optString("id")
+            val at = item.optLong("at", 0L)
+            if (id.isBlank() || at <= 0L) continue
+            manager.cancel(
+                alarmIntent(
+                    context, id, at,
+                    item.optString("title", ""), item.optString("body", ""),
+                    item.optBoolean("sound", true), item.optBoolean("vibrate", true), item.optInt("snooze", 0),
+                    item.optString("doneLabel", "Tamam")
+                )
+            )
+        }
+        writeAll(context, emptyMap())
+    }
+
+    /** Cihaz yeniden başladıktan sonra gelecekteki alarmları yeniden kurar. */
+    fun rescheduleAll(context: Context) {
+        val now = System.currentTimeMillis()
+        val items = readAll(context).values.toList()
+        writeAll(context, emptyMap())
+        for (item in items) {
+            val at = item.optLong("at", 0L)
+            if (at <= now) continue
+            schedule(
+                context,
+                item.optString("id"),
+                at,
+                item.optString("title", ""),
+                item.optString("body", ""),
+                item.optBoolean("sound", true),
+                item.optBoolean("vibrate", true),
+                item.optInt("snooze", 0),
+                item.optString("doneLabel", "Tamam")
+            )
+        }
+    }
+
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return manager.canScheduleExactAlarms()
+    }
+}
