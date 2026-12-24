@@ -1,6 +1,8 @@
 // Üst satır menü: İlaç Ekle · Arşivle ▾ (Arşivle / Arşiv) · Hatırlatıcı · Sil
 //
 //   npm install && node test/menu.test.cjs
+const fs = require("node:fs");
+const path = require("node:path");
 const { createApp, medicine } = require("./boot.cjs");
 
 const results = [];
@@ -88,6 +90,13 @@ click($("archiveAction"));
 doc.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 check("Escape menüyü kapatır", hidden("archiveMenu"), true);
 check("konsol hatası yok", app.errors.length, 0);
+
+// --- 8) Güvenli alan: uygulama adı durum çubuğunun altında kalmaz -------
+const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+const mainActivity = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/java/com/ozzkkk/ilactakip/MainActivity.java"), "utf8");
+check("güvenli alan değişkeni tanımlı", /--safe-top\s*:\s*env\(safe-area-inset-top/.test(css), true);
+check("üst çubuk güvenli alanı kullanıyor", /\.topbar\{[^}]*padding-top:calc\(var\(--safe-top\)/.test(css), true);
+check("APK gerçek çentik yüksekliğini CSS'e aktarıyor", /setProperty\('--safe-top'/.test(mainActivity) && /systemBars\(\)/.test(mainActivity), true);
 
 app.close();
 const failed = results.filter(ok => !ok).length;
