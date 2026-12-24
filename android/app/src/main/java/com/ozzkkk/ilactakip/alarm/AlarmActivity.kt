@@ -76,7 +76,7 @@ class AlarmActivity : AppCompatActivity() {
                 // Kilit ekranı açılamazsa pencere yine de üstte gösterilir.
             }
         }
-        volumeControlStream = AudioManager.STREAM_ALARM
+        setVolumeControlStream(AudioManager.STREAM_ALARM)
     }
 
     private fun buildLayout(): View {
@@ -96,13 +96,13 @@ class AlarmActivity : AppCompatActivity() {
             )
         )
         root.addView(button(doneLabel, Color.parseColor("#176b52"), Color.WHITE) { dismiss("taken") })
-        val snooze = button(
+        val snoozeButton = button(
             if (snoozeCount >= SNOOZE_LIMIT) "Erteleme hakkı doldu" else "5 dk ertele",
             Color.parseColor("#243040"), Color.WHITE
         ) { snooze() }
-        snooze.isEnabled = snoozeCount < SNOOZE_LIMIT
-        snooze.alpha = if (snooze.isEnabled) 1f else 0.5f
-        root.addView(snooze)
+        snoozeButton.isEnabled = snoozeCount < SNOOZE_LIMIT
+        snoozeButton.alpha = if (snoozeButton.isEnabled) 1f else 0.5f
+        root.addView(snoozeButton)
         root.addView(button("Kapat", Color.parseColor("#243040"), Color.parseColor("#d8e2e8")) { dismiss("skipped") })
         return root
     }

@@ -46,7 +46,17 @@ object AlarmScheduler {
 
     private fun requestCode(id: String, at: Long): Int = (id + "|" + at).hashCode()
 
-    private fun alarmIntent(context: Context, id: String, at: Long, title: String, body: String, sound: Boolean, vibrate: Boolean, snooze: Int): PendingIntent {
+    private fun alarmIntent(
+        context: Context,
+        id: String,
+        at: Long,
+        title: String,
+        body: String,
+        sound: Boolean,
+        vibrate: Boolean,
+        snooze: Int,
+        doneLabel: String
+    ): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM
             // Aynı hatırlatıcının farklı zamanları ayrı PendingIntent olsun diye benzersiz data.
@@ -58,6 +68,7 @@ object AlarmScheduler {
             putExtra("sound", sound)
             putExtra("vibrate", vibrate)
             putExtra("snooze", snooze)
+            putExtra("doneLabel", doneLabel)
         }
         return PendingIntent.getBroadcast(
             context,
@@ -80,20 +91,22 @@ object AlarmScheduler {
     ) {
         if (id.isBlank() || at <= System.currentTimeMillis()) return
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pending = alarmIntent(context, id, at, title, body, sound, vibrate, snooze)
+        val pending = alarmIntent(context, id, at, title, body, sound, vibrate, snooze, doneLabel)
+        val showActivityIntent = Intent(context, AlarmActivity::class.java).apply {
+            putExtra("id", id)
+            putExtra("at", at)
+            putExtra("title", title)
+            putExtra("body", body)
+            putExtra("sound", sound)
+            putExtra("vibrate", vibrate)
+            putExtra("snooze", snooze)
+            putExtra("doneLabel", doneLabel)
+        }
+        showActivityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val showIntent = PendingIntent.getActivity(
             context,
             requestCode(id, at),
-            Intent(context, AlarmActivity::class.java).apply {
-                putExtra("id", id)
-                putExtra("at", at)
-                putExtra("title", title)
-                putExtra("body", body)
-                putExtra("sound", sound)
-                putExtra("vibrate", vibrate)
-                putExtra("snooze", snooze)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
+            showActivityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {

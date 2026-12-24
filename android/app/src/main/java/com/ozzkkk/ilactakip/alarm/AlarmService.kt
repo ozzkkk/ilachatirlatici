@@ -59,8 +59,8 @@ class AlarmService : Service() {
             putExtra("vibrate", vibrate)
             putExtra("snooze", snooze)
             putExtra("doneLabel", doneLabel)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val contentIntent = PendingIntent.getActivity(
             this,
             (id + "|" + at).hashCode(),
@@ -175,7 +175,12 @@ class AlarmService : Service() {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 600, 500, 600, 900)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setBypassDnd(true)
+                try {
+                    // "Rahatsız etme" izni verilmişse alarm bu modda da çalsın.
+                    setBypassDnd(true)
+                } catch (error: SecurityException) {
+                    Log.w(TAG, "Rahatsız etme muafiyeti verilmedi", error)
+                }
             }
             manager.createNotificationChannel(channel)
         }
