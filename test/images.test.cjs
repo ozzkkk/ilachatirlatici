@@ -150,7 +150,8 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   const thumb = app.document.querySelector(".medicine-thumb");
   const photoDialog = app.document.getElementById("photoDialog");
   check("dokunma öncesi alan etkin", thumb.disabled, false);
-  check("alanda \"ekle\" etiketi", thumb.getAttribute("aria-label"), "Kutu fotoğrafı ekle");
+  check("alanda \"ekle\" etiketi", thumb.getAttribute("aria-label"), "İlaç fotoğrafı ekle");
+  check("pencere başlığı", app.document.getElementById("photoTitle").textContent, "İlaç Fotoğrafı");
   thumb.click();
   await tick(10);
   check("alana dokununca fotoğraf penceresi açıldı", photoDialog.open, true);
@@ -158,24 +159,32 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   check("pencerede ilaç adı gösterildi", /Metformin|Parol/.test(app.document.getElementById("photoMedicine").textContent), true);
   check("dokunma satırı genişletmedi", app.document.querySelector(".details").classList.contains("hidden"), true);
   photoDialog.close();
-  // Ayrıntıdaki "Fotoğraf ekle" düğmesi de aynı pencereyi açar.
-  app.document.querySelector(".details .photo-add").click();
+  // Satırdaki görsel alanı her zaman aynı pencereyi açar (ayrıntıda düğme yok).
+  check("ayrıntıda fotoğraf düğmesi yok", app.document.querySelector(".details .photo-add"), null);
+  app.document.querySelector(".medicine-thumb").click();
   await tick(10);
-  check("\"Fotoğraf ekle\" düğmesi pencereyi açtı", photoDialog.open, true);
+  check("görsel alanı pencereyi açtı", photoDialog.open, true);
   photoDialog.close();
   app.document.querySelector(".medicine-title-toggle").click();
   await tick(10);
   check("genişletince ayrıntı açıldı", app.document.querySelector(".details").classList.contains("hidden"), false);
-  check("ayrıntıda tam ad alanı var", app.document.querySelector(".details .medicine-full-name strong")?.textContent, LONG_NAME);
   check("prospektüs düğmesi kaldırıldı", app.document.querySelector(".prospektus"), null);
   check("prospektüs penceresi kaldırıldı", app.document.getElementById("prospektusDialog"), null);
-  check("kutu fotoğrafı ekleme düğmesi var", app.document.querySelector(".details .photo-add")?.textContent, "Fotoğraf ekle");
-  check("tam ad alanı geri geldi", app.document.querySelector(".details .medicine-full-name strong")?.textContent, LONG_NAME);
-
-  check("fotoğraf kaldırma düğmesi başlangıçta gizli", app.document.querySelector(".details .photo-remove").classList.contains("hidden"), true);
+  // Ayrıntı alanındaki sayısal bilgiler kaldırıldı; yalnızca işlem düğmeleri kaldı.
+  check("ayrıntıda sayısal alan yok", app.document.querySelectorAll(".details span").length, 0);
+  check("ayrıntıda tam ad alanı yok", app.document.querySelector(".medicine-full-name"), null);
+  check("ayrıntıda düzenle/sil düğmeleri var", [...app.document.querySelectorAll(".details .medicine-actions button")].map(b => b.className), ["edit secondary", "delete danger"]);
+  // Tam ad satır başlığında sarmalanmış olarak durur.
+  check("satır başlığı tam adı gösteriyor", app.document.querySelector(".medicine-title").textContent.includes(LONG_NAME), true);
+  // Günlük kullanım miktarı mevcut ilaç miktarının hemen altında.
+  const metas = [...app.document.querySelectorAll(".medicine-meta")].map(el => el.className);
+  const stockIndex = metas.indexOf("medicine-meta stock-line");
+  check("günlük kullanım stok satırının altında", metas[stockIndex + 1], "medicine-meta use-line");
+  check("günlük kullanım etiketi", app.document.querySelector(".medicine-meta.use-line").textContent, "Günlük Kullanım Miktarı　2");
+  check("ayrıntıda fotoğraf kaldırma düğmesi yok", app.document.querySelector(".medicine-photo"), null);
 
   // Fotoğraf seçilince (bu ortamda IndexedDB yok) uygulama bozulmadan bilgi verir.
-  app.document.querySelector(".details .photo-add").click();
+  app.document.querySelector(".medicine-thumb").click();
   await tick(10);
   const input = app.document.getElementById("photoFile");
   const file = new app.window.File([new Uint8Array([1, 2, 3])], "kutu.jpg", { type: "image/jpeg" });
