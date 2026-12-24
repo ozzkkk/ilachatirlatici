@@ -19,7 +19,7 @@ node tools/set-version.mjs --check        # kayma var mı doğrula (CI bunu çal
 
 ## Test
 ```bash
-npm install --no-save jsdom
+npm install --no-save jsdom@26
 node test/stock.test.cjs
 ```
 

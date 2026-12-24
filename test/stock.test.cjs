@@ -1,12 +1,18 @@
 // Günlük stok düşümünün günde en fazla bir kez uygulandığını doğrular (regresyon testi).
 //
-//   npm install --no-save jsdom && node test/stock.test.cjs
+//   npm install --no-save jsdom@26 && node test/stock.test.cjs
 //
 // Uygulama kodunda build adımı yok; test gerçek index.html + app.js dosyalarını jsdom
 // içinde çalıştırır ve sahte bir "şimdi" vererek gün sonu davranışını inceler.
 const path = require("node:path");
 const fs = require("node:fs");
-const { JSDOM } = require("jsdom");
+let JSDOM;
+try {
+  ({ JSDOM } = require("jsdom"));
+} catch {
+  console.error("Bu test için jsdom gerekli: npm install --no-save jsdom@26");
+  process.exit(1);
+}
 
 const ROOT = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
