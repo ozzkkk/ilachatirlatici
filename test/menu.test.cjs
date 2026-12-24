@@ -1,4 +1,6 @@
-// Üst satır menü: İlaç Ekle · Arşivle ▾ (Arşivle / Arşiv) · Hatırlatıcı · Sil
+// Menü yerleşimi (resimdeki taslak): üst çubukta ☰ + logo + "İlaç Takip" + sürüm,
+// soldan açılan menü çekmecesi, seçim çubuğu ve sağ alttaki "+" düğmesi
+// (Manuel · PDF · Görsel · Karekod).
 //
 //   npm install && node test/menu.test.cjs
 const fs = require("node:fs");
@@ -20,83 +22,145 @@ const doc = app.document;
 const $ = id => doc.getElementById(id);
 const hidden = id => $(id).classList.contains("hidden");
 const click = el => el.dispatchEvent(new app.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 
-// --- 1) Üst satırdaki menü sırası ---------------------------------------
-const topbar = doc.querySelector(".topbar");
-const topItems = [...topbar.querySelectorAll(".toolbar-actions > button, .toolbar-actions > .add-menu-wrap > button")]
-  .map(button => button.id);
-check("üst satır menü sırası", topItems, ["addMedicine", "archiveAction", "openReminders", "bulkDelete"]);
-check("menü üst çubukta (ikinci satır yok)", doc.querySelectorAll(".toolbar").length, 1);
-check("eski ayrı araç çubuğu kaldırıldı", doc.querySelector("body > nav.toolbar") === null, true);
-check("hatırlatıcı düğmesi menüde", $("openReminders").textContent.trim(), "🔔 Hatırlatıcı");
-check("Arşivle açılır menü düğmesi", $("archiveAction").textContent.replace(/\s+/g, " ").trim(), "Arşivle ▾");
-check("Sil düğmesi en sonda ve pasif", [$("bulkDelete").disabled, $("bulkDelete").textContent], [true, "Sil"]);
+// --- 1) Üst çubuk: ☰ · logo + ad · sürüm -------------------------------
+const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
+check("üst çubuk sırası", headerIds, ["openMenu", "brand", "appVersion"]);
+check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
+check("logo ve uygulama adı", [Boolean(doc.querySelector(".brand .brand-logo")), doc.querySelector(".brand").textContent.replace(/\s+/g, " ").trim()], [true, "İlaç Takip"]);
+const version = (doc.querySelector('link[rel="manifest"]').getAttribute("href").match(/[?&]v=([^&]+)/) || [])[1];
+check("sağda sürüm numarası", text("appVersion"), "v" + version);
+check("eski üst satır düğmeleri kalktı", [doc.querySelector(".toolbar"), $("archiveAction")], [null, null]);
 
-// --- 2) Arşivle açılır menüsünün içeriği --------------------------------
-check("arşiv menüsü başta kapalı", hidden("archiveMenu"), true);
-check("arşiv menüsü düğmeye bağlı", $("archiveAction").getAttribute("aria-controls"), "archiveMenu");
-const archiveMenuItems = [...$("archiveMenu").querySelectorAll("button")].map(button => button.id);
-check("arşiv menü öğeleri", archiveMenuItems, ["bulkArchive", "archiveView"]);
-check("menü öğesi etiketleri", archiveMenuItems.map(id => $(id).textContent), ["Arşivle", "Arşiv (0)"]);
+// --- 2) Menü çekmecesi --------------------------------------------------
+check("çekmece başta kapalı", [hidden("sideMenu"), hidden("menuBackdrop")], [true, true]);
+click($("openMenu"));
+check("☰ çekmeceyi açar", [hidden("sideMenu"), hidden("menuBackdrop")], [false, false]);
+check("açıkken aria", [$("openMenu").getAttribute("aria-expanded"), $("sideMenu").getAttribute("aria-hidden")], ["true", "false"]);
+const drawerItems = [...$("sideMenu").querySelectorAll("button")].map(button => button.id);
+check("çekmece sırası", drawerItems, ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "menuArchive", "archiveView", "contactSupport"]);
+check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "Arşivle", "Arşiv (0)", "İletişim"]);
+check("çekmecede sürüm var", text("menuVersion"), "v" + version);
+check("seçim yokken arşivle pasif", $("menuArchive").disabled, true);
 
-// --- 3) Açma/kapama -----------------------------------------------------
-click($("archiveAction"));
-check("Arşivle menüyü açar", hidden("archiveMenu"), false);
-check("açıkken aria-expanded", $("archiveAction").getAttribute("aria-expanded"), "true");
-click($("archiveAction"));
-check("tekrar basınca kapanır", hidden("archiveMenu"), true);
-check("kapanınca aria-expanded", $("archiveAction").getAttribute("aria-expanded"), "false");
+// Maddeye dokunmak çekmeceyi kapatır ve ilgili pencereyi açar.
+click($("openSettings"));
+check("Ayarlar açıldı", [$("settingsDialog").open, hidden("sideMenu")], [true, true]);
+$("settingsDialog").close();
+click($("openMenu"));
+click($("openReminders"));
+check("Hatırlatıcı açıldı", [$("reminderDialog").open, hidden("sideMenu")], [true, true]);
+$("reminderDialog").close();
 
-// Menüler aynı anda açık kalmaz.
+// Dışarı tıklama ve Escape kapatır.
+click($("openMenu"));
+click($("menuBackdrop"));
+check("karartmaya tıklayınca kapanır", hidden("sideMenu"), true);
+click($("openMenu"));
+doc.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+check("Escape çekmeceyi kapatır", hidden("sideMenu"), true);
+
+// --- 3) Sağ alttaki "+" düğmesi -----------------------------------------
+check("+ düğmesi sağ altta", [text("addMedicine"), $("addMedicine").className], ["＋", "fab"]);
+check("+ menüsü başta kapalı", hidden("addMenu"), true);
 click($("addMedicine"));
-click($("archiveAction"));
-check("ilaç menüsü kapandı", hidden("addMenu"), true);
-check("arşiv menüsü açık", hidden("archiveMenu"), false);
+check("+ menüyü açar", hidden("addMenu"), false);
+const addItems = [...$("addMenu").querySelectorAll("button")].map(button => button.id);
+check("+ menü sırası", addItems, ["manualAdd", "importDocument", "importImage", "scanBarcode"]);
+check("+ menü etiketleri", addItems.map(text), ["Manuel", "PDF", "Görsel", "Karekod"]);
 click(doc.body);
-check("dışarı tıklayınca kapanır", hidden("archiveMenu"), true);
+check("dışarı tıklayınca + menüsü kapanır", hidden("addMenu"), true);
 
-// --- 4) Menüden arşiv görünümüne geçiş ----------------------------------
-click($("archiveAction"));
-click($("archiveView"));
-check("arşiv görünümü açıldı", $("archiveView").textContent, "Aktif");
-check("seçim sonrası menü kapandı", hidden("archiveMenu"), true);
-check("arşivde liste boş", app.listText().includes("Parol 500 mg"), false);
-click($("archiveAction"));
-click($("archiveView"));
-check("aktif listeye dönüldü", [$("archiveView").textContent, app.listText().includes("Parol 500 mg")], ["Arşiv (0)", true]);
+// PDF ve Görsel aynı dosya girişini farklı kabul türleriyle açar.
+let inputClicks = 0, lastAccept = "";
+$("fileInput").addEventListener("click", () => { inputClicks += 1; lastAccept = $("fileInput").accept; });
+click($("addMedicine"));
+click($("importDocument"));
+check("PDF dosya seçiciyi açar", [inputClicks, lastAccept.includes("application/pdf"), hidden("addMenu")], [1, true, true]);
+click($("addMedicine"));
+click($("importImage"));
+check("Görsel resim seçiciyi açar", [inputClicks, lastAccept], [2, "image/*"]);
+check("Manuel form açar", (() => { click($("addMedicine")); click($("manualAdd")); return $("medicineDialog").open; })(), true);
+$("medicineDialog").close();
 
-// --- 5) Seçili ilaçları arşivleme menüden -------------------------------
-check("seçim yokken arşivle pasif", $("bulkArchive").disabled, true);
-// Satırlardaki kutuları işaretle (seçim app.js içinde tutulur).
+// --- 4) Karekod ---------------------------------------------------------
+click($("addMedicine"));
+click($("scanBarcode"));
+check("karekod penceresi açıldı", $("scanDialog").open, true);
+check("desteklenmeyen ortamda uyarı", /karekod okumayı desteklemiyor/.test($("scanStatus").textContent), true);
+click($("scanManual"));
+check("karekod: manuel ekle", [$("scanDialog").open, $("medicineDialog").open], [false, true]);
+$("medicineDialog").close();
+
+// --- 5) Seçim çubuğu ----------------------------------------------------
+check("seçim çubuğu başta gizli", hidden("selectionBar"), true);
 for (const box of [...doc.querySelectorAll(".medicine-check")]) {
   box.checked = true;
   box.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 }
-check("seçim sonrası arşivle etkin", $("bulkArchive").disabled, false);
-click($("archiveAction"));
+check("seçim çubuğu göründü", [hidden("selectionBar"), text("selectionCount")], [false, "2 seçili"]);
+check("seçimle menüde arşivle etkin", $("menuArchive").disabled, false);
 click($("bulkArchive"));
 check("arşivleme durumu", /2 ilaç arşive kaldırıldı/.test(app.statusText()), true);
-check("arşivlemeden sonra menü kapandı", hidden("archiveMenu"), true);
-check("arşiv sayacı güncellendi", $("archiveView").textContent, "Arşiv (2)");
+check("arşiv sonrası çubuk kapandı", [hidden("selectionBar"), text("archiveView")], [true, "Arşiv (2)"]);
 
-// --- 6) Hatırlatıcı düğmesi üst satırdan çalışıyor -----------------------
-click($("openReminders"));
-check("hatırlatıcı penceresi açıldı", $("reminderDialog").open, true);
-check("hatırlatıcı açılırken menüler kapalı", [hidden("addMenu"), hidden("archiveMenu")], [true, true]);
-click($("closeReminders"));
+// Arşiv görünümüne geçip arşivdeki ilaçları seçelim.
+click($("openMenu"));
+click($("archiveView"));
+check("arşiv görünümü", text("archiveView"), "Aktif");
+check("arşiv görünümünde menüde Geri al", text("menuArchive"), "Geri al");
+$("selectAll").checked = true;
+$("selectAll").dispatchEvent(new app.window.Event("change"));
+check("tümünü seç çubuğu açar", [hidden("selectionBar"), text("selectionCount")], [false, "2 seçili"]);
+click($("clearSelection"));
+check("Vazgeç seçimi temizler", [hidden("selectionBar"), $("selectAll").checked], [true, false]);
 
-// --- 7) Escape menüleri kapatır ----------------------------------------
-click($("archiveAction"));
-doc.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-check("Escape menüyü kapatır", hidden("archiveMenu"), true);
-check("konsol hatası yok", app.errors.length, 0);
+// --- 6) İletişim --------------------------------------------------------
+click($("openMenu"));
+click($("contactSupport"));
+check("iletişim penceresi", [$("contactDialog").open, text("contactVersion")], [true, "v" + version]);
+const mailHref = $("contactMail").getAttribute("href") || "";
+check("e-posta bağlantısı", mailHref.startsWith("mailto:?subject="), true);
+check("e-posta gövdesi", decodeURIComponent(mailHref).includes("v" + version + " hakkında"), true);
+check("sorun bildirme bağlantısı", $("contactIssues").getAttribute("href"), "https://github.com/ozzkkk/ilachatirlatici/issues/new");
+check("iletişim bağlantıları yeni sekmede", $("contactIssues").getAttribute("target"), "_blank");
+$("contactDialog").close();
 
-// --- 8) Güvenli alan: uygulama adı durum çubuğunun altında kalmaz -------
-const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+// --- 6b) Sırala çubuğu ve satır yerleşimi -------------------------------
+const rowCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+const sortBar = $("sortBar");
+check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section"), true);
+check("sırala etiketi", sortBar.querySelector(".sort-control span").textContent, "Sırala");
+const sortSelect = $("sortMedicines");
+check("varsayılan sıralama", [sortSelect.value, sortSelect.options[0].textContent], ["", "Varsayılan"]);
+sortSelect.value = "prescribedEndDate";
+sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
+check("sıralama seçimi korunuyor", $("sortMedicines").value, "prescribedEndDate");
+sortSelect.value = "";
+sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
+check("sırala çubuğunda tümünü seç", Boolean(sortBar.querySelector("#selectAll")), true);
+check("ilk satırda seçim kutusu", Boolean(doc.querySelector(".medicine-row .row-head .medicine-select .medicine-check")), true);
+const firstRow = doc.querySelector(".medicine-row");
+check("ilaç adı ve fotoğraf aynı satırda",
+  Boolean(firstRow.querySelector(".medicine-title-line .medicine-title-toggle"))
+  && Boolean(firstRow.querySelector(".medicine-title-line .medicine-thumb")), true);
+check("fotoğraf alanı ad alanının yanında sabit duruyor",
+  [firstRow.querySelector(".medicine-title-line").children.length,
+   firstRow.querySelector(".medicine-title-line").lastElementChild.classList.contains("medicine-thumb")], [2, true]);
+check("fotoğraf alanı esnemiyor", /\.medicine-thumb\{[^}]*flex:0 0 auto/.test(rowCss), true);
+const metaLines = [...firstRow.querySelectorAll(".medicine-meta")].map(node => node.textContent.split("　")[0].trim());
+check("beş bilgi satırı", metaLines,
+  ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
+check("sırala çubuğu yapışkan", /\.sort-bar\{[^}]*position:sticky/.test(rowCss), true);
+check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:64px/.test(rowCss), true);
+
+// --- 7) Güvenli alan (durum çubuğu) -------------------------------------
 const mainActivity = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/java/com/ozzkkk/ilactakip/MainActivity.java"), "utf8");
-check("güvenli alan değişkeni tanımlı", /--safe-top\s*:\s*env\(safe-area-inset-top/.test(css), true);
-check("üst çubuk güvenli alanı kullanıyor", /\.topbar\{[^}]*padding-top:calc\(var\(--safe-top\)/.test(css), true);
+check("güvenli alan değişkeni tanımlı", /--safe-top\s*:\s*env\(safe-area-inset-top/.test(rowCss), true);
+check("üst çubuk güvenli alanı kullanıyor", /\.topbar\{[^}]*padding-top:calc\(var\(--safe-top\)/.test(rowCss), true);
 check("APK gerçek çentik yüksekliğini CSS'e aktarıyor", /setProperty\('--safe-top'/.test(mainActivity) && /systemBars\(\)/.test(mainActivity), true);
+check("konsol hatası yok", app.errors.length, 0);
 
 app.close();
 const failed = results.filter(ok => !ok).length;

@@ -50,7 +50,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.14";
+const APP_BUILD = "2026.12.24.15";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1641,6 +1641,9 @@ function render() {
   $("bulkArchive").setAttribute("aria-label", showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır");
   $("bulkDelete").disabled = selectedIds.size === 0;
   $("bulkArchive").disabled = selectedIds.size === 0;
+  $("menuArchive").disabled = selectedIds.size === 0;
+  $("menuArchive").textContent = showingArchive ? "Geri al" : "Arşivle";
+  renderSelectionBar();
   $("selectAll").checked = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
   $("selectAll").indeterminate = pageItems.some(m => selectedIds.has(m.id)) && !$("selectAll").checked;
   const pager = $("pagination");
@@ -1747,15 +1750,17 @@ $("bulkDelete").addEventListener("click", () => {
   selectedIds.clear(); save();
   $("status").textContent = chosen.length+" ilaç silindi.";
 });
-$("bulkArchive").addEventListener("click", () => {
+function archiveSelected() {
   const chosen = medicines.filter(m => selectedIds.has(m.id));
-  if(!chosen.length) return;
+  if (!chosen.length) { $("status").textContent = "Önce ilaç seçin."; return; }
   const nextArchived = !showingArchive;
   currentPage = 1;
   medicines = medicines.map(m => selectedIds.has(m.id) ? {...m,archived:nextArchived} : m);
   selectedIds.clear(); save();
   $("status").textContent = chosen.length+(nextArchived?" ilaç arşive kaldırıldı.":" ilaç arşivden çıkarıldı.");
-});
+}
+$("bulkArchive").addEventListener("click", archiveSelected);
+$("menuArchive").addEventListener("click", archiveSelected);
 function openMedicine(id = null) {
   editingId=id;
   const m=medicines.find(x=>x.id===id)||{name:"",prescriptionDate:"",prescribedEndDate:"",stock:0,dailyUse:0};
@@ -1764,30 +1769,34 @@ function openMedicine(id = null) {
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
-// Üst satır menüleri: İlaç Ekle ve Arşivle aynı açılır menü mantığını kullanır.
+// Açılır menüler: sağ alttaki "+" düğmesi (yukarı açılır) ve fotoğraf penceresindeki "Ekle".
 const TOOLBAR_MENUS = [
-  {trigger: "addMedicine", menu: "addMenu"},
-  {trigger: "archiveAction", menu: "archiveMenu"},
-  {trigger: "photoAdd", menu: "photoAddMenu"}
+  {trigger: "addMedicine", menu: "addMenu", place: "above"},
+  {trigger: "photoAdd", menu: "photoAddMenu", place: "below"}
 ];
-function positionMenu(menu, trigger) {
+function positionMenu(menu, trigger, place) {
   if (!menu || !trigger || menu.classList.contains("hidden")) return;
   const rect = trigger.getBoundingClientRect();
   const margin = 12;
   const width = Math.min(270, Math.max(180, window.innerWidth - margin * 2));
   menu.style.width = width + "px";
-  menu.style.maxHeight = Math.max(140, Math.min(window.innerHeight * 0.7, 480)) + "px";
+  menu.style.maxHeight = Math.max(140, Math.min(window.innerHeight * 0.7, 420)) + "px";
   const menuHeight = menu.offsetHeight;
   const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
-  let top = rect.bottom + 8;
-  if (top + menuHeight > window.innerHeight - margin) {
-    top = Math.max(margin, rect.top - menuHeight - 8);
+  let top;
+  if (place === "above") {
+    top = rect.top - menuHeight - 8;
+    if (top < margin) top = Math.max(margin, Math.min(rect.bottom + 8, window.innerHeight - menuHeight - margin));
+    if (!menuHeight) top = Math.max(margin, rect.top - 8 - 200);
+  } else {
+    top = rect.bottom + 8;
+    if (top + menuHeight > window.innerHeight - margin) top = Math.max(margin, rect.top - menuHeight - 8);
   }
   menu.style.left = left + "px";
   menu.style.top = top + "px";
 }
 function positionAddMenu() {
-  TOOLBAR_MENUS.forEach(item => positionMenu($(item.menu), $(item.trigger)));
+  TOOLBAR_MENUS.forEach(item => positionMenu($(item.menu), $(item.trigger), item.place));
 }
 function hideToolbarMenu(triggerId, menuId) {
   const menu = $(menuId), trigger = $(triggerId);
@@ -1809,7 +1818,7 @@ TOOLBAR_MENUS.forEach(item => {
     if (willOpen) {
       menu.classList.remove("hidden");
       trigger.setAttribute("aria-expanded","true");
-      positionMenu(menu, trigger);
+      positionMenu(menu, trigger, item.place);
     }
   });
   // Menüdeki bir işlem seçilince menü kapanır.
@@ -1820,10 +1829,167 @@ TOOLBAR_MENUS.forEach(item => {
 });
 window.addEventListener("resize", positionAddMenu);
 window.addEventListener("scroll", positionAddMenu, true);
-document.addEventListener("keydown", event => { if (event.key === "Escape") hideAddMenu(); });
-document.addEventListener("click", event => {
-  if (!event.target.closest(".add-menu-wrap")) hideAddMenu();
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  hideAddMenu();
+  const menu = $("sideMenu");
+  if (menu && !menu.classList.contains("hidden")) setMenuOpen(false);
 });
+document.addEventListener("click", event => {
+  if (!event.target.closest(".add-menu-wrap") && !event.target.closest(".fab-wrap")) hideAddMenu();
+});
+// ---- Üst çubuk, menü çekmecesi ve seçim çubuğu --------------------------
+// Sürüm bilgisi index.html'deki manifest bağlantısındaki ?v= parametresinden okunur
+// (tek kaynak: version.json, node tools/set-version.mjs ile güncellenir).
+function appVersion() {
+  const link = document.querySelector('link[rel="manifest"]');
+  const match = link && /[?&]v=([^&]+)/.exec(link.getAttribute("href") || "");
+  return match ? match[1] : "";
+}
+const APP_VERSION = appVersion();
+function applyVersionLabels() {
+  const label = APP_VERSION ? "v" + APP_VERSION : "";
+  for (const id of ["appVersion", "menuVersion", "contactVersion"]) {
+    const node = $(id);
+    if (node) node.textContent = label || "sürüm bilinmiyor";
+  }
+  const mail = $("contactMail");
+  if (mail && typeof contactMailUrl === "function") mail.setAttribute("href", contactMailUrl());
+}
+function menuIsOpen() {
+  const menu = $("sideMenu");
+  return Boolean(menu && !menu.classList.contains("hidden"));
+}
+function setMenuOpen(open) {
+  const menu = $("sideMenu"), backdrop = $("menuBackdrop"), trigger = $("openMenu");
+  if (!menu || !backdrop) return;
+  menu.classList.toggle("hidden", !open);
+  backdrop.classList.toggle("hidden", !open);
+  menu.setAttribute("aria-hidden", open ? "false" : "true");
+  if (trigger) trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) hideAddMenu();
+}
+$("openMenu").addEventListener("click", event => {
+  event.preventDefault();
+  event.stopPropagation();
+  setMenuOpen(!menuIsOpen());
+});
+$("menuBackdrop").addEventListener("click", () => setMenuOpen(false));
+$("sideMenu").addEventListener("click", event => {
+  if (event.target.closest("button")) setMenuOpen(false);
+});
+// Seçim yapılınca görünen çubuk: N seçili · Arşivle · Sil · Vazgeç
+function renderSelectionBar() {
+  const bar = $("selectionBar"), count = $("selectionCount");
+  if (!bar) return;
+  bar.classList.toggle("hidden", selectedIds.size === 0);
+  if (count) count.textContent = selectedIds.size + " seçili";
+}
+$("clearSelection").addEventListener("click", () => {
+  selectedIds.clear();
+  $("selectAll").checked = false;
+  render();
+});
+// "+" menüsü: PDF ve Görsel aynı dosya girişini kullanır (kabul edilen tür değişir).
+function importFile(accept) {
+  hideAddMenu();
+  const input = $("fileInput");
+  if (!input) return;
+  input.accept = accept;
+  input.click();
+}
+$("importDocument").addEventListener("click", () => importFile(
+  ".pdf,application/pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+));
+$("importImage").addEventListener("click", () => importFile("image/*"));
+// ---- Karekod / barkod okuma ---------------------------------------------
+// Tarayıcının (Android WebView / Chrome) BarcodeDetector API'si kullanılır; yoksa uyarı verilir.
+let scanStream = null, scanTimer = 0, scanDetector = null;
+function scanSupported() {
+  return typeof window.BarcodeDetector === "function"
+    && Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+}
+function stopScanner() {
+  if (scanTimer) { window.clearInterval(scanTimer); scanTimer = 0; }
+  if (scanStream) {
+    try { scanStream.getTracks().forEach(track => track.stop()); } catch (error) { /* yok sayılır */ }
+    scanStream = null;
+  }
+  const video = $("scanVideo");
+  if (video && video.srcObject) {
+    try { video.pause(); } catch (error) { /* yok sayılır */ }
+    video.srcObject = null;
+  }
+}
+function finishScan(value) {
+  stopScanner();
+  $("scanDialog").close();
+  $("status").textContent = "Karekod okundu: " + value;
+  openMedicine();
+  const form = $("medicineForm");
+  if (form && !String(form.elements.name.value || "").trim()) form.elements.name.value = value;
+}
+async function openScanner() {
+  hideAddMenu();
+  const dialog = $("scanDialog");
+  if (!dialog) return;
+  $("scanStatus").textContent = "";
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  if (!scanSupported()) {
+    $("scanStatus").textContent = "Bu cihaz/tarayıcı karekod okumayı desteklemiyor. \u201cManuel ekle\u201d ile devam edebilirsiniz.";
+    return;
+  }
+  try {
+    const formats = ["ean_13", "ean_8", "code_128", "upc_a", "upc_e", "itf", "qr_code"];
+    try { scanDetector = new window.BarcodeDetector({formats}); }
+    catch (error) { scanDetector = new window.BarcodeDetector(); }
+  } catch (error) {
+    scanDetector = null;
+  }
+  if (!scanDetector) {
+    $("scanStatus").textContent = "Karekod okuyucu başlatılamadı. \u201cManuel ekle\u201d ile devam edebilirsiniz.";
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}});
+  } catch (error) {
+    $("scanStatus").textContent = "Kamera açılamadı: " + (error.message || error) + " \u00b7 \u201cManuel ekle\u201d ile devam edebilirsiniz.";
+    return;
+  }
+  const video = $("scanVideo");
+  if (!video) { stopScanner(); return; }
+  video.srcObject = scanStream;
+  try { await video.play(); } catch (error) { /* otomatik oynatma engellenirse yoksayılır */ }
+  $("scanStatus").textContent = "Barkod/karekod aranıyor…";
+  scanTimer = window.setInterval(async () => {
+    if (!scanDetector || !video.videoWidth) return;
+    try {
+      const codes = await scanDetector.detect(video);
+      const first = Array.isArray(codes) ? codes.find(item => item && String(item.rawValue || "").trim()) : null;
+      if (first) finishScan(String(first.rawValue).trim());
+    } catch (error) { /* tek kare hatası yok sayılır */ }
+  }, 400);
+}
+$("scanBarcode").addEventListener("click", openScanner);
+$("scanClose").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); });
+$("scanManual").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); openMedicine(); });
+$("scanDialog").addEventListener("close", stopScanner);
+// ---- İletişim -----------------------------------------------------------
+// "E-posta yaz" bir bağlantıdır: mail uygulamasını hazır konu/gövdeyle açar.
+function contactMailUrl() {
+  const subject = encodeURIComponent("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " hakkında");
+  const info = encodeURIComponent("\n\n---\nUygulama: İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "")
+    + "\nCihaz: " + (navigator.userAgent || ""));
+  return "mailto:?subject=" + subject + "&body=" + info;
+}
+$("contactMail").setAttribute("href", contactMailUrl());
+$("contactSupport").addEventListener("click", () => {
+  hideAddMenu();
+  applyVersionLabels();
+  const dialog = $("contactDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+});
+$("contactClose").addEventListener("click", () => $("contactDialog").close());
 $("manualAdd").addEventListener("click", () => { hideAddMenu(); openMedicine(); });
 $("cancelMedicine").addEventListener("click", () => {
   $("medicineDialog").close(); $("medicineForm").reset(); editingId = null;
@@ -2212,15 +2378,6 @@ $("settingsDialog").addEventListener("click", event => {
   if (event.target === $("settingsDialog")) $("settingsDialog").close();
 });
 
-$("pasteImage").addEventListener("click",async()=>{
-  hideAddMenu();
-  try{
-    if(!navigator.clipboard?.read)throw new Error("Bu tarayıcı panodan görsel okumayı desteklemiyor.");
-    const items=await navigator.clipboard.read();
-    for(const item of items){const type=item.types.find(t=>t.startsWith("image/"));if(type){await recognizeImage(await item.getType(type));return;}}
-    $("status").textContent="Panoda görsel bulunamadı.";
-  }catch(error){$("status").textContent="Pano erişimi sağlanamadı: "+(error.message||error);}
-});
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
   const notice = $("appUpdateNotice"), messageNode = $("appUpdateMessage"), action = $("appUpdateAction");
   if (!notice || !messageNode || !action) return;
@@ -2272,6 +2429,7 @@ window.addEventListener("storage", event => {
 });
 applyTextScale();
 reminders = readReminders();
+applyVersionLabels();
 renderReminderBanner();
 bindReminderNotificationAction();
 consumeNativeAlarmActions().then(() => syncFullScreenAlarms(true));
