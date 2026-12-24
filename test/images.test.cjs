@@ -1,4 +1,5 @@
-// Webden ilaç görseli, uzun ilaç adının genişletilince tam görünmesi ve punto ayarı.
+// İlaç kutusu görseli: webden gelen görselin kutu fotoğrafı olması, cihazdan fotoğraf ekleme,
+// "İlaç adı (tam)" alanının ve prospektüs okuyucusunun kaldırılmış olması, punto ayarı.
 //
 //   npm install && node test/images.test.cjs
 const { createApp, medicine } = require("./boot.cjs");
@@ -10,74 +11,118 @@ function check(label, actual, expected) {
   console.log((ok ? "PASS  " : "FAIL  ") + label + "  → " + JSON.stringify(actual) + (ok ? "" : " (beklenen " + JSON.stringify(expected) + ")"));
 }
 
-const tick = (ms = 25) => new Promise(resolve => setTimeout(resolve, ms));
-const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
+const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
+const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v2";
+const LEGACY_IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
+const PAROL = "Parol 500 mg Film Kaplı Tablet";
 const LONG_NAME = "Metformin Hidroklorür 1000 mg Uzatılmış Salımlı Film Kaplı Tablet";
 
-function wikipediaStub(calls, { fail = false } = {}) {
+// Wikipedia/Commons yanıtlarını taklit eder.
+// jsdom'da IndexedDB yok; "fotoğraf deposu yok" uyarıları test çıktısını doldurmasın.
+const quiet = window => { window.console.warn = () => {}; };
+function wikipediaStub(calls, { wikipedia = null, commons = null, fail = false } = {}) {
   return window => {
+    quiet(window);
     window.fetch = async url => {
-      calls.urls.push(String(url));
+      const link = String(url);
+      calls.urls.push(link);
       if (fail) throw new Error("ağ hatası");
-      return {
-        ok: true,
-        json: async () => ({ query: { pages: { 1: { title: "Parasetamol", thumbnail: { source: "https://upload.test/parasetamol.png" } } } } })
-      };
+      if (link.includes("commons.wikimedia.org")) {
+        return { ok: true, json: async () => ({ query: { pages: commons ? { 7: commons } : {} } }) };
+      }
+      return { ok: true, json: async () => ({ query: { pages: wikipedia ? { 1: wikipedia } : {} } }) };
     };
   };
 }
 
+const imageOf = app => app.document.querySelector(".medicine-title-line .medicine-thumb img");
+const BOX_PAGE = { title: "Parol", thumbnail: { source: "https://upload.test/Parol_kutu_fotografi.jpg" } };
+const STRUCTURE_PAGE = { title: "Parol", thumbnail: { source: "https://upload.test/Parol_structure.svg" } };
+const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ thumburl: "https://upload.test/commons/Parol_box_320.jpg" }] };
+
 (async () => {
-  // --- 1) Görsel, ilaç adının sağına eklenir --------------------------------
+  // --- 1) Kutu fotoğrafı ilaç adının sağına eklenir -------------------------
   const calls = { urls: [] };
   let app = createApp({
     when: [2026, 12, 24, 12, 0],
-    records: [medicine({ name: "Parol 500 mg Film Kaplı Tablet" })],
-    stub: wikipediaStub(calls)
+    records: [medicine({ name: PAROL })],
+    stub: wikipediaStub(calls, { wikipedia: BOX_PAGE })
   });
   await tick();
-  check("Wikipedia'ya tek istek gitti", calls.urls.length, 1);
-  check("etken madde ile arandı", /gsrsearch=Parasetamol/.test(calls.urls[0] || ""), true);
+  check("marka adıyla (etken maddeyle değil) arandı", /gsrsearch=Parol(%20|\+)ila/i.test(calls.urls[0] || ""), true);
   check("CORS için origin=*", /origin=\*/.test(calls.urls[0] || ""), true);
-  const img = app.document.querySelector(".medicine-title-line .medicine-thumb img");
-  check("görsel eklendi", Boolean(img), true);
-  check("görsel kaynağı", img?.getAttribute("src"), "https://upload.test/parasetamol.png");
+  check("görsel eklendi", Boolean(imageOf(app)), true);
+  check("görsel kaynağı kutu fotoğrafı", imageOf(app)?.getAttribute("src"), "https://upload.test/Parol_kutu_fotografi.jpg");
   check("görsel ilaç adıyla aynı satırda", Boolean(app.document.querySelector(".medicine-title-line .medicine-thumb")), true);
   const cache = JSON.parse(app.window.localStorage.getItem(IMAGE_CACHE_STORE) || "{}");
-  check("önbelleğe yazıldı", Boolean(cache["parol 500 mg film kapli tablet"]?.url), true);
+  check("önbelleğe yazıldı", cache["parol 500 mg film kapli tablet"]?.url, "https://upload.test/Parol_kutu_fotografi.jpg");
+  const boxCache = {...cache};
 
-  // --- 2) İkinci açılışta ağa çıkılmaz --------------------------------------
-  const carry = {
-    [IMAGE_CACHE_STORE]: JSON.parse(app.window.localStorage.getItem(IMAGE_CACHE_STORE) || "{}")
-  };
-  app.close();
-  const cachedCalls = { urls: [] };
+  // --- 2) Kimyasal yapı (formül) görseli gösterilmez, kutunun fotoğrafı aranır -
+  const structureCalls = { urls: [] };
   app = createApp({
     when: [2026, 12, 24, 12, 0],
-    records: [medicine({ name: "Parol 500 mg Film Kaplı Tablet" })],
+    records: [medicine({ name: PAROL })],
+    stub: wikipediaStub(structureCalls, { wikipedia: STRUCTURE_PAGE, commons: COMMONS_PAGE })
+  });
+  await tick();
+  check("yapı görseli elendi, Commons'a düşüldü", structureCalls.urls.some(url => /commons\.wikimedia\.org/.test(url)), true);
+  check("Commons'tan kutu fotoğrafı gösterildi", imageOf(app)?.getAttribute("src"), "https://upload.test/commons/Parol_box_320.jpg");
+
+  // --- 3) Yalnızca yapı görseli varsa hiçbir görsel gösterilmez -------------
+  const onlyStructure = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ name: PAROL })],
+    stub: wikipediaStub(onlyStructure, { wikipedia: STRUCTURE_PAGE })
+  });
+  await tick();
+  check("formül görseli yok sayıldı", imageOf(app), null);
+  check("boş yer tutucu gizli (CSS :empty)", app.document.querySelector(".medicine-thumb")?.children.length, 0);
+
+  // --- 4) Önbellek: ikinci açılışta ağa çıkılmaz ---------------------------
+  const carry = { [IMAGE_CACHE_STORE]: boxCache };
+  const cachedCalls = { urls: [] };
+  const cachedApp = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ name: PAROL })],
     storage: carry,
-    stub: wikipediaStub(cachedCalls)
+    stub: wikipediaStub(cachedCalls, { wikipedia: BOX_PAGE })
   });
   await tick();
   check("önbellekten geldi, istek yok", cachedCalls.urls.length, 0);
-  check("önbellekteki görsel gösterildi", app.document.querySelector(".medicine-thumb img")?.getAttribute("src"), "https://upload.test/parasetamol.png");
-  app.close();
+  check("önbellekteki görsel gösterildi", imageOf(cachedApp)?.getAttribute("src"), "https://upload.test/Parol_kutu_fotografi.jpg");
 
-  // --- 3) Görsel kapalıysa ağa çıkılmaz ------------------------------------
+  // --- 5) Eski (v1) görsel önbelleği temizlenir ---------------------------
+  const legacyApp = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ name: PAROL })],
+    storage: {
+      [LEGACY_IMAGE_CACHE_STORE]: { "parol 500 mg film kapli tablet": { url: "https://upload.test/Parasetamol_structure.svg", at: 1 } },
+      [SETTINGS_STORE]: { webImages: false }
+    },
+    stub: quiet
+  });
+  await tick();
+  check("eski önbellek silindi", legacyApp.window.localStorage.getItem(LEGACY_IMAGE_CACHE_STORE), null);
+  check("eski formül görseli gösterilmiyor", imageOf(legacyApp), null);
+  legacyApp.close();
+
+  // --- 6) Ayar kapalıysa ağa çıkılmaz -------------------------------------
   const offCalls = { urls: [] };
   app = createApp({
     when: [2026, 12, 24, 12, 0],
     records: [medicine()],
     storage: { [SETTINGS_STORE]: { webImages: false } },
-    stub: wikipediaStub(offCalls)
+    stub: wikipediaStub(offCalls, { wikipedia: BOX_PAGE })
   });
   await tick();
   check("kapalı: istek yok", offCalls.urls.length, 0);
-  check("kapalı: yer tutucu yok", app.document.querySelector(".medicine-thumb"), null);
+  check("kapalı: görsel yok", imageOf(app), null);
   app.close();
 
-  // --- 4) Ağ hatasında uygulama bozulmaz -----------------------------------
+  // --- 7) Ağ hatasında uygulama bozulmaz ----------------------------------
   const failCalls = { urls: [] };
   app = createApp({
     when: [2026, 12, 24, 12, 0],
@@ -85,34 +130,48 @@ function wikipediaStub(calls, { fail = false } = {}) {
     stub: wikipediaStub(failCalls, { fail: true })
   });
   await tick();
-  check("hata: görsel yok", app.document.querySelector(".medicine-thumb img"), null);
-  check("hata: yer tutucu kaldırıldı", app.document.querySelector(".medicine-thumb"), null);
+  check("hata: görsel yok", imageOf(app), null);
   check("hata: çalışma hatasız", app.errors.length, 0);
   check("hata: liste yine çizildi", /Parol 500 mg/.test(app.listText()), true);
   app.close();
 
-  // --- 5) Uzun ilaç adı: satırda tam metin, genişletince ayrıntıda tam ad ----
+  // --- 8) Satır ayrıntısı: tam ad alanı ve prospektüs yok, fotoğraf ekleme var -
   app = createApp({
     when: [2026, 12, 24, 12, 0],
     records: [medicine({ name: LONG_NAME })],
-    storage: { [SETTINGS_STORE]: { webImages: false } }
+    storage: { [SETTINGS_STORE]: { webImages: false } },
+    stub: quiet
   });
   await tick();
   check("satırda ad tam metin olarak duruyor", app.document.querySelector(".medicine-title").textContent.includes(LONG_NAME), true);
-  const details = app.document.querySelector(".details");
-  check("ayrıntı başlangıçta kapalı", details.classList.contains("hidden"), true);
-  check("ayrıntıda tam ad alanı var", app.document.querySelector(".medicine-full-name strong")?.textContent, LONG_NAME);
+  check("ayrıntı başlangıçta kapalı", app.document.querySelector(".details").classList.contains("hidden"), true);
   app.document.querySelector(".medicine-title-toggle").click();
+  await tick(10);
   check("genişletince ayrıntı açıldı", app.document.querySelector(".details").classList.contains("hidden"), false);
-  check("genişletince tam ad görünür", app.document.querySelector(".details .medicine-full-name strong")?.textContent, LONG_NAME);
+  check("\"İlaç adı (tam)\" alanı kaldırıldı", app.document.querySelector(".medicine-full-name"), null);
+  check("ayrıntıda tam ad tekrarı yok", /İlaç adı \(tam\)/.test(app.document.querySelector(".details").textContent), false);
+  check("prospektüs düğmesi kaldırıldı", app.document.querySelector(".prospektus"), null);
+  check("prospektüs penceresi kaldırıldı", app.document.getElementById("prospektusDialog"), null);
+  check("kutu fotoğrafı ekleme düğmesi var", app.document.querySelector(".details .medicine-photo-input")?.getAttribute("accept"), "image/*");
+  check("fotoğraf kaldırma düğmesi başlangıçta gizli", app.document.querySelector(".details .photo-remove").classList.contains("hidden"), true);
+
+  // Fotoğraf seçilince (bu ortamda IndexedDB yok) uygulama bozulmadan bilgi verir.
+  const input = app.document.querySelector(".details .medicine-photo-input");
+  const file = new app.window.File([new Uint8Array([1, 2, 3])], "kutu.jpg", { type: "image/jpeg" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  input.dispatchEvent(new app.window.Event("change"));
+  await tick();
+  check("depo yokken bilgi mesajı", /Fotoğraf kaydedilemedi/.test(app.statusText()), true);
+  check("depo yokken hata kaydı yok", app.errors.length, 0);
   app.close();
 
-  // --- 6) Punto ayarı ------------------------------------------------------
-  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { webImages: false } } });
+  // --- 9) Punto ayarı -----------------------------------------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { webImages: false } }, stub: quiet });
   await tick();
   check("varsayılan punto", app.document.documentElement.style.getPropertyValue("--text-scale"), "1");
   app.document.getElementById("openSettings").click();
   check("ayar ekranı punto seçimini gösteriyor", app.document.getElementById("settingTextScale").value, "1");
+  check("ayar ekranında prospektüs anahtarı yok", app.document.getElementById("settingProspectus"), null);
   app.document.getElementById("settingTextScale").value = "1.3";
   app.document.getElementById("settingTextScale").dispatchEvent(new app.window.Event("change"));
   check("canlı önizleme", app.document.documentElement.style.getPropertyValue("--text-scale"), "1.3");
@@ -123,8 +182,8 @@ function wikipediaStub(calls, { fail = false } = {}) {
   check("data-text-scale", app.document.documentElement.getAttribute("data-text-scale"), "1.3");
   app.close();
 
-  // --- 7) Geçersiz punto değeri en yakın seçeneğe çekilir -------------------
-  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { textScale: 5, webImages: false } } });
+  // --- 10) Geçersiz punto değeri en yakın seçeneğe çekilir -----------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { textScale: 5, webImages: false } }, stub: quiet });
   await tick();
   check("5 → 1.3'e çekildi", app.document.documentElement.style.getPropertyValue("--text-scale"), "1.3");
   app.close();
