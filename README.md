@@ -25,7 +25,8 @@ node test/device.test.cjs    # cihazdaki yedek geçmişi, sekmeler arası senkro
 node test/native.test.cjs    # Capacitor yerel bildirim köprüsü (APK)
 node test/settings.test.cjs  # bildirim ayarları + toolbar etiketleri
 node test/images.test.cjs    # webden kutu fotoğrafı araması, kaldırılan alanlar, punto ayarı
-node test/photo.test.cjs     # cihazdan eklenen kutu fotoğrafı (IndexedDB, fake-indexeddb)
+node test/photo.test.cjs     # kutu fotoğrafı penceresi: telefondan ekleme (IndexedDB) + webde arama
+node test/reminder.test.cjs  # hatırlatıcılar: saatlik/günlük/haftalık/aylık, alarm, 4 erteleme sınırı, üst uyarı
 ```
 
 Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştırır, sahte bir "şimdi" verir ve `<dialog>` metotlarını taklit eder. Fotoğraf testi gerçek bir IndexedDB uygulamasıyla (`fake-indexeddb`) çalışır. Depoda build adımı ve çalışma zamanı bağımlılığı yoktur; jsdom ve fake-indexeddb yalnızca geliştirme/test içindir.
@@ -40,7 +41,8 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - Mevcut stok ve günlük kullanımdan sabit stok başlangıç tarihine göre fiili bitiş tahmini
 - İlaç kutusu fotoğrafı: satır genişletilip "Fotoğraf ekle" ile **veya** ilaç adının sağındaki boş görsel alanına (＋) dokunularak cihazdan fotoğraf eklenir (IndexedDB, internetsiz çalışır); fotoğraf gelince alan dokunmaya kapanır, "Kaldır" ile silinince ＋ geri gelir
 - Web araması (isteğe bağlı): kutu fotoğrafı bulunamazsa Wikipedia/Commons'ta marka adı aranır; yalnızca kutu/ürün fotoğrafına benzeyen görseller kabul edilir, kimyasal yapı (formül) görselleri elenir
-- Uzun ilaç adları satırda sarmalanır; ayrıntı bölümünde ad tekrarı yok
+- Uzun ilaç adları satırda sarmalanır; satır genişletildiğinde "Tam ad" alanında tam metin görünür
+- **Hatırlatıcılar ve alarmlar** (🔔 üst çubuk): ilaç kullanımı ve randevu için saatlik / günlük / haftalık / aylık tekrar eden alarmlar; alarm zamanı gelince sesli/titreşimli pencere açılır, **5 dk ertele** (en fazla **4** kez) ve **Kullandım/Kapat** düğmeleri; 4 erteleme bitince alarm tamamen kapanır ve kullanılmayan ilaç için **ekranın üstünde kırmızı uyarı** görünür; APK'da uygulama kapalıyken de yerel bildirim çalar
 - Ayarlar: punto (Küçük/Normal/Büyük/Çok büyük), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme
@@ -73,7 +75,9 @@ Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte g
 - Otomatik yedek kopyaları yalnızca bu cihazda ve uygulamanın depolama alanında durur; uygulama verisi silinirse kopyalar da silinir.
 - Uygulama kapalıyken tam zamanında bildirim için Push API ve sunucu tarafı zamanlama gerekir; bu statik GitHub Pages sürümünde etkin değildir.
 - OCR kodu Tesseract.js **v5** çıktısına (`data.lines`, `data.words`) bağlıdır; `index.html` bu yüzden `5.1.1` sürümüne sabitlenmiştir. v6+ yalnızca `data.blocks` döndürdüğü için yükseltme `findMedicineAnchors` fonksiyonunun yeniden yazılmasını gerektirir.
-- **Kutu fotoğrafı:** Öncelik her zaman cihazdan eklenen fotoğraftır (IndexedDB, ilaç başına 8 MB; uygulama verisi silinince silinir). Cihazda fotoğraf yoksa ve ayar açıksa Wikipedia/Commons'ta marka adı (`gsrsearch=<marka> ilaç`) aranır; **yalnızca** dosya adı marka adını ve kutu/ürün/yüzey ipuçlarını (`box`, `kutu`, `tablet`, `blister` …) içeren görseller kabul edilir, kimyasal yapı/formül görselleri (`structure`, `formula`, `.svg` …) elenir. Sonuçlar cihazda önbelleklenir (görsel 30 gün, sonuçsuz 7 gün), ayar kapalıyken hiçbir ağ isteği yapılmaz. Türkçe markaların kutu fotoğrafları Wikipedia'da çoğu zaman bulunmaz; bu yüzden kendi fotoğrafınızı eklemek en güvenilir yoldur.
+- **Kutu fotoğrafı:** Görsel alanına (＋) veya "Fotoğraf ekle"ye dokununca açılan pencerede (a) telefondan fotoğraf seçilir, (b) **webde arama** yapılır: Wikimedia Commons'ta arama sonuçları küçük resim olarak listelenir, beğendiğiniz dokunarak ilaca bağlanır (seçim cihazda saklanır, internetsiz görünür). Öncelik her zaman cihazdan eklenen fotoğraftır (IndexedDB, ilaç başına 8 MB; uygulama verisi silinince silinir). Cihazda fotoğraf yoksa ve ayar açıksa Wikipedia/Commons'ta marka adı (`gsrsearch=<marka> ilaç`) aranır; **yalnızca** dosya adı marka adını ve kutu/ürün/yüzey ipuçlarını (`box`, `kutu`, `tablet`, `blister` …) içeren görseller kabul edilir, kimyasal yapı/formül görselleri (`structure`, `formula`, `.svg` …) elenir. Sonuçlar cihazda önbelleklenir (görsel 30 gün, sonuçsuz 7 gün), ayar kapalıyken hiçbir ağ isteği yapılmaz. Türkçe markaların kutu fotoğrafları Wikipedia'da çoğu zaman bulunmaz; bu yüzden kendi fotoğrafınızı eklemek en güvenilir yoldur.
+- **Alarm sınırı:** Uygulama açıkken alarm penceresi açılır, ses (WebAudio bip) ve titreşim çalışır. Uygulama kapalıyken Android yerel bildirimi (bildirim sesi) çalar; tam ekran çalan/kilidi açan bir çalar saat davranışı özel Android kodu gerektirdiğinden yoktur — bildirime dokununca uygulama açılır ve alarm penceresi gelir. 5 dakikalık erteleme uygulama içinden yapılır; 4 erteleme sonrası alarm tamamen kapanır ve kullanılmayan ilaç "Kullanılmadı" uyarısıyla ekranın üstünde görünür.
+- Hatırlatıcılar yedek dosyasına dahil değildir (yalnızca ilaç listesi yedeklenir).
 - İlk OCR/PDF/Excel kullanımı için ilgili CDN kütüphanelerinin indirilmesi gerekir.
 - OCR sonucu kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Kesilmiş ilaç adları otomatik tamamlanmaz.
 - Stok bitiş tarihi, girilen mevcut miktar ve günlük kullanım üzerinden yapılan tahmindir; tıbbi doz önerisi değildir.

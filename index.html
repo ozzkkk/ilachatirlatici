@@ -8,19 +8,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.9">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.10">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.9">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.10">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.9" defer></script>
+  <script src="./app.js?v=2026.12.24.10" defer></script>
 </head>
 <body>
   <header class="topbar">
     <strong>İlaç Takip</strong>
-    
+    <button id="openReminders" type="button" class="secondary topbar-button" title="Hatırlatıcılar ve alarmlar" aria-label="Hatırlatıcılar ve alarmlar">🔔 Hatırlatıcılar</button>
   </header>
   <nav class="toolbar">
     <div class="toolbar-actions">
@@ -44,6 +44,7 @@
       <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
     </div>
   </nav>
+  <div id="reminderBanner" class="reminder-banner hidden" role="alert" aria-live="assertive"></div>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
     <section class="section-title"><label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label><label class="sort-control"><span>Sırala</span><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="">Varsayılan</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="actualEnd">Mevcut doz bitiş tarihi</option></select></label><h1>İlaç Listesi</h1></section>
@@ -58,6 +59,61 @@
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
+  <dialog id="photoDialog" aria-labelledby="photoTitle">
+    <h2 id="photoTitle">Kutu fotoğrafı</h2>
+    <p id="photoMedicine" class="hint"></p>
+    <div class="photo-search-row">
+      <input id="photoQuery" type="search" placeholder="Örn. Parol ilaç kutusu" aria-label="Fotoğraf arama metni">
+      <button id="photoSearch" type="button" class="primary">Webde ara</button>
+    </div>
+    <p id="photoStatus" class="hint" role="status"></p>
+    <div id="photoResults" class="photo-results"></div>
+    <div class="review-actions">
+      <label class="secondary file-button">Telefondan seç<input id="photoFile" type="file" accept="image/*"></label>
+      <button id="photoRemove" type="button" class="danger hidden">Web fotoğrafını kaldır</button>
+      <button id="closePhoto" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="reminderDialog" aria-labelledby="reminderDialogTitle">
+    <h2 id="reminderDialogTitle">Hatırlatıcılar ve alarmlar</h2>
+    <p class="hint">Saatlik, günlük, haftalık veya aylık tekrar eden ilaç kullanımı ve randevu alarmları. Alarm çaldığında 5 dakika erteleyebilirsiniz; 4 ertelemeden sonra tamamen kapanır ve kullanılmayan ilaç için ekranın üstünde uyarı görünür.</p>
+    <div id="reminderList" class="reminder-list"></div>
+    <div class="review-actions">
+      <button id="newReminder" type="button" class="primary">Yeni hatırlatıcı</button>
+      <button id="closeReminders" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="reminderFormDialog" aria-labelledby="reminderFormTitle">
+    <form method="dialog" id="reminderForm">
+      <h2 id="reminderFormTitle">Yeni hatırlatıcı</h2>
+      <label>Tür<select name="kind"><option value="medicine">İlaç kullanımı</option><option value="appointment">Randevu</option></select></label>
+      <label id="reminderMedicineWrap">İlaç<select name="medicineId"></select></label>
+      <label id="reminderTitleWrap">Randevu başlığı<input name="title" maxlength="120" placeholder="Örn. Kardiyoloji kontrolü"></label>
+      <label>Tekrar<select name="repeat"><option value="hourly">Saatlik</option><option value="daily">Günlük</option><option value="weekly">Haftalık</option><option value="monthly">Aylık</option></select></label>
+      <label>Saat<input name="time" type="time" value="09:00"></label>
+      <label id="reminderWeekdayWrap">Haftanın günü<select name="weekday"><option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option><option value="7">Pazar</option></select></label>
+      <label id="reminderMonthWrap">Ayın günü<input name="dayOfMonth" type="number" min="1" max="31" value="1" inputmode="numeric"></label>
+      <label>Başlangıç tarihi<input name="startDate" type="date"></label>
+      <label>Bitiş tarihi (isteğe bağlı)<input name="endDate" type="date"></label>
+      <label class="switch-row"><input name="enabled" type="checkbox" checked> Etkin</label>
+      <div class="review-actions">
+        <button id="cancelReminder" type="button" class="secondary">İptal</button>
+        <button id="saveReminder" class="primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="alarmDialog" class="alarm-dialog" aria-labelledby="alarmTitle">
+    <p class="alarm-kicker" aria-hidden="true">⏰</p>
+    <h2 id="alarmTitle">İlaç zamanı</h2>
+    <p id="alarmName" class="alarm-name"></p>
+    <p id="alarmWhen" class="hint"></p>
+    <p id="alarmSnoozeInfo" class="hint"></p>
+    <div class="review-actions alarm-actions">
+      <button id="alarmDone" type="button" class="primary">Kullandım</button>
+      <button id="alarmSnooze" type="button" class="secondary">5 dk ertele</button>
+      <button id="alarmClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
   <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle">Ayarlar</h2>
     <div class="settings-grid">
