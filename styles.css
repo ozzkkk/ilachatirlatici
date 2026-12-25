@@ -313,13 +313,14 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar .selection-actions{gap:6px}
 .sort-bar .selection-bar button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
 /* Arama ve sıralama kutuları üst çubukta; arama sıralamanın solunda. */
-.topbar .topbar-search{flex:0 1 clamp(120px,26vw,200px);margin:0 0 0 auto}
-.topbar .topbar-search input{width:100%;padding:8px 11px;font-size:calc(13px * var(--text-scale))}
-.topbar .topbar-sort{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
-.topbar .topbar-sort select{max-width:min(215px,52vw);padding:8px 26px 8px 9px;font-size:calc(13px * var(--text-scale))}
-.chips-row{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;background:#f5f6f8}
+/* Arama ve sıralama, filtre çipleriyle aynı satırda en sağda durur. */
+.chips-row{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;background:#f5f6f8;flex-wrap:wrap}
 .chips-row .icon-button{font-size:18px;padding:7px 10px;border-radius:9px;flex:0 0 auto}
 .chips-row .filter-chips{padding:0;flex:1 1 auto;min-width:0}
+.chips-row .chips-search{flex:0 1 clamp(120px,22vw,190px);margin:0 0 0 auto}
+.chips-row .chips-search input{width:100%;padding:8px 11px;font-size:calc(13px * var(--text-scale))}
+.chips-row .chips-sort{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
+.chips-row .chips-sort select{max-width:min(215px,52vw);padding:8px 26px 8px 9px;font-size:calc(13px * var(--text-scale))}
 .search-wrap{display:flex;align-items:center;margin:0 0 0 auto}
 .search-wrap input{width:min(190px,42vw);padding:9px 12px;border:1px solid #d5d7da;border-radius:8px;
   background:#fff;color:#222;font-size:calc(14px * var(--text-scale));font-family:inherit}
@@ -329,11 +330,14 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar .sort-control{margin:0;gap:0;font-size:14px;color:#3d444b}
 .sort-bar .sort-control select{max-width:min(230px,60vw)}
 @media(max-width:560px){
-  /* Dar ekranda ad tek başına üst satırda kalsın, arama + sıralama altına insin. */
+  /* Dar ekranda üst çubukta yalnızca ad kalır; arama + sıralama çiplerin alt satırına iner. */
   .topbar .brand{flex:1 1 100%}
-  .topbar .topbar-search{flex:1 1 120px;margin-left:0}
-  .topbar .topbar-sort select{max-width:min(168px,44vw);font-size:12.5px}
   .chips-row{padding:6px 8px 2px;gap:6px}
+  /* Çipler ☰ ile aynı satırda kalır; arama + sıralama alt satıra inip sağa yaslanır. */
+  .chips-row .filter-chips{min-width:min(100%,210px)}
+  .chips-row .chips-search{flex:1 1 140px;margin-left:0}
+  .chips-row .chips-sort{flex:0 0 auto}
+  .chips-row .chips-sort select{max-width:min(168px,44vw);font-size:12.5px}
   .sort-bar{padding:8px 18px;gap:6px}
   .search-wrap{flex:1 1 120px;margin-left:auto}
   .search-wrap input{width:100%;padding:8px 10px;font-size:13px}

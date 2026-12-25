@@ -26,17 +26,24 @@ const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 
 // --- 1) Üst çubuk: ad (en solda) · arama · sıralama ---------------------
 const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
-check("üst çubuk sırası", headerIds, ["brand", "search-wrap topbar-search", "sort-control topbar-sort"]);
+// Tur 8: üst çubukta yalnızca ad kaldı; arama + sıralama çipler satırının en sağında.
+check("üst çubukta yalnızca ad var", headerIds, ["brand"]);
+check("çipler satırı sırası", [...$("chipsRow").children].map(node => node.id || node.className),
+  ["openMenu", "filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
+check("arama ve sıralama çiplerin sağında", [...$("chipsRow").children].indexOf($("searchInput").closest("label")),
+  [...$("chipsRow").children].length - 2);
+check("çipler satırında üç filtre öğesi birlikte", $("chipsRow").querySelectorAll(".filter-chip").length, 4);
 check("uygulama adı en solda", doc.querySelector(".topbar").firstElementChild.classList.contains("brand"), true);
 check("menü düğmesi alt satırda", [doc.querySelector(".topbar #openMenu"), $("openMenu").parentElement.id], [null, "chipsRow"]);
-check("menü düğmesi Tümü çipinin solunda", [...$("chipsRow").children].map(node => node.id), ["openMenu", "filterChips"]);
+check("menü düğmesi Tümü çipinin solunda", [...$("chipsRow").children].map(node => node.id).filter(Boolean), ["openMenu", "filterChips"]);
 check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
 check("logo ve uygulama adı", [Boolean(doc.querySelector(".brand .brand-logo")), doc.querySelector(".brand").textContent.replace(/\s+/g, " ").trim()], [true, "İlaç Takip"]);
 const version = (doc.querySelector('link[rel="manifest"]').getAttribute("href").match(/[?&]v=([^&]+)/) || [])[1];
 check("üst çubukta sürüm numarası yok", $("appVersion"), null);
-check("arama ve sıralama üst çubukta", [Boolean(doc.querySelector(".topbar #searchInput")), Boolean(doc.querySelector(".topbar #sortMedicines"))], [true, true]);
-check("arama sıralamanın solunda", [...doc.querySelector(".topbar").children].indexOf($("searchInput").closest(".search-wrap"))
-  < [...doc.querySelector(".topbar").children].indexOf($("sortMedicines").closest(".sort-control")), true);
+check("arama ve sıralama üst çubuktan kalktı", [Boolean(doc.querySelector(".topbar #searchInput")), Boolean(doc.querySelector(".topbar #sortMedicines"))], [false, false]);
+check("arama ve sıralama çipler satırında", [Boolean(doc.querySelector("#chipsRow #searchInput")), Boolean(doc.querySelector("#chipsRow #sortMedicines"))], [true, true]);
+check("arama sıralamanın solunda", [...$("chipsRow").children].indexOf($("searchInput").closest(".chips-search"))
+  < [...$("chipsRow").children].indexOf($("sortMedicines").closest(".chips-sort")), true);
 check("eski üst satır düğmeleri kalktı", [doc.querySelector(".toolbar"), $("archiveAction")], [null, null]);
 
 // --- 2) Menü çekmecesi --------------------------------------------------
@@ -199,7 +206,8 @@ check("çubuk sırası: tik · seçim işlemleri", [...sortBar.children].map(nod
   ["select-all-wrap", "selection-bar hidden"]);
 check("tümünü seç en solda", sortBar.firstElementChild.classList.contains("select-all-wrap"), true);
 check("seçim işlemleri tikin sağında", [...sortBar.children].indexOf($("selectionBar")), 1);
-check("arama ve sıralama sağa yaslı", /\.topbar \.topbar-search\{[^}]*margin:0 0 0 auto/.test(rowCss) && /\.topbar \.topbar-sort\{[^}]*margin:0;/.test(rowCss), true);
+check("arama ve sıralama sağa yaslı", /\.chips-row \.chips-search\{[^}]*margin:0 0 0 auto/.test(rowCss) && /\.chips-row \.chips-sort\{[^}]*margin:0;/.test(rowCss), true);
+check("çipler satırı kaydırınca taşmaz", /\.chips-row\{[^}]*flex-wrap:wrap/.test(rowCss), true);
 check("çipler satırı menü düğmesiyle hizalı", /\.chips-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
 check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:6px 18px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);

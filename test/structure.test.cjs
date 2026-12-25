@@ -103,6 +103,11 @@ const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
   const firstRowOrder = [...rows[0].querySelectorAll("input, button")].map(node => node.className.split(" ")[0]);
   check("sekme sırası: kutu → başlık → fotoğraf → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "medicine-thumb"]);
   check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
+  check("arama ve sıralama çipler satırında", [$("chipsRow").contains($("searchInput")), $("chipsRow").contains($("sortMedicines"))], [true, true]);
+  check("üst çubukta arama kutusu yok", Boolean(doc.querySelector(".topbar #searchInput")), false);
+  check("arama/sıralama satırın sonunda", [...$("chipsRow").children].slice(-2).map(node => node.className.split(" ")[0]),
+    ["search-wrap", "sort-control"]);
+  check("çipler satırı sağa yaslı arama kuralı", /\.chips-row \.chips-search\{[^}]*margin:0 0 0 auto/.test(css), true);
   check("seçim çubuğu başta gizli", $("selectionBar").classList.contains("hidden"), true);
   check("seçim çubuğu tikin sağında", [...$("sortBar").children].indexOf($("selectionBar")), 1);
 
