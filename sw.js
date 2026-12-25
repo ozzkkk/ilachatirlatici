@@ -8,11 +8,12 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=2026.12.25.9",
-  "./styles.css?v=2026.12.25.9",
-  "./app.js?v=2026.12.25.9",
+  "./manifest.webmanifest?v=2026.12.25.10",
+  "./styles.css?v=2026.12.25.10",
+  "./app.js?v=2026.12.25.10",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/fonts/DejaVuSans-TR.ttf"
 ].map(path => new URL(path, BASE).href);
 
 self.addEventListener("install", event => {

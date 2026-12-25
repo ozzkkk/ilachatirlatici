@@ -11,6 +11,7 @@ function check(label, actual, expected) {
 }
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 10));
+const SETTINGS_STORE = "ilac-takip-settings-v1";
 
 function capacitorStub(calls, { permission = "granted" } = {}) {
   return window => {
@@ -38,21 +39,34 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
     stub: capacitorStub(calls)
   });
   await tick();
-  check("bir bildirim zamanlandı", calls.scheduled.length, 1);
-  check("başlık", calls.scheduled[0]?.title, "İlaç hatırlatması");
-  check("gövde ilaç adını içerir", /Parol 500 mg/.test(calls.scheduled[0]?.body || ""), true);
-  check("zamanlama allowWhileIdle", calls.scheduled[0]?.schedule?.allowWhileIdle, true);
+  // Haftalık özet bildirimi listede ayrı bir kayıttır; ilaç bildirimlerini ayırıyoruz.
+  const doses = () => calls.scheduled.filter(item => !(item.extra && item.extra.kind === "weekly-summary"));
+  check("bir bildirim zamanlandı", doses().length, 1);
+  check("başlık", doses()[0]?.title, "İlaç hatırlatması");
+  check("gövde ilaç adını içerir", /Parol 500 mg/.test(doses()[0]?.body || ""), true);
+  check("zamanlama allowWhileIdle", doses()[0]?.schedule?.allowWhileIdle, true);
+
+  // Haftalık uyum özeti: her pazartesi 09:00 (Capacitor'de 2 = pazartesi)
+  const weekly = calls.scheduled.find(item => item.extra && item.extra.kind === "weekly-summary");
+  check("haftalık özet bildirimi var", Boolean(weekly), true);
+  check("haftalık özet zamanlaması", weekly?.schedule?.on, {weekday: 2, hour: 9, minute: 0});
+  check("haftalık özet tekrarlanır", weekly?.schedule?.repeats, true);
+  check("haftalık özet uygulama kapalıyken de çalar", weekly?.schedule?.allowWhileIdle, true);
+  check("haftalık özet başlığı", weekly?.title, "Haftalık uyum özeti");
+  check("haftalık özet gövdesi", /Geçen hafta|işaretlenen doz yok/.test(weekly?.body || ""), true);
+  check("haftalık özet kimliği pozitif", Number.isInteger(weekly?.id) && weekly.id > 0, true);
+  check("haftalık özet dosyada benzersiz", calls.scheduled.filter(item => item.id === weekly?.id).length, 1);
 
   // stock 30 / günlük 2 -> 15 gün -> 24 Aralık'tan itibaren 2027-01-07; 3 gün önce 2027-01-04 09:00
-  const scheduledAt = calls.scheduled[0]?.schedule?.at;
+  const scheduledAt = doses()[0]?.schedule?.at;
   check("zamanlama tarihi (bitiş - 3 gün, 09:00)", [
     scheduledAt?.getFullYear(), scheduledAt?.getMonth() + 1, scheduledAt?.getDate(), scheduledAt?.getHours()
   ], [2027, 1, 4, 9]);
-  check("bildirim kimliği pozitif tamsayı", Number.isInteger(calls.scheduled[0]?.id) && calls.scheduled[0].id > 0, true);
-  check("kimlik ilaçla ilişkilendirilmiş", calls.scheduled[0]?.extra?.medicineId, "m1");
+  check("bildirim kimliği pozitif tamsayı", Number.isInteger(doses()[0]?.id) && doses()[0].id > 0, true);
+  check("kimlik ilaçla ilişkilendirilmiş", doses()[0]?.extra?.medicineId, "m1");
 
   // --- 2) Aynı ilaç için kimlik kararlı --------------------------------------
-  const firstId = calls.scheduled[0].id;
+  const firstId = doses()[0].id;
   calls = { pending: [], cancelled: [], scheduled: [] };
   app.close();
   app = createApp({
@@ -61,7 +75,7 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
     stub: capacitorStub(calls)
   });
   await tick();
-  check("aynı ilaç/tarih aynı kimlik", calls.scheduled[0]?.id, firstId);
+  check("aynı ilaç/tarih aynı kimlik", doses()[0]?.id, firstId);
 
   // --- 3) Eski zamanlamalar iptal edilir -------------------------------------
   check("önceki bildirim iptal edildi", calls.cancelled.length, 0); // ilk açılışta bekleyen yok
@@ -74,7 +88,7 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
   });
   await tick();
   check("bekleyen bildirim iptal edildi", calls.cancelled, [{ id: firstId }]);
-  check("yeniden zamanlandı", calls.scheduled.length, 1);
+  check("yeniden zamanlandı", doses().length, 1);
 
   // --- 4) Geçmiş tarihli hatırlatma kurulmaz ---------------------------------
   app.close();
@@ -85,7 +99,8 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
     stub: capacitorStub(calls)
   });
   await tick();
-  check("geçmişe bildirim kurulmaz", calls.scheduled.length, 0);
+  check("geçmişe bildirim kurulmaz", doses().length, 0);
+  check("geçmiş ilaçta da haftalık özet kurulur", calls.scheduled.filter(item => item.extra && item.extra.kind === "weekly-summary").length, 1);
 
   // --- 5) Arşivlenmiş ilaç atlanır -------------------------------------------
   app.close();
@@ -96,7 +111,20 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
     stub: capacitorStub(calls)
   });
   await tick();
-  check("arşivdeki ilaç için bildirim yok", calls.scheduled.length, 0);
+  check("arşivdeki ilaç için bildirim yok", doses().length, 0);
+
+  // --- 5b) Haftalık özet ayarı kapatılınca planlanmaz ------------------------
+  app.close();
+  calls = { pending: [], cancelled: [], scheduled: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ stock: 30, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
+    storage: { [SETTINGS_STORE]: { weeklySummary: false } },
+    stub: capacitorStub(calls)
+  });
+  await tick();
+  check("haftalık özet kapalıyken planlanmaz", calls.scheduled.filter(item => item.extra && item.extra.kind === "weekly-summary").length, 0);
+  check("haftalık özet kapalıyken ilaç bildirimi sürer", doses().length, 1);
 
   // --- 6) İzin reddedilirse zamanlama yapılmaz -------------------------------
   app.close();

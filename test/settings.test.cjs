@@ -38,6 +38,8 @@ function capacitorStub(buffer) {
 }
 
 const at = n => n && [n.schedule?.at?.getFullYear(), n.schedule?.at?.getMonth() + 1, n.schedule?.at?.getDate(), n.schedule?.at?.getHours()];
+// Haftalık özet bildirimi ayrı kayıttır; ilaç bildirimleri bu yardımcıyla sayılır.
+const doses = () => calls.scheduled.filter(item => !(item.extra && item.extra.kind === "weekly-summary"));
 const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE) || "null");
 
 (async () => {
@@ -49,9 +51,10 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
     stub: capacitorStub(calls)
   });
   await tick();
-  check("varsayılan: tek bildirim", calls.scheduled.length, 1);
-  check("varsayılan: mevcut doz bitişi - 3 gün 09:00", at(calls.scheduled[0]), [2027, 1, 4, 9]);
-  check("varsayılan: ses açık (silent yok)", calls.scheduled[0].silent, false);
+  check("varsayılan: tek bildirim", doses().length, 1);
+  check("varsayılan: mevcut doz bitişi - 3 gün 09:00", at(doses()[0]), [2027, 1, 4, 9]);
+  check("varsayılan: ses açık (silent yok)", doses()[0].silent, false);
+  check("varsayılan: haftalık özet de planlandı", calls.scheduled.filter(item => item.extra && item.extra.kind === "weekly-summary").length, 1);
   check("kaydedilene kadar ayar deposu boş", daysOf(app), null);
 
   // --- 2) Ayar ekranı: 7 gün önce, reçete tarihi, sessiz ---------------------
@@ -66,10 +69,10 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
   resetCalls([{ id: 42 }]);
   app.document.getElementById("applySettings").click();
   await tick();
-  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 0.9, webImages: true, theme: "system", lockEnabled: false, lockPin: "", lockMinutes: 5 });
+  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 0.9, webImages: true, theme: "system", lockEnabled: false, lockPin: "", lockMinutes: 5, weeklySummary: true, bioId: "" });
   check("eski zamanlama iptal edildi", calls.cancelled, [{ id: 42 }]);
-  check("yeni bildirim: reçete tarihi - 7 gün", at(calls.scheduled[0]), [2027, 1, 3, 9]);
-  check("ses kapalı → silent", calls.scheduled[0].silent, true);
+  check("yeni bildirim: reçete tarihi - 7 gün", at(doses()[0]), [2027, 1, 3, 9]);
+  check("ses kapalı → silent", doses()[0].silent, true);
   check("kaydet sonrası durum metni", /Bildirim ayarları kaydedildi/.test(app.statusText()), true);
 
   // --- 3) Sınır dışı gün değeri 30'a kırpılır --------------------------------
@@ -86,12 +89,12 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
   resetCalls();
   app.document.getElementById("applySettings").click();
   await tick();
-  check("ikisi de → iki bildirim", calls.scheduled.length, 2);
-  const sortedDates = calls.scheduled
+  check("ikisi de → iki bildirim", doses().length, 2);
+  const sortedDates = doses()
     .map(item => at(item).slice(0, 3))
     .sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]));
   check("iki bildirimin tarihleri", sortedDates, [[2027, 1, 7], [2027, 1, 10]]);
-  check("türler ayrı", calls.scheduled.map(item => item.extra.kind).sort(), ["actual", "prescribed"]);
+  check("türler ayrı", doses().map(item => item.extra.kind).sort(), ["actual", "prescribed"]);
 
   // --- 5) Bildirimleri kapat: zamanlama yok, panel kalır --------------------
   app.document.getElementById("openSettings").click();

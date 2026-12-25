@@ -1,6 +1,8 @@
 // Kalan gün rozeti, kullanım geçmişi / uyum ekranı, bugünün dozları ve CSV dışa aktarma.
 //
 //   npm install && node test/history.test.cjs
+const fs = require("node:fs");
+const path = require("node:path");
 const { createApp, medicine } = require("./boot.cjs");
 
 const results = [];
@@ -14,6 +16,12 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
 const LOG_STORE = "ilac-takip-reminder-log-v1";
 const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
 const quiet = window => { window.console.warn = () => {}; };
+// PDF artık metin tabanlı: gömülü TTF fetch ile yüklenir.
+const FONT_BYTES = fs.readFileSync(path.join(__dirname, "..", "assets", "fonts", "DejaVuSans-TR.ttf"));
+const fontStub = window => {
+  const buffer = FONT_BYTES.buffer.slice(FONT_BYTES.byteOffset, FONT_BYTES.byteOffset + FONT_BYTES.byteLength);
+  window.fetch = async () => ({ok: true, arrayBuffer: async () => buffer});
+};
 
 // 24.12.2026 12:00 sabit "şimdi"; günlük 08:00 hatırlatıcı 18 Aralık'ta başladı.
 const reminder = (overrides = {}) => ({
@@ -140,7 +148,7 @@ const buildLog = (entries) => Object.fromEntries(entries);
     when: [2026, 12, 24, 12, 0],
     records: [medicine({ id: "m1", name: "Parol 500 mg" })],
     storage: { [REMINDER_STORE]: [reminder()], [LOG_STORE]: log },
-    stub: quiet
+    stub: window => { quiet(window); fontStub(window); }
   });
   await tick();
   const doc8 = app.document;
@@ -157,32 +165,32 @@ const buildLog = (entries) => Object.fromEntries(entries);
   check("satırda Ertelendi yazar", doc8.querySelector("#historyToday .history-dose-state").textContent, "Ertelendi");
   check("erteleme sonrası konsol hatası yok", app.errors.length, 0);
 
-  // --- 9) Doktor raporu (PDF): liste + uyum özeti sayfaları --------------
-  const drawn = [];
-  const fakeCtx = {
-    fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    fillText(text) { drawn.push(String(text)); },
-    measureText(text) { return {width: String(text).length * 9}; },
-    set fillStyle(value) {}, set font(value) {}, set strokeStyle(value) {}
-  };
-  Object.defineProperty(app.window.HTMLCanvasElement.prototype, "getContext", {value: () => fakeCtx, configurable: true});
-  Object.defineProperty(app.window.HTMLCanvasElement.prototype, "toDataURL", {value: () => "data:image/jpeg;base64,/9j/4AAQSkZJRg==", configurable: true});
+  // --- 9) Doktor raporu (PDF): metin tabanlı, gömülü TTF ---------------
+  // doc8 hâlâ açık: PDF dışa aktarmayı onun üzerinden tetikliyoruz.
   const pdfs = [];
-  app.window.Blob = class { constructor(parts, options) { pdfs.push({bytes: parts[0], type: options && options.type}); } };
-  app.window.URL.createObjectURL = () => "blob:pdf";
-  app.window.URL.revokeObjectURL = () => {};
+  doc8.defaultView.Blob = class { constructor(parts, options) { pdfs.push({bytes: parts[0], type: options && options.type}); } };
+  doc8.defaultView.URL.createObjectURL = () => "blob:pdf";
+  doc8.defaultView.URL.revokeObjectURL = () => {};
   const downloads = [];
-  app.window.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+  doc8.defaultView.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
   doc8.getElementById("historyPdf").click();
-  await tick();
-  check("doktor raporu başlığı çizildi", drawn.includes("Uyum Raporu"), true);
-  check("uyum özeti çizildi", drawn.includes("Son 30 gün (25.11.2026 – 24.12.2026)"), true);
-  check("uyum yüzdesi çizildi", drawn.includes("alınan 5 / 6 · %83"), true);
-  check("ilaç satırı raporda", drawn.includes("Parol 500 mg"), true);
+  for (let attempt = 0; attempt < 40 && !pdfs.length; attempt += 1) await tick(25);
+  const pdfBytes = Buffer.from(pdfs[0].bytes);
+  const pdfText = pdfBytes.toString("latin1");
   check("rapor dosya adı", downloads, ["ilac-raporu-2026-12-24.pdf"]);
   check("PDF tipi", pdfs[0].type, "application/pdf");
-  check("PDF iki sayfa", /\/Count 2/.test(Buffer.from(pdfs[0].bytes).toString("latin1")), true);
-  check("PDF rapor sayfası içerir", Buffer.from(pdfs[0].bytes).toString("latin1").startsWith("%PDF-1.4"), true);
+  check("PDF başlığı", pdfText.startsWith("%PDF-1.4"), true);
+  check("PDF gömülü yazı tipi", [pdfText.includes("/FontFile2"), pdfText.includes("/ToUnicode"), pdfText.includes("/Identity-H")], [true, true, true]);
+  check("PDF iki sayfa", /\/Count 2/.test(pdfText), true);
+  check("PDF metin akışı (hex glifler)", /BT \/F1 [\d.]+ Tf [\d. ]+ rg [\d. ]+ Td <[0-9A-F]+> Tj ET/.test(pdfText), true);
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const parsed = await pdfjs.getDocument({data: new Uint8Array(pdfBytes), isEvalSupported: false, useSystemFonts: false}).promise;
+  check("pdf.js sayfa sayısı", parsed.numPages, 2);
+  const page1 = (await (await parsed.getPage(1)).getTextContent()).items.map(item => item.str).join("");
+  const page2 = (await (await parsed.getPage(2)).getTextContent()).items.map(item => item.str).join("");
+  check("liste sayfası metni", page1.includes("İlaç Listesi") && page1.includes("Parol 500 mg"), true);
+  check("rapor sayfası metni", page2.includes("Uyum Raporu") && page2.includes("alınan 5 / 6 · %83"), true);
+  check("rapor sayfasında ilaç uyumu", page2.includes("Parol 500 mg") && page2.includes("%83"), true);
   check("rapor sonrası konsol hatası yok", app.errors.length, 0);
   app.close();
 

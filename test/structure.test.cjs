@@ -1,0 +1,147 @@
+// Yapı · erişilebilirlik · çevrimdışı sözleşmesi (tarayıcısız "e2e").
+//
+// Bu ortamda gerçek tarayıcı (Playwright/Chromium) yok; bu yüzden görsel
+// regresyon yerine ölçülebilir sözleşmeler doğrulanır:
+//   · HTML: benzersiz kimlikler, etiketli alanlar, type="button", alt metinleri
+//   · CSS: dengeli süzdemeler, odak halkası, hareket azaltma, kırılım noktaları
+//   · DOM: gerçek veriyle çizilen satırların yapısı ve sekme sırası
+//   · Çevrimdışı: manifest ikonları + sw.js varlık listesi diskte gerçekten var
+//
+//   npm install && node test/structure.test.cjs
+const fs = require("node:fs");
+const path = require("node:path");
+const { createApp, medicine } = require("./boot.cjs");
+
+const results = [];
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  results.push(ok);
+  console.log((ok ? "PASS  " : "FAIL  ") + label + "  → " + JSON.stringify(actual) + (ok ? "" : " (beklenen " + JSON.stringify(expected) + ")"));
+}
+
+const ROOT = path.join(__dirname, "..");
+const read = file => fs.readFileSync(path.join(ROOT, file), "utf8");
+const html = read("index.html");
+const appJs = read("app.js");
+const css = read("styles.css");
+const swJs = read("sw.js");
+const manifest = read("manifest.webmanifest");
+const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  // --- 1) HTML sözleşmesi ------------------------------------------------
+  const app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [
+      medicine(),
+      medicine({ id: "m2", name: "Majezik 100 mg", stock: 3, dailyUse: 1 }),
+      medicine({ id: "m3", name: "Eski İlaç", stock: 0, dailyUse: 0, prescribedEndDate: "06.12.2026" })
+    ]
+  });
+  await tick();
+  const doc = app.document;
+  const $ = id => doc.getElementById(id);
+
+  const ids = [...doc.querySelectorAll("[id]")].map(node => node.id);
+  check("kimlikler benzersiz", ids.length - new Set(ids).size, 0);
+  check("kimlikler boş değil", ids.filter(id => !id.trim()).length, 0);
+
+  // app.js'in aradığı her #kimlik HTML'de bulunmalı (dinamik olanlar hariç).
+  const dynamicIds = new Set(["medicineTemplate"]);
+  const referenced = [...new Set([...appJs.matchAll(/\$\("([A-Za-z][\w-]*)"\)/g)].map(match => match[1]))];
+  check("app.js kimlik başvuruları HTML'de var", referenced.filter(id => !dynamicIds.has(id) && !ids.includes(id)), []);
+
+  const buttons = [...doc.querySelectorAll("button")];
+  check("her düğmede type var", buttons.filter(node => !node.getAttribute("type")).map(node => node.id || node.className), []);
+  check("form içindeki düğmelerin türü açık", buttons.filter(node => node.closest("form") && !node.getAttribute("type")).length, 0);
+  check("düğme sayısı (çekmece + pencereler dahil)", buttons.length > 40, true);
+
+  const labelled = node => Boolean(node.getAttribute("aria-label")) || Boolean(node.labels && node.labels.length);
+  const inputs = [...doc.querySelectorAll("input, select, textarea")];
+  check("her form alanı etiketli", inputs.filter(node => !labelled(node)).map(node => node.id), []);
+  check("görsellerin alt metni var", [...doc.querySelectorAll("img")].filter(node => node.getAttribute("alt") === null).length, 0);
+  check("ikon düğmelerinin erişilebilir adı var",
+    [...doc.querySelectorAll("button.icon-button, button.expand, button.medicine-thumb")]
+      .filter(node => !(node.getAttribute("aria-label") || node.textContent.trim())).length, 0);
+
+  const dialogs = [...doc.querySelectorAll("dialog")];
+  check("pencerelerde erişilebilir ad var",
+    dialogs.filter(node => !node.querySelector("h2[id], .dialog-title[id]") && !node.getAttribute("aria-label")).map(node => node.id), []);
+  check("kilit ekranı modal bildirir", [$("lockScreen").getAttribute("role"), $("lockScreen").getAttribute("aria-modal")], ["dialog", "true"]);
+  check("kilit ekranı başlığa bağlı", $("lockScreen").getAttribute("aria-labelledby"), "lockTitle");
+  check("tek ana bölge (main)", doc.querySelectorAll("main").length, 1);
+  check("durum metni canlı bölge", $("status").getAttribute("role"), "status");
+  check("uyarı bandı canlı bölge", $("medicineAlerts").getAttribute("aria-live"), "polite");
+  check("menü düğmesi durumu bildirir", [$("openMenu").getAttribute("aria-expanded"), $("openMenu").getAttribute("aria-controls")], ["false", "sideMenu"]);
+  check("sayfa dili Türkçe", doc.documentElement.lang, "tr");
+
+  // --- 2) CSS sözleşmesi -------------------------------------------------
+  const open = (css.match(/{/g) || []).length;
+  const close = (css.match(/}/g) || []).length;
+  check("CSS süzdemeleri dengeli", [open > 0, open === close], [true, true]);
+  check("odak halkası tanımlı", /:focus-visible\{[^}]*outline/.test(css), true);
+  check("hareket azaltma desteklenir", /@media\s*\(prefers-reduced-motion:\s*reduce\)/.test(css), true);
+  check("küçük ekran kırılımı", /@media\s*\(max-width:\s*5[0-9]0px\)/.test(css), true);
+  check("geniş ekran kırılımı", /@media\s*\(min-width:\s*\d{3,4}px\)/.test(css), true);
+  check("dokunma ile kaydırma satırı", /\.medicine-row\{[^}]*touch-action:pan-y/.test(css), true);
+  check("güvenli alan değişkeni", /--safe-top\s*:\s*env\(safe-area-inset-top/.test(css), true);
+  check("koyu tema kuralları", /:root\[data-theme="dark"\] body\{background:#12161a/.test(css), true);
+  check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
+  check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*width:40px/.test(css)
+    && /\.medicine-select\{[^}]*width:17px/.test(css), true);
+
+  // --- 3) Çizilen satırların yapısı (görsel regresyon yerine) -------------
+  const rows = [...doc.querySelectorAll("#medicineList .medicine-row")];
+  check("üç ilaç satırı çizildi", rows.length, 3);
+  check("her satırda seçim kutusu", rows.filter(row => row.querySelector(".medicine-select input[type=checkbox]")).length, 3);
+  check("her satırda fotoğraf alanı", rows.filter(row => row.querySelector(".medicine-thumb[aria-label]")).length, 3);
+  check("satır tikleri etiketli", rows.filter(row => row.querySelector(".medicine-check")?.getAttribute("aria-label")).length, 3);
+  check("başlık düğmesi ayrıntı durumunu bildirir",
+    rows.map(row => row.querySelector(".medicine-title-toggle")?.getAttribute("aria-expanded")), ["false", "false", "false"]);
+  check("ayrıntılar başta kapalı", rows.filter(row => row.querySelector(".details.hidden")).length, 3);
+  check("beş bilgi satırı", rows[0].querySelectorAll(".medicine-meta").length, 5);
+  const firstRowOrder = [...rows[0].querySelectorAll("input, button")].map(node => node.className.split(" ")[0]);
+  check("sekme sırası: kutu → başlık → fotoğraf → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "medicine-thumb"]);
+  check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
+  check("seçim çubuğu başta gizli", $("selectionBar").classList.contains("hidden"), true);
+  check("seçim çubuğu tikin sağında", [...$("sortBar").children].indexOf($("selectionBar")), 1);
+
+  // Durum rengi sınıfları yalnızca bilinen tonlardan gelir.
+  const tones = [...new Set([...doc.querySelectorAll(".medicine-badge")].map(node => node.className.split(" ").pop()))];
+  check("durum rozetleri bilinen tonlarda", tones.filter(tone => !["ok", "warn", "soon", "urgent"].includes(tone)), []);
+
+  // --- 4) Çevrimdışı varlıkları -------------------------------------------
+  const manifestJson = JSON.parse(manifest);
+  check("manifest adı", manifestJson.name, "İlaç Takip");
+  check("manifest tam ekran", manifestJson.display, "standalone");
+  check("manifest simgeleri diskte", manifestJson.icons.filter(icon => !fs.existsSync(path.join(ROOT, icon.src))).map(icon => icon.src), []);
+  const swAssets = [...swJs.matchAll(/"(\.\/[^"]+)"/g)].map(match => match[1].split("?")[0]).filter(asset => !asset.endsWith("/"));
+  check("sw.js varlıkları diskte", swAssets.filter(asset => !fs.existsSync(path.join(ROOT, asset))), []);
+  check("sw.js PDF yazı tipini önbellekler", swAssets.includes("./assets/fonts/DejaVuSans-TR.ttf"), true);
+  check("sw.js uygulama kabuğunu önbellekler", ["app.js", "styles.css", "index.html"].every(file => swAssets.includes("./" + file)), true);
+  check("PDF yazı tipi Türkçe glif içerir", (() => {
+    const font = fs.readFileSync(path.join(ROOT, "assets/fonts/DejaVuSans-TR.ttf"));
+    // cmap tablosunda ı (U+0131), ş (U+015F), ğ (U+011F) aralıkları bulunmalı.
+    const hex = font.toString("hex");
+    return ["0131", "015f", "011f"].every(code => hex.includes(code));
+  })(), true);
+  check("build:web yazı tipi klasörünü kopyalar", /"assets"/.test(read("scripts/build-web.mjs")), true);
+  check("uygulama PDF yazı tipini göreli yolla yükler", /PDF_FONT_URL = "\.\/assets\/fonts\/DejaVuSans-TR\.ttf"/.test(appJs), true);
+  check("Service Worker kaydı var", /serviceWorker\.register\(/.test(appJs), true);
+
+  // --- 5) Küçük ekran / büyük yazı dayanıklılığı --------------------------
+  $("openMenu").click();
+  $("openSettings").click();
+  $("settingTextScale").value = "1.3";
+  $("settingTextScale").dispatchEvent(new app.window.Event("change", {bubbles: true}));
+  $("applySettings").click();
+  await tick();
+  check("yazı ölçeği değişkeni güncellenir", doc.documentElement.style.getPropertyValue("--text-scale"), "1.3");
+  check("ayarlar sonrası satırlar yeniden çizilir", doc.querySelectorAll("#medicineList .medicine-row").length, 3);
+  check("yapı testi sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  const failed = results.filter(ok => !ok).length;
+  console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
+  process.exit(failed ? 1 : 0);
+})();

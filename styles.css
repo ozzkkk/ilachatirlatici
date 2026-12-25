@@ -294,10 +294,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .review-actions .link-button{display:inline-flex;align-items:center;justify-content:center;min-width:100px;padding:11px 14px;border-radius:8px;border:1px solid #d5d7da;background:#eee;color:#222;font-size:calc(15px * var(--text-scale));font-weight:600;text-decoration:none}
 .review-actions .link-button.primary{background:#176b52;border-color:#176b52;color:#fff}
 
-/* ---- Sırala çubuğu (üst çubuğun hemen altında) --------------------------- */
-.sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;
-  justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:42px;padding:6px 18px;
-  background:#fff;border-bottom:1px solid #e3e5e8;box-shadow:0 1px 3px #0000000d}
+/* ---- Tik satırı (ilaç listesinin hemen üstünde) -------------------------- */
+/* Tümünü seç kutusu tek başına ince bir satır olarak listenin hemen üstünde
+   durur; yapışkan değildir, listenin ilk satırıyla aynı sol boşluğu kullanır. */
+.sort-bar{position:static;display:flex;align-items:center;
+  justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:36px;padding:6px 18px;
+  margin:12px 0 0;background:transparent;border:0;box-shadow:none}
 /* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı sütunda (18px) ve
    aynı genişlikte durur; böylece kutular dikeyde tam hizalı görünür. */
 .sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 auto;display:flex;
@@ -520,6 +522,13 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .lock-pin-wrap{display:block;margin:12px 0 6px;font-size:13px;color:#555;font-weight:600}
 .lock-pin-wrap input{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #ccd0d4;border-radius:10px;
   font-size:22px;letter-spacing:.35em;text-align:center}
+/* Biyometrik açma: PIN her zaman yedek yol olarak kalır. */
+#lockBiometric{display:block;width:100%;margin:0 0 10px;padding:12px 14px;border-radius:10px;
+  border:1px solid #1f6feb;background:#1f6feb;color:#fff;font-size:15px;font-weight:600}
+#lockBiometric.hidden{display:none}
+#lockBiometric:active{transform:scale(.99)}
+#biometricState{margin:2px 0 8px}
+#clearBiometric:disabled,#setupBiometric:disabled{opacity:.5}
 #lockError{min-height:18px;color:#b3261e;font-weight:600}
 #pinError{min-height:18px;color:#b3261e;font-weight:600}
 :root[data-theme="dark"] .lock-screen{background:#12161a}
