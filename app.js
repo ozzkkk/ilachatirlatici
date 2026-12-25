@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.19";
+const APP_BUILD = "2026.12.24.20";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1638,12 +1638,14 @@ async function addPhotoFromFile(file) {
     $("photoStatus").textContent = "Fotoğraf kaydedilemedi: " + (error.message || error);
   }
 }
-$("openReminders").addEventListener("click", () => {
+function openRemindersDialog() {
   hideAddMenu();
   renderReminderList();
   const dialog = $("reminderDialog");
   if (dialog && typeof dialog.showModal === "function") dialog.showModal();
-});
+}
+$("openReminders").addEventListener("click", openRemindersDialog);
+$("addReminder").addEventListener("click", openRemindersDialog);
 $("closeReminders").addEventListener("click", () => $("reminderDialog").close());
 $("reminderDialog").addEventListener("click", event => {
   if (event.target === $("reminderDialog")) $("reminderDialog").close();
@@ -1866,11 +1868,36 @@ function openMedicine(id = null) {
 }
 // Açılır menüler: sağ alttaki "+" düğmesi (yukarı açılır) ve fotoğraf penceresindeki "Ekle".
 const TOOLBAR_MENUS = [
-  {trigger: "addMedicine", menu: "addMenu", place: "above"},
+  {trigger: "addMedicine", menu: "addMenu", place: "arc"},
   {trigger: "photoAdd", menu: "photoAddMenu", place: "below"}
 ];
+// "+" menüsünü düğmenin çevresine yayar: her seçenek bir yay üzerinde,
+// kendi gecikmesiyle (--delay) dışa doğru animasyonla açılır.
+const ARC_START_ANGLE = 176;   // sola doğru
+const ARC_END_ANGLE = 92;      // yukarı doğru
+function layoutArcMenu(menu, trigger) {
+  const items = [...menu.querySelectorAll("button")];
+  if (!items.length) return;
+  const rect = trigger.getBoundingClientRect();
+  const viewWidth = window.innerWidth || 360;
+  const viewHeight = window.innerHeight || 640;
+  const centerX = rect.left + rect.width / 2 || viewWidth - 45;
+  const centerY = rect.top + rect.height / 2 || viewHeight - 47;
+  // Seçenekler ekranın dışına taşmasın: yarıçapı ekran kenarlarına göre sınırla.
+  const roomX = Math.max(96, centerX - 150);   // seçenek etiketi (~90px) da sığsın
+  const roomY = Math.max(96, centerY - 110);
+  const radius = Math.max(96, Math.min(186, roomX, roomY));
+  items.forEach((item, index) => {
+    const ratio = items.length === 1 ? 0.5 : index / (items.length - 1);
+    const angle = (ARC_START_ANGLE + (ARC_END_ANGLE - ARC_START_ANGLE) * ratio) * Math.PI / 180;
+    item.style.setProperty("--dx", Math.round(Math.cos(angle) * radius) + "px");
+    item.style.setProperty("--dy", Math.round(-Math.sin(angle) * radius) + "px");
+    item.style.setProperty("--delay", (index * 45) + "ms");
+  });
+}
 function positionMenu(menu, trigger, place) {
   if (!menu || !trigger || menu.classList.contains("hidden")) return;
+  if (place === "arc") { layoutArcMenu(menu, trigger); return; }
   const rect = trigger.getBoundingClientRect();
   const margin = 12;
   const width = Math.min(270, Math.max(180, window.innerWidth - margin * 2));
@@ -1897,6 +1924,7 @@ function hideToolbarMenu(triggerId, menuId) {
   const menu = $(menuId), trigger = $(triggerId);
   if (!menu || !trigger) return;
   menu.classList.add("hidden");
+  menu.removeAttribute("data-open");
   trigger.setAttribute("aria-expanded","false");
 }
 function hideAddMenu() {
@@ -1914,6 +1942,12 @@ TOOLBAR_MENUS.forEach(item => {
       menu.classList.remove("hidden");
       trigger.setAttribute("aria-expanded","true");
       positionMenu(menu, trigger, item.place);
+      if (item.place === "arc") {
+        // Önce kapalı durumu boyanır, sonra açık duruma geçilir: yay animasyonu görünür.
+        menu.removeAttribute("data-open");
+        void menu.offsetWidth;
+        menu.setAttribute("data-open", "true");
+      }
     }
   });
   // Menüdeki bir işlem seçilince menü kapanır.

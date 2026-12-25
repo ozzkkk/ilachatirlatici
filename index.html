@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.19">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.24.20">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.24.19">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.24.20">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.24.19" defer></script>
+  <script src="./app.js?v=2026.12.24.20" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -75,11 +75,12 @@
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
   </main>
   <div class="fab-wrap">
-    <div id="addMenu" class="fab-menu hidden" role="menu">
+    <div id="addMenu" class="fab-menu hidden" role="menu" aria-label="Ekle">
       <button id="manualAdd" type="button" role="menuitem">Manuel</button>
       <button id="importDocument" type="button" role="menuitem">PDF</button>
       <button id="importImage" type="button" role="menuitem">Görsel</button>
       <button id="scanBarcode" type="button" role="menuitem">Karekod</button>
+      <button id="addReminder" type="button" role="menuitem">Hatırlatıcı</button>
     </div>
     <button id="addMedicine" type="button" class="fab" aria-expanded="false" aria-controls="addMenu" aria-label="İlaç ekle" title="İlaç ekle">＋</button>
     <input id="fileInput" type="file" accept="image/*" hidden>

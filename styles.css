@@ -263,12 +263,25 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 
 /* Sağ alttaki + düğmesi ve yukarı açılan menüsü */
 .fab-wrap{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:1400}
-.fab{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border:0;border-radius:50%;background:#176b52;color:#fff;font-size:30px;line-height:1;box-shadow:0 8px 22px #176b5240;cursor:pointer}
+.fab{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border:0;border-radius:50%;background:#176b52;color:#fff;font-size:30px;line-height:1;box-shadow:0 8px 22px #176b5240;cursor:pointer;transition:transform .25s ease,background .2s ease}
+.fab[aria-expanded="true"]{transform:rotate(45deg);background:#125942}
 .fab:hover{background:#125942}
 .fab:focus-visible{outline:3px solid #176b5255;outline-offset:2px}
-.fab-menu{position:fixed;z-index:1500;display:flex;flex-direction:column;gap:3px;width:min(220px,calc(100vw - 24px));padding:6px;background:#fff;border:1px solid #d5d7da;border-radius:11px;box-shadow:0 10px 30px #0003}
-.fab-menu button{display:block;width:100%;text-align:left;padding:12px 11px;border:0;border-radius:7px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer}
-.fab-menu button:hover{background:#f1f3f5}
+/* "+" menüsü: kutusuz ve şeffaf zemin; seçenekler düğmenin çevresine yay (radyal) olarak açar. */
+.fab-menu{position:absolute;right:29px;bottom:29px;width:0;height:0;margin:0;padding:0;
+  background:transparent;border:0;box-shadow:none;z-index:1500}
+.fab-menu button{position:absolute;right:0;bottom:0;transform-origin:100% 100%;
+  padding:11px 16px;border:1px solid #cbd5d1;border-radius:999px;background:#ffffffef;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  box-shadow:0 6px 18px #0b2b2122;color:#14382d;font-size:calc(15px * var(--text-scale));
+  font-weight:600;cursor:pointer;white-space:nowrap;opacity:0;
+  transform:translate(0,0) scale(.55);
+  transition:transform .34s cubic-bezier(.22,1.08,.36,1) var(--delay,0ms),
+             opacity .2s ease var(--delay,0ms)}
+.fab-menu[data-open="true"] button{opacity:1;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1)}
+.fab-menu button:hover{background:#fff;border-color:#9fb3ab}
+.fab-menu button:focus-visible{outline:3px solid #176b5255;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fab-menu button{transition:none}}
 main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
 /* Karekod penceresi */
