@@ -1,0 +1,150 @@
+name: Android Release (APK + AAB)
+
+# İmzalı APK ve Play Console'a yüklenecek AAB üretir.
+# Gerekli gizli değerler (Settings → Secrets and variables → Actions):
+#   ILAC_KEYSTORE_BASE64      : upload keystore dosyasının base64 hâli
+#   ILAC_KEYSTORE_PASSWORD    : keystore parolası
+#   ILAC_KEY_ALIAS            : anahtar takma adı (varsayılan: ilac-takip)
+#   ILAC_KEY_PASSWORD         : anahtar parolası
+#   PLAY_SERVICE_ACCOUNT_JSON : Play Console servis hesabı JSON'u (Play'e yüklemek için)
+# Gizli değerler yoksa derleme yine çalışır: APK/AAB imzasız üretilir (Play'e yüklenemez).
+on:
+  workflow_dispatch:
+    inputs:
+      upload_to_play:
+        description: "Play Console'a yükle (internal track, taslak)"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --version
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null; then
+              echo "Android SDK paketleri hazır (deneme $attempt)."
+              exit 0
+            fi
+            echo "::warning::Android SDK paketleri indirilemedi (deneme $attempt/3); tekrar denenecek."
+            sleep 15
+          done
+          echo "::error::Android SDK paketleri 3 denemede indirilemedi."
+          exit 1
+
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if npm ci; then exit 0; fi
+            echo "::warning::npm ci başarısız (deneme $attempt/3); tekrar denenecek."
+            sleep 15
+          done
+          exit 1
+
+      - name: Sync web assets into the Android project
+        run: npm run sync
+
+      - name: Hazırlık — sürüm ve anahtar durumu
+        id: prep
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ILAC_KEYSTORE_BASE64 }}
+        run: |
+          VERSION_NAME=$(node -p "require('./version.json').version")
+          echo "Sürüm: $VERSION_NAME"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ILAC_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "İmzalama anahtarı hazır."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::İmzalama anahtarı yok (ILAC_KEYSTORE_BASE64). Release APK/AAB imzasız üretilecek; Play'e yüklenemez."
+          fi
+
+      - name: Build APK + AAB
+        working-directory: android
+        env:
+          ILAC_KEYSTORE_PASSWORD: ${{ secrets.ILAC_KEYSTORE_PASSWORD }}
+          ILAC_KEY_ALIAS: ${{ secrets.ILAC_KEY_ALIAS }}
+          ILAC_KEY_PASSWORD: ${{ secrets.ILAC_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          if ./gradlew assembleRelease bundleRelease --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-release.log; then
+            echo "APK ve AAB derlendi."
+            exit 0
+          fi
+          echo "::error::Release derlemesi başarısız."
+          exit 1
+
+      - name: Gradle özeti (hata durumunda)
+        if: failure()
+        run: |
+          {
+            echo "### Release derlemesi başarısız"
+            echo '```'
+            grep -m1 -A 40 "What went wrong" gradle-release.log || true
+            tail -120 gradle-release.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sürüm bilgisini özetle
+        run: |
+          {
+            echo "### Android release"
+            echo "- Sürüm: $(node -p "require('./version.json').version")"
+            echo "- İmzalı: ${{ steps.prep.outputs.signed }}"
+            echo "- APK: \`android/app/build/outputs/apk/release/app-release*.apk\`"
+            echo "- AAB: \`android/app/build/outputs/bundle/release/app-release.aab\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ilac-takip-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ilac-takip-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Play Console'a yükle (internal, taslak)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_play && steps.prep.outputs.signed == 'true' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.ozzkkk.ilactakip
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: draft
+          whatsNewDirectory: store/release-notes

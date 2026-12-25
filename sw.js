@@ -8,6 +8,7 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
+  "./privacy.html",
   "./manifest.webmanifest?v=2026.12.25.21",
   "./styles.css?v=2026.12.25.21",
   "./app.js?v=2026.12.25.21",

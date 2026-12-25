@@ -1,6 +1,35 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
+// Sürüm tek kaynaktan gelir: ../version.json (tools/set-version.mjs günceller).
+// versionName "2026.12.25.20" → versionCode 2026122520 (yıl*1e6 + ay*1e4 + gün*100 + sıra),
+// böylece her yeni sürümde Play'in istediği artan versionCode kendiliğinden oluşur.
+def appVersionName = "1.0"
+def appVersionCode = 1
+def appVersionFile = rootProject.file("../version.json")
+if (appVersionFile.exists()) {
+    def parsedVersion = new groovy.json.JsonSlurper().parseText(appVersionFile.text)
+    if (parsedVersion.version) appVersionName = parsedVersion.version.toString()
+    def parts = appVersionName.tokenize(".")
+    if (parts.length == 4 && parts.every { it.isInteger() }) {
+        appVersionCode = parts[0].toInteger() * 1000000 + parts[1].toInteger() * 10000
+            + parts[2].toInteger() * 100 + parts[3].toInteger()
+    }
+}
+
+// İmzalama: CI'da ortam değişkenleri, yerelde android/keystore.properties.
+// Anahtar yoksa release derlemesi imzasız üretilir (Play'e yüklenemez, APK test edilebilir).
+def keystoreProperties = new Properties()
+def keystorePath = System.getenv("ILAC_KEYSTORE_FILE")
+if (!keystorePath) {
+    def propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) {
+        propsFile.withInputStream { keystoreProperties.load(it) }
+        keystorePath = keystoreProperties.getProperty("storeFile")
+    }
+}
+def hasKeystore = keystorePath && new File(keystorePath.toString()).exists()
+
 android {
     namespace "com.ozzkkk.ilactakip"
     compileSdk rootProject.ext.compileSdkVersion
@@ -8,8 +37,8 @@ android {
         applicationId "com.ozzkkk.ilactakip"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,10 +46,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasKeystore) {
+                storeFile file(keystorePath.toString())
+                storePassword System.getenv("ILAC_KEYSTORE_PASSWORD") ?: keystoreProperties.getProperty("storePassword")
+                keyAlias System.getenv("ILAC_KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+                keyPassword System.getenv("ILAC_KEY_PASSWORD") ?: keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasKeystore) signingConfig signingConfigs.release
         }
     }
     kotlinOptions {
