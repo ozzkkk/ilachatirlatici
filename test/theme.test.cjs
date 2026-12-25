@@ -338,6 +338,15 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("koyu: yapışkan çip satırı", /:root\[data-theme="dark"\] \.chips-row\{background:rgba\(18,22,26,\.94\);border-bottom-color:#2c333b\}/.test(css), true);
   check("koyu: uyum halkası tonları", /:root\[data-theme="dark"\] \.history-card\[data-tone="zayif"\] \.history-ring\{--ring:#ff6b5e\}/.test(css), true);
 
+  // Tur 13: hatırlatıcı formu koyu temada da kart dilini korur.
+  check("koyu: form yüzeyi ve bölüm çizgileri", [/:root\[data-theme="dark"\] \.reminder-form\{background:#1b2027;color:#e6e9ec\}/.test(css),
+    /:root\[data-theme="dark"\] \.rf-head,:root\[data-theme="dark"\] \.rf-group\{border-bottom-color:#2c333b\}/.test(css)], [true, true]);
+  check("koyu: özet paneli", [/:root\[data-theme="dark"\] \.rf-summary\{background:#1d3b32/.test(css),
+    /:root\[data-theme="dark"\] \.rf-summary\[data-state="off"\]\{background:#242a31/.test(css)], [true, true]);
+  check("koyu: alanlar ve anahtar", [/:root\[data-theme="dark"\] \.rf-field select,:root\[data-theme="dark"\] \.rf-field input\{background:#12161a/.test(css),
+    /:root\[data-theme="dark"\] \.rf-switch input:checked\{background:#2f9e79\}/.test(css)], [true, true]);
+  check("koyu: düğme şeridi", /:root\[data-theme="dark"\] \.rf-actions\{background:#1b2027;border-top-color:#2c333b\}/.test(css), true);
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);

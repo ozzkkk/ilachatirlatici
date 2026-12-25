@@ -706,3 +706,94 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"][data-list-view="compact"] .days-ring{background:conic-gradient(var(--ring,#4fd1a1) calc(var(--pct,0) * 1%),#2c333b 0)}
 :root[data-theme="dark"][data-list-view="compact"] .days-ring::after{background:#1b2027}
 :root[data-theme="dark"][data-list-view="compact"] .medicine-meta{border-bottom-color:#2c333b}
+
+/* ---- Tur 13: hatırlatıcı formu (bölümlü, canlı özetli düzen) ----------- */
+#reminderFormDialog{width:min(96vw,540px);padding:0;border-radius:16px;overflow:hidden}
+#reminderFormDialog::backdrop{background:#0b1c2455;backdrop-filter:blur(2px)}
+.reminder-form{display:flex;flex-direction:column;max-height:min(88vh,760px);overflow-y:auto;
+  overscroll-behavior:contain;padding:18px 18px calc(16px + env(safe-area-inset-bottom,0px))}
+.rf-head{padding:0 2px 10px;border-bottom:1px solid #eceff2}
+.rf-head h2{margin:0 0 4px;font-size:calc(20px * var(--text-scale));line-height:1.2}
+.rf-head .hint{margin:0}
+.rf-head .hint b{color:#1d2329;font-weight:700}
+
+/* Canlı özet: seçimlerin sonucu tek satırda; kapalıyken gri tona düşer. */
+.rf-summary{display:flex;align-items:flex-start;gap:8px;margin:12px 0 2px;padding:10px 12px;
+  border-radius:12px;background:#eaf5f0;border:1px solid #cfe6dc;color:#155c46;
+  font-size:calc(13.5px * var(--text-scale));font-weight:700;line-height:1.4}
+.rf-summary-icon{flex:0 0 auto;font-size:calc(15px * var(--text-scale));line-height:1.35}
+.rf-summary-text{overflow-wrap:anywhere}
+.rf-summary[data-state="off"]{background:#f0f2f4;border-color:#dfe3e7;color:#5b646d}
+.rf-summary[data-state="off"] .rf-summary-icon{filter:grayscale(1)}
+
+/* Bölümler: küçük başlık + iki kolon alan ızgarası. */
+.rf-group{padding:12px 0 2px;border-bottom:1px solid #eceff2}
+.rf-group:last-of-type{border-bottom:0}
+.rf-group-title{margin:0 0 8px;font-size:calc(11.5px * var(--text-scale));font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;color:#6b747c}
+.rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rf-field{margin:0;font-size:calc(12.5px * var(--text-scale));font-weight:600;color:#4d565e;min-width:0}
+.rf-field select,.rf-field input{display:block;width:100%;margin-top:4px;padding:11px 12px;min-height:44px;
+  border:1px solid #cfd6dc;border-radius:10px;background:#fff;color:#1d2329;
+  font-family:inherit;font-size:calc(15px * var(--text-scale));font-weight:500;transition:border-color .15s ease,box-shadow .15s ease}
+.rf-field select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#6b747c 50%),linear-gradient(135deg,#6b747c 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;padding-right:34px}
+.rf-field select:focus,.rf-field input:focus{outline:none;border-color:#16845d;box-shadow:0 0 0 3px #16845d22}
+
+/* Hızlı saat çipleri */
+.rf-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.rf-presets-label{font-size:calc(11.5px * var(--text-scale));font-weight:700;color:#6b747c;text-transform:uppercase;letter-spacing:.05em}
+.rf-chip{border:1px solid #d5dbe0;border-radius:999px;background:#fff;color:#33404a;
+  padding:7px 11px;min-height:34px;font-family:inherit;font-size:calc(12.5px * var(--text-scale));
+  font-weight:700;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .1s ease}
+.rf-chip:hover{background:#f1f5f3;border-color:#b9cfc5}
+.rf-chip:focus-visible{outline:2px solid #16845d;outline-offset:2px}
+.rf-chip:active{transform:scale(.98)}
+
+/* Etkin anahtarı: kutu değil, gerçek anahtar görünümü (checkbox erişilebilir kalır). */
+.rf-switch{display:flex;align-items:flex-start;gap:12px;margin:12px 0 4px;padding:11px 12px;
+  border:1px solid #e3e7ea;border-radius:12px;background:#fafbfc;cursor:pointer}
+.rf-switch input{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 auto;width:44px;height:26px;
+  margin:2px 0 0;border-radius:999px;background:#cfd6dc;border:0;cursor:pointer;transition:background .18s ease}
+.rf-switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px #0b1c2433;transition:transform .18s ease}
+.rf-switch input:checked{background:#16845d}
+.rf-switch input:checked::after{transform:translateX(18px)}
+.rf-switch input:focus-visible{outline:2px solid #16845d;outline-offset:2px}
+.rf-switch-text{font-size:calc(14px * var(--text-scale));font-weight:700;color:#1d2329;line-height:1.3}
+.rf-switch-text small{display:block;margin-top:2px;font-size:calc(12px * var(--text-scale));font-weight:500;color:#6b747c;line-height:1.35}
+
+/* Düğmeler: altta yapışkan şerit, Kaydet belirgin. */
+.rf-actions{position:sticky;bottom:0;justify-content:flex-end;gap:10px;margin:14px -18px calc(-16px - env(safe-area-inset-bottom,0px));
+  padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #eceff2}
+.rf-actions .primary{min-width:120px}
+@media(max-width:480px){
+  .rf-grid{grid-template-columns:1fr}
+  .rf-actions{justify-content:stretch}
+  .rf-actions button{flex:1 1 0;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .rf-field select,.rf-field input,.rf-chip,.rf-switch input,.rf-switch input::after{transition:none}
+  .rf-chip:active{transform:none}
+}
+
+/* Koyu tema */
+:root[data-theme="dark"] .reminder-form{background:#1b2027;color:#e6e9ec}
+:root[data-theme="dark"] .rf-head,:root[data-theme="dark"] .rf-group{border-bottom-color:#2c333b}
+:root[data-theme="dark"] .rf-head .hint b{color:#e6e9ec}
+:root[data-theme="dark"] .rf-summary{background:#1d3b32;border-color:#2b5a4b;color:#8ce3bd}
+:root[data-theme="dark"] .rf-summary[data-state="off"]{background:#242a31;border-color:#333b44;color:#9aa4ae}
+:root[data-theme="dark"] .rf-group-title,:root[data-theme="dark"] .rf-presets-label{color:#9aa4ae}
+:root[data-theme="dark"] .rf-field{color:#b9c2ca}
+:root[data-theme="dark"] .rf-field select,:root[data-theme="dark"] .rf-field input{background:#12161a;border-color:#3a434c;color:#e6e9ec}
+:root[data-theme="dark"] .rf-field select{background-image:linear-gradient(45deg,transparent 50%,#9aa4ae 50%),linear-gradient(135deg,#9aa4ae 50%,transparent 50%)}
+:root[data-theme="dark"] .rf-chip{background:#242a31;border-color:#3a434c;color:#d7dde2}
+:root[data-theme="dark"] .rf-chip:hover{background:#2c333b}
+:root[data-theme="dark"] .rf-switch{background:#20262d;border-color:#333b44}
+:root[data-theme="dark"] .rf-switch-text{color:#e6e9ec}
+:root[data-theme="dark"] .rf-switch-text small{color:#9aa4ae}
+:root[data-theme="dark"] .rf-switch input{background:#3a434c}
+:root[data-theme="dark"] .rf-switch input:checked{background:#2f9e79}
+:root[data-theme="dark"] .rf-switch input::after{background:#e6e9ec}
+:root[data-theme="dark"] .rf-actions{background:#1b2027;border-top-color:#2c333b}

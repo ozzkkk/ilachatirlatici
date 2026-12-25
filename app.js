@@ -264,7 +264,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.15";
+const APP_BUILD = "2026.12.25.16";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1511,6 +1511,37 @@ function syncReminderFormFields() {
   $("reminderTitleWrap").classList.toggle("hidden", kind !== "appointment");
   $("reminderWeekdayWrap").classList.toggle("hidden", repeat !== "weekly");
   $("reminderMonthWrap").classList.toggle("hidden", repeat !== "monthly");
+  updateReminderSummary();
+}
+// Canlı özet: seçimlerin sonucunu tek cümlede gösterir (kaydetmeden önce ne olacağı görünür).
+function reminderFormSummaryText(form) {
+  const kind = form.elements.kind.value;
+  const repeat = form.elements.repeat.value;
+  const time = form.elements.time.value || "09:00";
+  const enabled = form.elements.enabled.checked;
+  const shortDate = key => /^\d{4}-\d{2}-\d{2}$/.test(key || "")
+    ? key.slice(8, 10) + "." + key.slice(5, 7) + "." + key.slice(0, 4) : "";
+  const selected = medicines.find(m => m.id === form.elements.medicineId.value);
+  const target = kind === "appointment"
+    ? (form.elements.title.value.trim() || "Başlık ekleyin")
+    : (selected ? selected.name : "İlaç seçilmedi");
+  let when;
+  if (repeat === "weekly") when = WEEKDAY_LABELS[Number(form.elements.weekday.value) - 1] + " günleri " + time;
+  else if (repeat === "monthly") when = "Her ayın " + (form.elements.dayOfMonth.value || "1") + ". günü " + time;
+  else if (repeat === "hourly") when = "Her saat başı :" + String(time.split(":")[1] || "00").padStart(2, "0");
+  else when = "Her gün " + time;
+  const start = shortDate(form.elements.startDate.value);
+  const end = shortDate(form.elements.endDate.value);
+  const range = start ? (end ? start + " – " + end : start + "’dan itibaren") : (end ? end + "’e kadar" : "süresiz");
+  return [when, target, range].concat(enabled ? [] : ["kapalı"]).join(" · ");
+}
+function updateReminderSummary() {
+  const form = $("reminderForm");
+  if (!form) return;
+  const box = $("reminderSummary"), out = $("reminderSummaryText");
+  if (!box || !out) return;
+  out.textContent = reminderFormSummaryText(form);
+  box.dataset.state = form.elements.enabled.checked ? "on" : "off";
 }
 function saveReminderFromForm(event) {
   event.preventDefault();
@@ -2114,6 +2145,17 @@ $("reminderFormDialog").addEventListener("click", event => {
 $("reminderForm").addEventListener("submit", saveReminderFromForm);
 $("reminderForm").elements.kind.addEventListener("change", syncReminderFormFields);
 $("reminderForm").elements.repeat.addEventListener("change", syncReminderFormFields);
+// Her değişiklikte özet tazelenir (yazarken de: randevu başlığı, tarih, ilaç).
+$("reminderForm").addEventListener("input", updateReminderSummary);
+$("reminderForm").addEventListener("change", updateReminderSummary);
+// Hızlı saat düğmeleri: tek dokunuşla saati doldurur.
+$("reminderForm").querySelectorAll(".rf-chip").forEach(button => {
+  button.addEventListener("click", () => {
+    $("reminderForm").elements.time.value = button.dataset.time;
+    updateReminderSummary();
+    $("reminderForm").elements.time.focus();
+  });
+});
 $("alarmDone").addEventListener("click", completeAlarm);
 $("alarmSnooze").addEventListener("click", snoozeAlarm);
 $("alarmClose").addEventListener("click", dismissAlarm);
