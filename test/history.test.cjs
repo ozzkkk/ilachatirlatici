@@ -107,8 +107,8 @@ const buildLog = (entries) => Object.fromEntries(entries);
   $("historyCsv").click();
   await tick();
   check("geçmiş CSV üretildi", [files.length, files[0].type], [1, "text/csv;charset=utf-8"]);
-  check("CSV başlığı ve BOM", [files[0].text.startsWith("\uFEFF"), files[0].text.split("\r\n")[0].slice(1)], [true, "Tarih;Saat;İlaç;Durum"]);
-  check("CSV satırı", files[0].text.split("\r\n")[1], "24.12.2026;08:00;Parol 500 mg;Alındı");
+  check("CSV başlığı ve BOM", [files[0].text.startsWith("\uFEFF"), files[0].text.split("\r\n")[0].slice(1)], [true, "Tarih;Saat;İlaç;Durum;Sebep;Not"]);
+  check("CSV satırı", files[0].text.split("\r\n")[1], "24.12.2026;08:00;Parol 500 mg;Alındı;;");
   check("CSV durum metni", /kayıt CSV olarak dışa aktarıldı/.test($("status").textContent), true);
   $("historyDialog").close();
 
@@ -248,6 +248,77 @@ const buildLog = (entries) => Object.fromEntries(entries);
   await tick();
   check("1 doz düş düğmesi çalıştı", app.saved()[0].stock, 29);
   check("stok düğmeleri konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 14) Doz notu ve sebep --------------------------------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg" })],
+    storage: { [REMINDER_STORE]: [reminder()], [LOG_STORE]: log },
+    stub: quiet
+  });
+  await tick();
+  const doc14 = app.document;
+  doc14.getElementById("openMenu").click();
+  doc14.getElementById("openHistory").click();
+  doc14.querySelector("#historyToday .dose-skipped").click();
+  await tick();
+  doc14.querySelector("#historyToday .dose-note").click();
+  check("not penceresi açıldı", doc14.getElementById("noteDialog").open, true);
+  check("not başlığı dozu gösterir", /Parol 500 mg · 24.12.2026 08:00/.test(doc14.getElementById("noteDose").textContent), true);
+  doc14.getElementById("noteReason").value = "ac";
+  doc14.getElementById("noteText").value = "Aç karnına içemedim";
+  doc14.getElementById("noteSave").click();
+  await tick();
+  const notes = JSON.parse(app.window.localStorage.getItem("ilac-takip-dose-notes-v1"));
+  check("not kaydedildi", notes["r1|2026-12-24T08:00"], {note: "Aç karnına içemedim", reason: "ac", at: app.window.Date.now()});
+  const logRow = doc14.querySelector("#historyLog .history-log-row");
+  check("kayıt listesinde sebep+not", logRow.querySelector(".history-log-note").textContent, "Tok/aç değildim · Aç karnına içemedim");
+  check("kayıt durumu atlandı", logRow.querySelector(".history-log-state").textContent, "Atlandı");
+  check("doz satırında not rozeti", doc14.querySelector("#historyToday .history-dose-note").textContent, "Tok/aç değildim · Aç karnına içemedim");
+  check("not sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 15) Elle (ekstra) doz kaydı --------------------------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
+    storage: { [REMINDER_STORE]: [reminder()] },
+    stub: quiet
+  });
+  await tick();
+  const doc15 = app.document;
+  doc15.getElementById("openMenu").click();
+  doc15.getElementById("openHistory").click();
+  doc15.getElementById("addDoseEntry").click();
+  check("doz kaydı penceresi açıldı", doc15.getElementById("doseDialog").open, true);
+  check("ilaç seçenekleri", [...doc15.getElementById("doseMedicine").options].map(o => o.textContent), ["Parol 500 mg"]);
+  check("varsayılan tarih/saat", doc15.getElementById("doseTime").value, "2026-12-24T12:00");
+  doc15.getElementById("doseTime").value = "2026-12-24T21:30";
+  doc15.getElementById("doseNote").value = "Ekstra doz";
+  doc15.getElementById("doseSave").click();
+  await tick();
+  const manualLog = JSON.parse(app.window.localStorage.getItem(LOG_STORE));
+  const manualKey = Object.keys(manualLog).find(key => key.startsWith("manual|m1|"));
+  check("elle kayıt yazıldı", [Boolean(manualKey), manualLog[manualKey].state, manualLog[manualKey].note], [true, "taken", "Ekstra doz"]);
+  check("ekstra doz stoktan düştü", app.saved()[0].stock, 9);
+  const manualRow = [...doc15.querySelectorAll("#historyLog .history-log-row")].find(row => /elle eklendi/.test(row.textContent));
+  check("elle kayıt listede görünür", Boolean(manualRow), true);
+  check("elle kayıt durum metni", /21:30 dozu alındı olarak kaydedildi/.test(doc15.getElementById("status").textContent), true);
+  check("elle kayıt sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 16) Saat dilimi değişimi -----------------------------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], stub: quiet });
+  await tick();
+  const doc16 = app.document;
+  app.window.localStorage.setItem("ilac-takip-timezone-v1", "Europe/Berlin");
+  Object.defineProperty(doc16, "hidden", { value: false, configurable: true });
+  doc16.dispatchEvent(new app.window.Event("visibilitychange"));
+  await tick();
+  check("saat dilimi değişimi bildirildi", /Saat dilimi değişti \(Europe\/Berlin → UTC\)/.test(doc16.getElementById("status").textContent), true);
+  check("yeni saat dilimi saklandı", app.window.localStorage.getItem("ilac-takip-timezone-v1"), "UTC");
+  check("saat dilimi konsol hatası yok", app.errors.length, 0);
   app.close();
 
   const failed = results.filter(ok => !ok).length;

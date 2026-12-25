@@ -81,7 +81,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.7";
+const APP_BUILD = "2026.12.25.8";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2920,6 +2920,8 @@ function exportMedicinePdf() {
       })));
     });
     const summary = adherenceSummaryLines(now);
+    const reasons = doseReasonSummaryText(ADHERENCE_REPORT_DAYS, now);
+    if (reasons) summary.push(["Atlanan doz sebepleri (son " + ADHERENCE_REPORT_DAYS + " gün)", reasons]);
     reportPages.forEach((pageRows, index) => {
       images.push(pdfCanvasImage(pdfAdherenceCanvas(pageRows, {
         subtitle: pdfDateLabel() + " · son " + ADHERENCE_REPORT_DAYS + " gün · doktor için doz uyumu özeti",
@@ -2990,6 +2992,54 @@ function exportListCsv() {
 
 // ---- Kullanım geçmişi ve uyum -------------------------------------------
 const HISTORY_STATE_LABELS = {taken:"Alındı", skipped:"Atlandı", missed:"Kaçırıldı", dismissed:"Kapatıldı", snoozed:"Ertelendi"};
+const DOSE_REASON_LABELS = {unuttum:"Unuttum", yanetki:"Yan etki", ac:"Tok/aç değildim", bitti:"İlaç bitti", doktor:"Doktor durdurdu", diger:"Diğer"};
+// Elle eklenen (planlanmamış) doz kayıtlarının anahtarı: manual|medicineId|ISO
+const MANUAL_LOG_PREFIX = "manual";
+// Anahtar, hatırlatıcı kayıtlarıyla aynı biçimde yerel saatle yazılır (parseOccurrenceKey okur).
+function manualLogKey(medicineId, at) { return MANUAL_LOG_PREFIX + "|" + medicineId + "|" + occurrenceKey(at); }
+const DOSE_NOTE_STORE = "ilac-takip-dose-notes-v1";
+function readDoseNotes() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DOSE_NOTE_STORE) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+function writeDoseNotes(notes) {
+  try { localStorage.setItem(DOSE_NOTE_STORE, JSON.stringify(notes)); }
+  catch (error) { console.warn("Doz notları yazılamadı:", error); }
+}
+// Bir dozun notu/sebebi: notlar ayrı depoda tutulur, günlük durumu değiştirmez.
+function doseNoteFor(reminderId, at) {
+  const value = readDoseNotes()[reminderLogKey(reminderId, at)];
+  return value && typeof value === "object" ? value : {};
+}
+// Sebep dağılımı (doktor raporu ve CSV için).
+function doseReasonCounts(days = 30, now = new Date()) {
+  const from = addDays(startOfDay(now), -(days - 1));
+  const counts = {};
+  const bump = reason => { if (reason && DOSE_REASON_LABELS[reason]) counts[reason] = (counts[reason] || 0) + 1; };
+  for (const [key, value] of Object.entries(readDoseNotes())) {
+    if (!value || !value.reason) continue;
+    const at = parseOccurrenceKey(String(key).split("|")[1] || "");
+    if (!at || at.getTime() < from.getTime()) continue;
+    bump(value.reason);
+  }
+  for (const [key, entry] of Object.entries(readReminderLog())) {
+    if (!entry || !entry.reason) continue;
+    const parts = String(key).split("|");
+    const at = parseOccurrenceKey(parts.length > 2 ? parts[2] : parts[1]);
+    if (!at || at.getTime() < from.getTime()) continue;
+    bump(entry.reason);
+  }
+  return counts;
+}
+function doseReasonSummaryText(days = 30, now = new Date()) {
+  const counts = doseReasonCounts(days, now);
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => (DOSE_REASON_LABELS[reason] || reason) + " " + count)
+    .join(" · ");
+}
 const HISTORY_CALENDAR_WEEKS = 5;
 const HISTORY_LOG_LIMIT = 60;
 // Uyum: kayıtlı dozlardan alınanların oranı (kaçırılan/atlanan kayıtlar payda).
@@ -3095,15 +3145,31 @@ function historyCellTone(stats, future) {
 }
 function historyEntries(limit = HISTORY_LOG_LIMIT) {
   const log = readReminderLog();
+  const notes = readDoseNotes();
   const out = [];
   for (const [key, entry] of Object.entries(log)) {
     if (!entry || !entry.state) continue;
     const parts = String(key).split("|");
+    const note = entry.note ? String(entry.note) : "";
+    const reason = entry.reason && DOSE_REASON_LABELS[entry.reason] ? entry.reason : "";
+    if (parts[0] === MANUAL_LOG_PREFIX) {
+      const at = parseOccurrenceKey(parts[2] || "");
+      const medicine = medicines.find(item => item.id === parts[1]);
+      if (!at || !medicine) continue;
+      out.push({at, state: entry.state, reminder: null, manual: true, key, name: medicine.name, note, reason});
+      continue;
+    }
     const at = parseOccurrenceKey(parts[1] || "");
     if (!at) continue;
     const reminder = reminders.find(item => item.id === parts[0]);
     if (!reminder) continue;
-    out.push({at, state: entry.state, reminder, name: reminderDisplayName(reminder)});
+    const stored = notes[key] || {};
+    out.push({
+      at, state: entry.state, reminder, manual: false, key,
+      name: reminderDisplayName(reminder),
+      note: note || (stored.note ? String(stored.note) : ""),
+      reason: reason || (stored.reason && DOSE_REASON_LABELS[stored.reason] ? stored.reason : "")
+    });
   }
   out.sort((a, b) => b.at - a.at);
   return out.slice(0, limit);
@@ -3229,7 +3295,8 @@ function renderHistory() {
       + '<span class="history-dose-state"></span><span class="history-dose-actions">'
       + '<button type="button" class="primary dose-taken">Aldım</button>'
       + '<button type="button" class="secondary dose-skipped">Atladım</button>'
-      + '<button type="button" class="secondary dose-snoozed">Ertele</button></span>';
+      + '<button type="button" class="secondary dose-snoozed">Ertele</button>'
+      + '<button type="button" class="secondary dose-note">Not</button></span>';
     row.querySelector(".history-dose-time").textContent = timeLabel(dose.at);
     row.querySelector(".history-dose-name").textContent = reminderMedicineName(dose.reminder);
     const stateLabel = dose.entry ? (HISTORY_STATE_LABELS[dose.entry.state] || dose.entry.state) : "Bekliyor";
@@ -3237,6 +3304,14 @@ function renderHistory() {
     row.querySelector(".dose-taken").addEventListener("click", () => markDose(dose.reminder, dose.at, "taken"));
     row.querySelector(".dose-skipped").addEventListener("click", () => markDose(dose.reminder, dose.at, "skipped"));
     row.querySelector(".dose-snoozed").addEventListener("click", () => snoozeDose(dose.reminder, dose.at));
+    row.querySelector(".dose-note").addEventListener("click", () => openNoteDialog(dose.reminder, dose.at));
+    const stored = doseNoteFor(dose.reminder.id, dose.at);
+    if (stored.note || stored.reason) {
+      const badge = document.createElement("span");
+      badge.className = "history-dose-note";
+      badge.textContent = [stored.reason ? DOSE_REASON_LABELS[stored.reason] : "", stored.note].filter(Boolean).join(" · ");
+      row.append(badge);
+    }
     today.append(row);
   }
   // Son kayıtlar.
@@ -3253,10 +3328,14 @@ function renderHistory() {
     const item = document.createElement("li");
     item.className = "history-log-row";
     item.dataset.state = entry.state;
-    item.innerHTML = '<span class="history-log-when"></span><span class="history-log-name"></span><span class="history-log-state"></span>';
+    item.innerHTML = '<span class="history-log-when"></span><span class="history-log-name"></span><span class="history-log-state"></span>'
+      + (entry.note || entry.reason ? '<span class="history-log-note"></span>' : '');
     item.querySelector(".history-log-when").textContent = fmt(entry.at) + " " + timeLabel(entry.at);
-    item.querySelector(".history-log-name").textContent = entry.name;
+    item.querySelector(".history-log-name").textContent = entry.name + (entry.manual ? " (elle eklendi)" : "");
     item.querySelector(".history-log-state").textContent = HISTORY_STATE_LABELS[entry.state] || entry.state;
+    if (entry.note || entry.reason) {
+      item.querySelector(".history-log-note").textContent = [entry.reason ? DOSE_REASON_LABELS[entry.reason] : "", entry.note].filter(Boolean).join(" · ");
+    }
     list.append(item);
   }
 }
@@ -3362,10 +3441,105 @@ function exportHistoryCsv() {
     $("status").textContent = "CSV için kullanım kaydı yok.";
     return;
   }
-  const rows = entries.map(entry => [fmt(entry.at), timeLabel(entry.at), entry.name, HISTORY_STATE_LABELS[entry.state] || entry.state]);
-  if (downloadCsv("ilac-gecmisi-" + todayKey() + ".csv", [["Tarih", "Saat", "İlaç", "Durum"], ...rows])) {
+  const rows = entries.map(entry => [
+    fmt(entry.at), timeLabel(entry.at), entry.name, HISTORY_STATE_LABELS[entry.state] || entry.state,
+    entry.reason ? (DOSE_REASON_LABELS[entry.reason] || entry.reason) : "",
+    entry.note || ""
+  ]);
+  if (downloadCsv("ilac-gecmisi-" + todayKey() + ".csv", [["Tarih", "Saat", "İlaç", "Durum", "Sebep", "Not"], ...rows])) {
     $("status").textContent = entries.length + " kayıt CSV olarak dışa aktarıldı.";
   }
+}
+// ---- Doz notu, sebep ve elle doz kaydı --------------------------------
+let noteTarget = null;
+function openNoteDialog(reminder, at) {
+  noteTarget = {reminderId: reminder.id, at};
+  const stored = doseNoteFor(reminder.id, at);
+  const entry = readReminderLog()[reminderLogKey(reminder.id, at)] || {};
+  $("noteDose").textContent = reminderDisplayName(reminder) + " · " + fmt(at) + " " + timeLabel(at)
+    + " · " + (HISTORY_STATE_LABELS[entry.state] || "Bekliyor");
+  $("noteReason").value = stored.reason || "";
+  $("noteText").value = stored.note || "";
+  const dialog = $("noteDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+}
+function saveNoteEntry() {
+  if (!noteTarget) return false;
+  const notes = readDoseNotes();
+  const key = reminderLogKey(noteTarget.reminderId, noteTarget.at);
+  const note = String($("noteText").value || "").trim().slice(0, 140);
+  const reason = DOSE_REASON_LABELS[$("noteReason").value] ? $("noteReason").value : "";
+  if (!note && !reason) delete notes[key];
+  else notes[key] = {note, reason, at: Date.now()};
+  writeDoseNotes(notes);
+  renderHistory();
+  $("noteDialog").close();
+  $("status").textContent = note || reason ? "Doz notu kaydedildi." : "Doz notu silindi.";
+  return true;
+}
+function localDateTimeValue(date) {
+  const pad = value => String(value).padStart(2, "0");
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate())
+    + "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+}
+function openDoseDialog() {
+  const select = $("doseMedicine");
+  select.innerHTML = "";
+  for (const m of medicines.filter(item => !item.archived)) {
+    const option = document.createElement("option");
+    option.value = m.id;
+    option.textContent = m.name;
+    select.append(option);
+  }
+  $("doseTime").value = localDateTimeValue(new Date());
+  $("doseState").value = "taken";
+  $("doseNote").value = "";
+  const dialog = $("doseDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+}
+function saveManualDose() {
+  const medicineId = $("doseMedicine").value;
+  const medicine = medicines.find(item => item.id === medicineId);
+  const raw = $("doseTime").value;
+  const at = raw ? new Date(raw) : null;
+  if (!medicine || !at || Number.isNaN(at.getTime())) {
+    $("status").textContent = "İlaç ve geçerli bir tarih/saat seçin.";
+    return false;
+  }
+  const state = $("doseState").value === "skipped" ? "skipped" : "taken";
+  const note = String($("doseNote").value || "").trim().slice(0, 140);
+  const log = readReminderLog();
+  const key = manualLogKey(medicineId, at);
+  const previous = log[key] && log[key].state;
+  log[key] = {...(log[key] || {}), state, due: at.toISOString(), at: Date.now(), manual: true, note};
+  writeReminderLog(log);
+  if (state === "taken" && previous !== "taken") deductDoseFromStock(medicineId, at);
+  else if (state !== "taken" && previous === "taken") refundDoseToStock(medicineId, at);
+  render();
+  renderHistory();
+  renderTodaySummary();
+  $("doseDialog").close();
+  $("status").textContent = medicine.name + " için " + fmt(at) + " " + timeLabel(at) + " dozu "
+    + (state === "taken" ? "alındı" : "atlandı") + " olarak kaydedildi.";
+  return true;
+}
+// ---- Saat dilimi değişimi ---------------------------------------------
+const TIMEZONE_STORE = "ilac-takip-timezone-v1";
+function currentTimeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; }
+  catch { return ""; }
+}
+// Saat dilimi değiştiyse yerel bildirimleri yeni saate göre yeniden planla.
+function detectTimeZoneChange(sync = true) {
+  const zone = currentTimeZone();
+  if (!zone) return false;
+  let previous = null;
+  try { previous = localStorage.getItem(TIMEZONE_STORE); } catch { previous = null; }
+  try { localStorage.setItem(TIMEZONE_STORE, zone); } catch { /* yoksay */ }
+  if (!previous || previous === zone) return false;
+  if (sync) syncNativeNotifications(true);
+  $("status").textContent = "Saat dilimi değişti (" + previous + " → " + zone + "). Hatırlatıcılar yeni saate göre yeniden planlandı.";
+  return true;
 }
 function openHistory() {
   hideAddMenu();
@@ -3380,6 +3554,11 @@ $("historyDialog").addEventListener("click", event => {
 });
 $("historyCsv").addEventListener("click", exportHistoryCsv);
 $("historyPdf").addEventListener("click", exportMedicinePdf);
+$("addDoseEntry").addEventListener("click", openDoseDialog);
+$("doseSave").addEventListener("click", saveManualDose);
+$("doseClose").addEventListener("click", () => $("doseDialog").close());
+$("noteSave").addEventListener("click", saveNoteEntry);
+$("noteClose").addEventListener("click", () => $("noteDialog").close());
 $("exportCsv").addEventListener("click", exportListCsv);
 
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
@@ -3586,6 +3765,8 @@ initNotificationDialog();
 checkMedicineAlerts();
 syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
+// Saat dilimi değiştiyse (uçak/seyahat) hatırlatıcıları yeni saate göre planla.
+detectTimeZoneChange();
 // Bildirimden "#history" bağlantısıyla gelindiyse geçmiş ekranını aç.
 try {
   if (location.hash === "#history") {
@@ -3593,7 +3774,7 @@ try {
     setTimeout(openHistory, 0);
   }
 } catch (error) { console.warn("Geçmiş bağlantısı açılamadı:", error); }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);
