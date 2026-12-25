@@ -271,6 +271,34 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   check("Bing'den marka eşleşmeli görsel geldi", imageOf(app)?.getAttribute("src"), "https://img.test/Parol_box.jpg");
   app.close();
 
+  // --- 14) Marka eşleşmesi tek başına yeterli değildir --------------------
+  const nonBoxCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: wikipediaStub(nonBoxCalls, { wikipedia: { title: "Parol", thumbnail: { source: "https://upload.test/Parol_portrait.jpg" } } })
+  });
+  await tick();
+  check("marka eşleşen ama kutu/ürün ipucu taşımayan görsel gösterilmedi", imageOf(app), null);
+  app.close();
+
+  // --- 15) Çevrimdışı arama başarısızlığı olumsuz önbelleğe yazılmaz -------
+  const offlineCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+      window.fetch = async url => { offlineCalls.urls.push(String(url)); return { ok: true, json: async () => ({ query: { pages: {} } }) }; };
+    }
+  });
+  await tick();
+  const offlineCache = JSON.parse(app.window.localStorage.getItem(IMAGE_CACHE_STORE) || "{}");
+  check("çevrimdışıyken arama isteği yapılmadı", offlineCalls.urls.length, 0);
+  check("çevrimdışı sonuç önbelleğe yazılmadı", offlineCache["parol 500 mg"], undefined);
+  app.close();
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);
