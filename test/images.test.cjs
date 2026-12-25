@@ -50,7 +50,7 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
     stub: wikipediaStub(calls, { wikipedia: BOX_PAGE })
   });
   await tick();
-  check("marka adıyla (etken maddeyle değil) arandı", /gsrsearch=Parol(%20|\+)ila/i.test(calls.urls[0] || ""), true);
+  check("otomatik arama marka başlığıyla başladı", /titles=Parol/i.test(calls.urls[0] || ""), true);
   check("CORS için origin=*", /origin=\*/.test(calls.urls[0] || ""), true);
   check("görsel eklendi", Boolean(imageOf(app)), true);
   check("görsel kaynağı kutu fotoğrafı", imageOf(app)?.getAttribute("src"), "https://upload.test/Parol_kutu_fotografi.jpg");
