@@ -92,6 +92,7 @@ const gradle = read("android/app/build.gradle");
 const versionJson = JSON.parse(read("version.json"));
 check("sürüm version.json'dan okunuyor", gradle.includes("version.json"), true);
 check("sürüm adı noktadan bölünüyor", gradle.includes('tokenize(".")'), true);
+check("liste uzunluğu size() ile ölçülüyor (Groovy list.length hatası)", /parts\.size\(\) == 4/.test(gradle), true);
 check("versionCode türetiliyor", /versionCode\s+appVersionCode/.test(gradle), true);
 check("release imzalama yapılandırması var", gradle.includes("signingConfigs") && gradle.includes("release"), true);
 ["ILAC_KEYSTORE_FILE", "ILAC_KEYSTORE_PASSWORD", "ILAC_KEY_ALIAS", "ILAC_KEY_PASSWORD"].forEach(name => {

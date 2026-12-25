@@ -11,7 +11,7 @@ if (appVersionFile.exists()) {
     def parsedVersion = new groovy.json.JsonSlurper().parseText(appVersionFile.text)
     if (parsedVersion.version) appVersionName = parsedVersion.version.toString()
     def parts = appVersionName.tokenize(".")
-    if (parts.length == 4 && parts.every { it.isInteger() }) {
+    if (parts.size() == 4 && parts.every { it.isInteger() }) {
         appVersionCode = parts[0].toInteger() * 1000000 + parts[1].toInteger() * 10000
             + parts[2].toInteger() * 100 + parts[3].toInteger()
     }
