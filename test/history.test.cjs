@@ -73,6 +73,16 @@ const buildLog = (entries) => Object.fromEntries(entries);
   ]);
   check("ilaç bazında uyum listesi", medRows, [["Parol 500 mg", "5/6 doz", "%83"]]);
   check("uyum notu", doc.querySelector("#historySummary .history-card-note").textContent, "5 alındı · 1 aksadı");
+  // Tur 12: uyum yüzdesi halka olarak çizilir; halka dekoratif (aria-hidden),
+  // renk eşiği kartın data-tone'unda, doluluk --pct'de.
+  const rings = [...doc.querySelectorAll("#historySummary .history-ring")].map(ring => [
+    ring.getAttribute("aria-hidden"),
+    ring.closest(".history-card").dataset.tone,
+    Number(ring.style.getPropertyValue("--pct"))
+  ]);
+  check("uyum halkaları", rings, [["true", "orta", 83], ["true", "orta", 83], ["true", "iyi", 100]]);
+  check("halka yüzdesi metinle aynı", [...doc.querySelectorAll("#historySummary .history-card")].map(card =>
+    card.querySelector(".history-ring strong").textContent === "%" + card.querySelector(".history-ring").style.getPropertyValue("--pct")), [true, true, true]);
 
   // --- 3) Takvim ısı haritası --------------------------------------------
   const days = [...doc.querySelectorAll("#historyCalendar .history-day")];
@@ -139,6 +149,8 @@ const buildLog = (entries) => Object.fromEntries(entries);
   check("doz yoksa yol gösterilir", /planlı ilaç dozu yok/.test(empty.getElementById("historyToday").textContent), true);
   check("kayıt yoksa yol gösterilir", /Henüz doz kaydı yok/.test(empty.getElementById("historyLog").textContent), true);
   check("uyum kaydı yok", [...empty.querySelectorAll("#historySummary .history-card-value")].map(node => node.textContent), ["kayıt yok", "kayıt yok", "kayıt yok"]);
+  check("kayıt yokken halka gri kalır", [...empty.querySelectorAll("#historySummary .history-ring")].map(ring =>
+    [ring.dataset.empty, ring.closest(".history-card").dataset.tone]), [["1", ""], ["1", ""], ["1", ""]]);
   check("ilaç bazında kayıt yok", /işaretlenmiş doz yok/.test(empty.getElementById("historyMedicines").textContent), true);
   check("boş ekranda konsol hatası yok", app.errors.length, 0);
   app.close();

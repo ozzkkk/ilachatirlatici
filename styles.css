@@ -605,3 +605,104 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .empty-state{background:#1b2027;border-color:#39424c}
 :root[data-theme="dark"] .empty-hint{color:#9aa4ae}
 :root[data-theme="dark"] .status{color:#9aa4ae}
+
+/* ---- Tur 12: kompakt liste görünümü + üst bölge/çekmece rötuşu -------- */
+/* Kalan gün halkası: yalnız kompakt görünümde görünür (kart görünümünde rozet
+   yeterli). Renk durum tonundan, doluluk 30 günlük ölçeğe göre. */
+.days-ring{display:none;position:relative;flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+  align-self:center;place-items:center;
+  background:conic-gradient(var(--ring,#16845d) calc(var(--pct,0) * 1%),#e6eaee 0)}
+.days-ring::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.days-ring-inner{position:relative;z-index:1;display:grid;place-items:center;line-height:1;text-align:center}
+.days-ring b{font-size:calc(13px * var(--text-scale));font-weight:800;line-height:1}
+.days-ring small{display:block;font-size:calc(9px * var(--text-scale));font-weight:700;
+  color:#5b646d;line-height:1.1;margin-top:1px}
+:root[data-theme="dark"] .days-ring small{color:#9aa4ae}
+.days-ring[data-tone="urgent"]{--ring:#c0392b}
+.days-ring[data-tone="warn"]{--ring:#dd8a1f}
+.days-ring[data-tone="soon"]{--ring:#d9b300}
+.days-ring[data-tone="ok"]{--ring:#16845d}
+
+/* Kompakt görünüm: birleşik liste, küçük fotoğraf, iki kolon bilgi, sağda halka. */
+:root[data-list-view="compact"] .medicine-list{display:block;gap:0;padding:0 0 6px;background:#fff;
+  border:1px solid #e3e6e9;border-radius:12px;overflow:hidden}
+:root[data-list-view="compact"] .medicine-row{border:0;border-top:1px solid #e6e9ec;border-radius:0;
+  box-shadow:none;padding:9px 12px 9px 14px;background:#fff}
+:root[data-list-view="compact"] .medicine-row:first-child{border-top:0}
+:root[data-list-view="compact"] .medicine-row::before{top:8px;bottom:8px;width:3px}
+:root[data-list-view="compact"] .medicine-badge{display:none}
+:root[data-list-view="compact"] .days-ring{display:grid}
+:root[data-list-view="compact"]{--thumb-size:44px}
+:root[data-list-view="compact"] .medicine-thumb{width:44px;height:44px;border-radius:10px;font-size:20px}
+:root[data-list-view="compact"] .medicine-title{font-size:calc(14.5px * var(--text-scale));margin:0}
+:root[data-list-view="compact"] .medicine-title-line{gap:8px;align-items:center}
+:root[data-list-view="compact"] .medicine-select{height:44px}
+:root[data-list-view="compact"] .stock-meter{height:4px;margin:7px 0 5px;max-width:230px}
+:root[data-list-view="compact"] .medicine-metas{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:4px}
+:root[data-list-view="compact"] .medicine-meta{padding:2px 0;border-bottom:0;font-size:calc(11.5px * var(--text-scale))}
+:root[data-list-view="compact"] .medicine-meta-label{color:#6b747c;font-weight:600}
+:root[data-list-view="compact"] .medicine-meta-value{font-weight:700}
+:root[data-list-view="compact"] .details{margin-top:8px;padding-top:8px}
+@media(max-width:420px){
+  :root[data-list-view="compact"] .medicine-metas{grid-template-columns:1fr}
+}
+
+/* Üst bölge: çipler satırı kaydırırken üstte yumuşakça kalır, arama kutusu
+   odaklanınca halka alır. */
+.chips-row{position:sticky;top:calc(var(--safe-top,0px) + 54px);z-index:14;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  background:rgba(245,246,248,.94);border-bottom:1px solid #e6e9ec}
+:root[data-theme="dark"] .chips-row{background:rgba(18,22,26,.94);border-bottom-color:#2c333b}
+.search-wrap input{transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+.search-wrap:focus-within input{border-color:#16845d;box-shadow:0 0 0 3px #16845d22}
+.chips-row .chips-search,.chips-row .chips-sort{transition:transform .15s ease}
+.chips-row .chips-search:focus-within{transform:translateY(-1px)}
+
+/* ＋ menüsü ve çekmece: kart diliyle aynı köşe/gölge/geçiş. */
+.add-menu{border-radius:14px;box-shadow:0 14px 34px #0b1c2424;padding:8px}
+.add-menu button,.menu-upload{border-radius:10px;transition:background .15s ease,transform .12s ease}
+.add-menu button:active,.menu-upload:active{transform:scale(.99)}
+.side-menu{width:min(80vw,300px);border-radius:0 16px 16px 0;box-shadow:0 16px 44px #0b1c2433;
+  gap:3px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.side-menu button{border-radius:10px;transition:background .15s ease}
+.side-menu .menu-separator{margin:6px 4px}
+@media(prefers-reduced-motion:reduce){
+  .add-menu button,.menu-upload,.side-menu button,.chips-row .chips-search{transition:none}
+  .add-menu button:active,.menu-upload:active{transform:none}
+}
+
+/* Geçmiş ekranı: uyum yüzdesi halka olarak, ilaç satırlarında ince çubuk. */
+.history-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"label ring" "note ring";
+  align-items:center;gap:2px 10px}
+.history-card .history-card-label{grid-area:label}
+.history-card .history-card-note{grid-area:note}
+.history-ring{grid-area:ring;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  position:relative;background:conic-gradient(var(--ring,#16845d) calc(var(--pct,0) * 1%),#e6eaee 0)}
+.history-ring::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.history-ring strong{position:relative;z-index:1;font-size:calc(12px * var(--text-scale))}
+.history-ring[data-empty="1"]{background:conic-gradient(#cfd6dc 0 100%)}
+.history-medicine-percent{padding:2px 8px;border-radius:999px;background:#e8f5ee}
+:root[data-theme="dark"] .history-ring::after{background:#1b2027}
+:root[data-theme="dark"] .history-ring{background:conic-gradient(var(--ring,#4fd1a1) calc(var(--pct,0) * 1%),#2c333b 0)}
+:root[data-theme="dark"] .history-medicine-percent{background:#20413a;color:#7fe0b8}
+:root[data-theme="dark"] .add-menu{box-shadow:0 16px 36px #000a}
+:root[data-theme="dark"] .chips-row{border-bottom-color:#2c333b}
+/* Uyum halkası renk eşikleri: %85+ iyi, %60+ orta, altı zayıf. */
+.history-card[data-tone="iyi"] .history-ring{--ring:#16845d}
+.history-card[data-tone="orta"] .history-ring{--ring:#dd8a1f}
+.history-card[data-tone="zayif"] .history-ring{--ring:#c0392b}
+:root[data-theme="dark"] .history-card[data-tone="iyi"] .history-ring{--ring:#4fd1a1}
+:root[data-theme="dark"] .history-card[data-tone="orta"] .history-ring{--ring:#f0a94b}
+:root[data-theme="dark"] .history-card[data-tone="zayif"] .history-ring{--ring:#ff6b5e}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-list-view="compact"] .medicine-title-line{flex-wrap:nowrap}
+}
+:root[data-list-view="compact"] .medicine-thumb{order:2}
+:root[data-list-view="compact"] .days-ring{order:3;margin-left:2px}
+:root[data-list-view="compact"] .expand{order:4}
+:root[data-theme="dark"][data-list-view="compact"] .medicine-list{background:#1b2027;border-color:#2c333b}
+:root[data-theme="dark"][data-list-view="compact"] .medicine-row,
+:root[data-theme="dark"][data-list-view="compact"] .medicine-row.swiping{background:#1b2027;border-top-color:#2c333b}
+:root[data-theme="dark"][data-list-view="compact"] .days-ring{background:conic-gradient(var(--ring,#4fd1a1) calc(var(--pct,0) * 1%),#2c333b 0)}
+:root[data-theme="dark"][data-list-view="compact"] .days-ring::after{background:#1b2027}
+:root[data-theme="dark"][data-list-view="compact"] .medicine-meta{border-bottom-color:#2c333b}
