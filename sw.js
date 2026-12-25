@@ -8,9 +8,9 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=2026.12.25.2",
-  "./styles.css?v=2026.12.25.2",
-  "./app.js?v=2026.12.25.2",
+  "./manifest.webmanifest?v=2026.12.25.3",
+  "./styles.css?v=2026.12.25.3",
+  "./app.js?v=2026.12.25.3",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);

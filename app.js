@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.2";
+const APP_BUILD = "2026.12.25.3";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -626,6 +626,7 @@ async function syncNativeNotifications(force = false) {
   if (!plugin) return 0;
   if (!force && (nativeSyncRunning || Date.now() - nativeSyncAt < NATIVE_SYNC_INTERVAL)) return 0;
   nativeSyncRunning = true;
+  await registerDoseActionTypes(plugin);
   try {
     let permission = typeof plugin.checkPermissions === "function" ? await plugin.checkPermissions() : {display:"granted"};
     let granted = permission && permission.display === "granted";
@@ -765,6 +766,23 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
 const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
 const REMINDER_LOG_LIMIT = 400;
 const SNOOZE_MINUTES = 5;
+// Bildirim üzerindeki hızlı eylemler (yalnız APK/Android): Aldım · Ertele
+const DOSE_ACTION_TYPE = "DOSE_ACTIONS";
+const SNOOZE_ACTION_MINUTES = 15;
+let doseActionTypesRegistered = false;
+async function registerDoseActionTypes(plugin) {
+  if (!plugin || doseActionTypesRegistered || typeof plugin.registerActionTypes !== "function") return;
+  doseActionTypesRegistered = true;
+  try {
+    await plugin.registerActionTypes({types: [{
+      id: DOSE_ACTION_TYPE,
+      actions: [
+        {id: "take", title: "Aldım"},
+        {id: "snooze", title: SNOOZE_ACTION_MINUTES + " dk ertele"}
+      ]
+    }]});
+  } catch (error) { console.warn("Bildirim eylemleri kaydedilemedi:", error); }
+}
 const SNOOZE_LIMIT = 4;
 const ALARM_MAX_AGE = 6 * 3600000;        // bu kadar eski kaçırılan alarmlar tekrar çalmaz
 const REMINDER_BANNER_DELAY = 15 * 60000; // "kullanılmadı" uyarısı için gecikme
@@ -1272,6 +1290,7 @@ function reminderNotificationsForNative(from, to) {
     title: reminderAlarmTitle(item.reminder),
     body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
     schedule: {at: item.at, allowWhileIdle: true},
+    actionTypeId: DOSE_ACTION_TYPE,
     silent: !settings.sound,
     extra: {reminderId: item.reminder.id, occurrenceKey: occurrenceKey(item.occurrence)}
   }));
@@ -1706,6 +1725,9 @@ function bindReminderNotificationAction() {
       const reminder = reminders.find(item => item.id === extra.reminderId);
       const at = parseOccurrenceKey(extra.occurrenceKey);
       if (!reminder || !at) return;
+      // "Aldım" / "Ertele" düğmelerine basıldıysa uygulamayı açmadan kaydet.
+      if (event.actionId === "take") { markDose(reminder, at, "taken"); return; }
+      if (event.actionId === "snooze") { snoozeDose(reminder, at, SNOOZE_ACTION_MINUTES); return; }
       openAlarm(reminder, at, readReminderLog()[reminderLogKey(reminder.id, at)] || null);
     });
   } catch (error) { console.warn("Bildirim tıklaması dinlenemedi:", error); }
@@ -2562,34 +2584,190 @@ function buildPdfDocument(images, pageWidth = 595.28, pageHeight = 841.89) {
   for (const part of parts) { bytes.set(part, at); at += part.length; }
   return bytes;
 }
+// ---- Uyum raporu (PDF eki, doktor için) ---------------------------------
+// Yalnızca uygulamada işaretlenmiş dozlar sayılır: uyum = alınan / (alınan + kaçırılan).
+const PDF_ADHERENCE_COLUMNS = [
+  {width: 520, title: "İlaç Adı"},
+  {width: 150, title: "Beklenen"},
+  {width: 130, title: "Alınan"},
+  {width: 150, title: "Kaçırılan"},
+  {width: 150, title: "Uyum"}
+];
+const PDF_ADHERENCE_ROWS_PER_PAGE = 22;
+const ADHERENCE_REPORT_DAYS = 30;
+function adherenceByMedicine(days = ADHERENCE_REPORT_DAYS, now = new Date()) {
+  const log = readReminderLog();
+  const from = addDays(startOfDay(now), -(days - 1));
+  const rows = [];
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine") continue;
+    let expected = 0, taken = 0, missed = 0;
+    for (const at of occurrencesBetween(reminder, from, now)) {
+      expected += 1;
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (!entry) continue;
+      if (entry.state === "taken") taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+    }
+    if (!expected) continue;
+    const total = taken + missed;
+    rows.push({
+      id: reminder.id,
+      name: reminderDisplayName(reminder),
+      expected, taken, missed, total,
+      percent: total ? Math.round(taken * 100 / total) : null
+    });
+  }
+  return rows.sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name, "tr"));
+}
+function adherenceDateRange(days, now = new Date()) {
+  return fmt(addDays(startOfDay(now), -(days - 1))) + " – " + fmt(now);
+}
+// "alınan 5 / 6 · %83" ya da "kayıt yok"
+function adherenceSummaryText(stats) {
+  return stats.total ? "alınan " + stats.taken + " / " + stats.total + " · %" + stats.percent : "kayıt yok";
+}
+function adherenceSummaryLines(now = new Date()) {
+  return [
+    ["Son 30 gün (" + adherenceDateRange(30, now) + ")", adherenceSummaryText(adherenceFor(30, now))],
+    ["Son 7 gün (" + adherenceDateRange(7, now) + ")", adherenceSummaryText(adherenceFor(7, now))]
+  ];
+}
+function pdfAdherenceReport(now = new Date()) {
+  return adherenceByMedicine(ADHERENCE_REPORT_DAYS, now).some(row => row.total > 0);
+}
+function pdfAdherenceRows(now = new Date()) {
+  return adherenceByMedicine(ADHERENCE_REPORT_DAYS, now).map(row => [
+    row.name,
+    String(row.expected),
+    String(row.taken),
+    String(row.missed),
+    row.percent === null ? "kayıt yok" : "%" + row.percent
+  ]);
+}
+function pdfAdherencePages(now = new Date()) {
+  const rows = pdfAdherenceRows(now);
+  const pages = [];
+  for (let index = 0; index < rows.length; index += PDF_ADHERENCE_ROWS_PER_PAGE) {
+    pages.push(rows.slice(index, index + PDF_ADHERENCE_ROWS_PER_PAGE));
+  }
+  return pages.length ? pages : [[]];
+}
+function pdfAdherenceCanvas(rows, meta) {
+  const canvas = document.createElement("canvas");
+  canvas.width = PDF_PAGE.width; canvas.height = PDF_PAGE.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Bu ortamda PDF çizimi desteklenmiyor.");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, PDF_PAGE.width, PDF_PAGE.height);
+  const left = PDF_PAGE.margin;
+  let y = 110;
+  ctx.fillStyle = "#111418";
+  ctx.font = "bold 34px Arial, Helvetica, sans-serif";
+  ctx.fillText("Uyum Raporu", left, y);
+  y += 42;
+  ctx.fillStyle = "#58606a";
+  ctx.font = "22px Arial, Helvetica, sans-serif";
+  ctx.fillText(meta.subtitle, left, y);
+  y += 44;
+  // Özet satırları: kalın etiket + değer
+  for (const line of meta.summary) {
+    ctx.fillStyle = "#242a31";
+    ctx.font = "bold 22px Arial, Helvetica, sans-serif";
+    ctx.fillText(line[0], left, y);
+    const offset = ctx.measureText(line[0] + "  ").width;
+    ctx.fillStyle = "#1d2228";
+    ctx.font = "22px Arial, Helvetica, sans-serif";
+    ctx.fillText(pdfFitText(ctx, line[1], PDF_PAGE.width - left * 2 - offset), left + offset, y);
+    y += 34;
+  }
+  y += 26;
+  // Tablo başlığı
+  const tableTop = y;
+  ctx.fillStyle = "#eef1f4";
+  ctx.fillRect(left, tableTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight);
+  ctx.fillStyle = "#242a31";
+  ctx.font = "bold 20px Arial, Helvetica, sans-serif";
+  let x = left + 12;
+  for (const column of PDF_ADHERENCE_COLUMNS) {
+    ctx.fillText(pdfFitText(ctx, column.title, column.width - 16), x, tableTop + 31);
+    x += column.width;
+  }
+  y = tableTop + PDF_PAGE.rowHeight;
+  ctx.font = "21px Arial, Helvetica, sans-serif";
+  rows.forEach((row, index) => {
+    const rowTop = y + index * PDF_PAGE.rowHeight;
+    if (index % 2 === 1) { ctx.fillStyle = "#f7f8fa"; ctx.fillRect(left, rowTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight); }
+    ctx.fillStyle = "#1d2228";
+    let cellX = left + 12;
+    row.forEach((cell, cellIndex) => {
+      const column = PDF_ADHERENCE_COLUMNS[cellIndex];
+      if (!column) return;
+      ctx.fillText(pdfFitText(ctx, cell, column.width - 16), cellX, rowTop + 31);
+      cellX += column.width;
+    });
+  });
+  const bottom = y + rows.length * PDF_PAGE.rowHeight;
+  ctx.strokeStyle = "#cfd4d9";
+  ctx.beginPath();
+  ctx.moveTo(left, bottom);
+  ctx.lineTo(PDF_PAGE.width - left, bottom);
+  ctx.stroke();
+  ctx.fillStyle = "#6b7570";
+  ctx.font = "20px Arial, Helvetica, sans-serif";
+  ctx.fillText("Uyum yüzdesi = alınan doz ÷ (alınan + kaçırılan doz). Yalnızca uygulamada işaretlenen dozlar sayılır.", left, bottom + 46);
+  ctx.fillStyle = "#7a8189";
+  ctx.font = "18px Arial, Helvetica, sans-serif";
+  ctx.fillText("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " · " + pdfDateLabel(), left, PDF_PAGE.height - 58);
+  const footer = "Sayfa " + meta.page + " / " + meta.pages;
+  ctx.fillText(footer, PDF_PAGE.width - left - ctx.measureText(footer).width, PDF_PAGE.height - 58);
+  return canvas;
+}
+function pdfCanvasImage(canvas) {
+  return {width: canvas.width, height: canvas.height, bytes: pdfDataUrlBytes(canvas.toDataURL("image/jpeg", 0.85))};
+}
 function exportMedicinePdf() {
   hideAddMenu();
   const rows = pdfListRows();
-  if (!rows.length) {
+  const now = new Date();
+  const withReport = pdfAdherenceReport(now);
+  if (!rows.length && !withReport) {
     $("status").textContent = showingArchive ? "Arşivde PDF oluşturmak için ilaç yok." : "PDF oluşturmak için listede ilaç yok.";
     return;
   }
   try {
-    const pages = pdfSplitRows(rows);
-    const images = pages.map((pageRows, index) => {
-      const canvas = pdfCanvasPage(pageRows, {
+    const pages = rows.length ? pdfSplitRows(rows) : [];
+    const reportPages = withReport ? pdfAdherencePages(now) : [];
+    const total = pages.length + reportPages.length;
+    const images = [];
+    pages.forEach((pageRows, index) => {
+      images.push(pdfCanvasImage(pdfCanvasPage(pageRows, {
         title: "İlaç Listesi" + (showingArchive ? " (Arşiv)" : ""),
         subtitle: pdfDateLabel() + " · " + rows.length + " ilaç · " + sortLabel() + " sırasına göre",
         page: index + 1,
-        pages: pages.length
-      });
-      return {width: canvas.width, height: canvas.height, bytes: pdfDataUrlBytes(canvas.toDataURL("image/jpeg", 0.85))};
+        pages: total
+      })));
+    });
+    const summary = adherenceSummaryLines(now);
+    reportPages.forEach((pageRows, index) => {
+      images.push(pdfCanvasImage(pdfAdherenceCanvas(pageRows, {
+        subtitle: pdfDateLabel() + " · son " + ADHERENCE_REPORT_DAYS + " gün · doktor için doz uyumu özeti",
+        summary: index === 0 ? summary : [],
+        page: pages.length + index + 1,
+        pages: total
+      })));
     });
     const blob = new Blob([buildPdfDocument(images)], {type: "application/pdf"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "ilac-listesi-" + todayKey() + ".pdf";
+    link.download = (withReport ? "ilac-raporu-" : "ilac-listesi-") + todayKey() + ".pdf";
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    $("status").textContent = rows.length + " ilaç PDF olarak dışa aktarıldı.";
+    $("status").textContent = (rows.length ? rows.length + " ilaç" : "Uyum raporu")
+      + (withReport && rows.length ? " ve uyum raporu" : "") + " PDF olarak dışa aktarıldı.";
   } catch (error) {
     console.warn("PDF oluşturulamadı:", error);
     $("status").textContent = "PDF oluşturulamadı: " + (error.message || error);
@@ -2737,6 +2915,18 @@ function markDose(reminder, at, state) {
   $("status").textContent = reminderMedicineName(reminder) + " dozu "
     + (state === "taken" ? "alındı" : "atlandı") + " olarak işaretlendi (" + fmt(at) + " " + timeLabel(at) + ").";
 }
+// Bildirimdeki "Ertele" eylemi: doz kaydı ertelendi olarak yazılır, hatırlatıcı
+// nextAt zamanında yeniden görünür (renderReminderBanner bunu dikkate alır).
+function snoozeDose(reminder, at, minutes = SNOOZE_ACTION_MINUTES) {
+  const log = readReminderLog();
+  const key = reminderLogKey(reminder.id, at);
+  log[key] = {...(log[key] || {}), state: "snoozed", due: at.toISOString(), nextAt: Date.now() + minutes * 60000, at: Date.now()};
+  writeReminderLog(log);
+  renderHistory();
+  renderReminderBanner();
+  $("status").textContent = reminderMedicineName(reminder) + " dozu " + minutes + " dakika ertelendi.";
+  return true;
+}
 function renderHistory() {
   const summary = $("historySummary");
   if (!summary) return;
@@ -2791,13 +2981,15 @@ function renderHistory() {
     row.innerHTML = '<span class="history-dose-time"></span><span class="history-dose-name"></span>'
       + '<span class="history-dose-state"></span><span class="history-dose-actions">'
       + '<button type="button" class="primary dose-taken">Aldım</button>'
-      + '<button type="button" class="secondary dose-skipped">Atladım</button></span>';
+      + '<button type="button" class="secondary dose-skipped">Atladım</button>'
+      + '<button type="button" class="secondary dose-snoozed">Ertele</button></span>';
     row.querySelector(".history-dose-time").textContent = timeLabel(dose.at);
     row.querySelector(".history-dose-name").textContent = reminderMedicineName(dose.reminder);
     const stateLabel = dose.entry ? (HISTORY_STATE_LABELS[dose.entry.state] || dose.entry.state) : "Bekliyor";
     row.querySelector(".history-dose-state").textContent = stateLabel;
     row.querySelector(".dose-taken").addEventListener("click", () => markDose(dose.reminder, dose.at, "taken"));
     row.querySelector(".dose-skipped").addEventListener("click", () => markDose(dose.reminder, dose.at, "skipped"));
+    row.querySelector(".dose-snoozed").addEventListener("click", () => snoozeDose(dose.reminder, dose.at));
     today.append(row);
   }
   // Son kayıtlar.
@@ -2844,6 +3036,7 @@ $("historyDialog").addEventListener("click", event => {
   if (event.target === $("historyDialog")) $("historyDialog").close();
 });
 $("historyCsv").addEventListener("click", exportHistoryCsv);
+$("historyPdf").addEventListener("click", exportMedicinePdf);
 $("exportCsv").addEventListener("click", exportListCsv);
 
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
@@ -3043,6 +3236,13 @@ initNotificationDialog();
 checkMedicineAlerts();
 syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
+// Bildirimden "#history" bağlantısıyla gelindiyse geçmiş ekranını aç.
+try {
+  if (location.hash === "#history") {
+    history.replaceState(null, "", location.pathname + location.search);
+    setTimeout(openHistory, 0);
+  }
+} catch (error) { console.warn("Geçmiş bağlantısı açılamadı:", error); }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
