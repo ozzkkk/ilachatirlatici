@@ -340,3 +340,56 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .medicine-thumb{width:var(--thumb-size);height:var(--thumb-size)}
 .medicine-select{align-items:center;align-self:flex-start;height:var(--thumb-size);padding-top:0}
 .medicine-title-line .medicine-title{align-self:center}
+
+/* ---- Satır durum rozeti (kalan gün) ------------------------------------ */
+.medicine-badge{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;
+  border:1px solid transparent;font-size:calc(11px * var(--text-scale));font-weight:700;
+  white-space:nowrap;line-height:1.4}
+.medicine-badge.urgent{background:#fdeceb;color:#b3261e;border-color:#f5c6c2}
+.medicine-badge.warn{background:#fff4e5;color:#a4570a;border-color:#f3d3a7}
+.medicine-badge.soon{background:#fffbe6;color:#7a6400;border-color:#ecdf9b}
+.medicine-badge.ok{background:#e8f5ee;color:#176b52;border-color:#c6e3d4}
+@media(max-width:560px){
+  .medicine-badge{font-size:calc(10px * var(--text-scale));padding:3px 7px}
+}
+
+/* ---- Kullanım geçmişi penceresi ---------------------------------------- */
+#historyDialog{width:min(96vw,560px);max-height:88vh;overflow:auto}
+.history-summary{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.history-card{flex:1 1 140px;display:flex;flex-direction:column;gap:2px;padding:10px 12px;
+  background:#f5f8f6;border:1px solid #dbe7e1;border-radius:10px}
+.history-card-label{font-size:calc(11px * var(--text-scale));font-weight:700;letter-spacing:.03em;
+  color:#5d6b64;text-transform:uppercase}
+.history-card-value{font-size:calc(22px * var(--text-scale));font-weight:800;color:#176b52}
+.history-card-note{font-size:calc(11px * var(--text-scale));color:#6b7570}
+.history-calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 12px}
+.history-calendar-head{font-size:calc(10px * var(--text-scale));font-weight:700;color:#7c8681;text-align:center}
+.history-day{display:flex;align-items:center;justify-content:center;aspect-ratio:1;
+  border:1px solid transparent;border-radius:7px;font-size:calc(11px * var(--text-scale));font-weight:600}
+.history-day.ok{background:#cdeadd;color:#14503c;border-color:#a9d6c3}
+.history-day.partial{background:#fdf0cf;color:#7a5b00;border-color:#ecd9a4}
+.history-day.miss{background:#fbdedb;color:#8d1d16;border-color:#f0bab4}
+.history-day.unknown{background:#eef0f1;color:#6d767b;border-color:#dfe3e5}
+.history-day.today{outline:2px solid #176b52;outline-offset:1px}
+.history-day.future,.history-day.empty{background:#fafbfc;color:#c2c8cc}
+.history-subtitle{font-size:calc(13px * var(--text-scale));margin:14px 0 6px;color:#3d444b}
+.history-today{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto}
+.history-dose{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;
+  border:1px solid #e3e5e8;border-radius:8px;background:#fff;font-size:calc(13px * var(--text-scale))}
+.history-dose.taken{background:#f2f9f5;border-color:#cfe6da}
+.history-dose-time{min-width:44px;font-weight:700;color:#176b52}
+.history-dose-name{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.history-dose-state{font-size:calc(11px * var(--text-scale));color:#6b7570}
+.history-dose-actions{display:flex;gap:6px;margin-left:auto}
+.history-dose-actions button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
+.history-log{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;
+  max-height:200px;overflow:auto}
+.history-log-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;
+  background:#f8f9fa;font-size:calc(12px * var(--text-scale))}
+.history-log-when{min-width:104px;color:#6b7570}
+.history-log-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.history-log-state{padding:2px 8px;border-radius:999px;background:#e9edf0;color:#3d444b;
+  font-size:calc(10px * var(--text-scale));font-weight:700}
+.history-log-row[data-state="taken"] .history-log-state{background:#cdeadd;color:#14503c}
+.history-log-row[data-state="skipped"] .history-log-state{background:#fdf0cf;color:#7a5b00}
+.history-log-row[data-state="missed"] .history-log-state{background:#fbdedb;color:#8d1d16}

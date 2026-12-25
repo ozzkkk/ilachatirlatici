@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.1">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.2">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.1">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.2">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.1" defer></script>
+  <script src="./app.js?v=2026.12.25.2" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -34,12 +34,14 @@
       <span id="menuVersion" class="app-version"></span>
     </div>
     <button id="openReminders" type="button">🔔 Hatırlatıcı</button>
+    <button id="openHistory" type="button">📊 Kullanım geçmişi</button>
     <button id="openSettings" type="button">Ayarlar</button>
     <hr class="menu-separator" role="separator">
     <button id="exportBackup" type="button">Yedek indir</button>
     <button id="importBackupButton" type="button">Yedekten geri yükle</button>
     <button id="openSnapshots" type="button">Yedek geçmişi</button>
     <button id="exportPdf" type="button" title="İlaç listesini ve tarihlerini PDF olarak indir">PDF olarak dışa aktar</button>
+    <button id="exportCsv" type="button" title="İlaç listesini CSV olarak indir">CSV olarak dışa aktar</button>
     <hr class="menu-separator" role="separator">
     <button id="menuArchive" type="button" disabled title="Seçili ilaçları arşive kaldır">Arşivle</button>
     <button id="archiveView" type="button" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">Arşiv (0)</button>
@@ -94,6 +96,20 @@
     <div class="review-actions">
       <button id="scanManual" type="button" class="secondary">Manuel ekle</button>
       <button id="scanClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">Kullanım geçmişi</h2>
+    <p class="hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz.</p>
+    <div id="historySummary" class="history-summary"></div>
+    <div id="historyCalendar" class="history-calendar" role="img" aria-label="Son 5 haftanın kullanım takvimi"></div>
+    <h3 class="history-subtitle">Bugünün dozları</h3>
+    <div id="historyToday" class="history-today"></div>
+    <h3 class="history-subtitle">Son kayıtlar</h3>
+    <ul id="historyLog" class="history-log"></ul>
+    <div class="review-actions">
+      <button id="historyCsv" type="button" class="secondary">Geçmişi CSV indir</button>
+      <button id="closeHistory" type="button" class="primary">Kapat</button>
     </div>
   </dialog>
   <dialog id="contactDialog" aria-labelledby="contactTitle">

@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.1";
+const APP_BUILD = "2026.12.25.2";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1715,6 +1715,16 @@ function matchesSearch(m) {
   const query = foldText(searchQuery);
   return !query || foldText(m.name).includes(query);
 }
+// Satırdaki durum rozeti: ilacın bitişine kalan gün (aciliyete göre renk).
+// daysUntil() yukarıda tanımlı (alarm paneliyle aynı hesap).
+function medicineStatus(m) {
+  const end = actualEnd(m) || parseDateValue(m.prescribedEndDate);
+  const days = daysUntil(end);
+  if (days === null) return null;
+  const label = days < 0 ? "Süresi geçti" : days === 0 ? "Bugün bitiyor" : days + " gün kaldı";
+  const tone = days <= 3 ? "urgent" : days <= 7 ? "warn" : days <= 14 ? "soon" : "ok";
+  return {label, tone, days};
+}
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const sortSelect = $("sortMedicines");
@@ -1773,7 +1783,7 @@ function render() {
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row"; row.dataset.medicineId = m.id;
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button><button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div><div class="medicine-meta use-line">Günlük Kullanım Miktarı　'+esc(m.dailyUse??0)+'</div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')+'<button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div><div class="medicine-meta use-line">Günlük Kullanım Miktarı　'+esc(m.dailyUse??0)+'</div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -2592,6 +2602,250 @@ function sortLabel() {
   return option ? option.textContent : "Varsayılan";
 }
 $("exportPdf").addEventListener("click", exportMedicinePdf);
+// ---- CSV dışa aktarma ---------------------------------------------------
+function csvCell(value) {
+  const text = String(value ?? "");
+  return /[";\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+function downloadCsv(filename, rows) {
+  try {
+    const content = "\uFEFF" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");
+    const blob = new Blob([content], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (error) {
+    console.warn("CSV oluşturulamadı:", error);
+    $("status").textContent = "CSV oluşturulamadı: " + (error.message || error);
+    return false;
+  }
+}
+const CSV_LIST_HEADER = ["İlaç Adı", "Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitişi", "Miktar", "Günlük Kullanım"];
+function exportListCsv() {
+  hideAddMenu();
+  const rows = pdfListRows();
+  if (!rows.length) {
+    $("status").textContent = showingArchive ? "Arşivde CSV için ilaç yok." : "CSV oluşturmak için listede ilaç yok.";
+    return;
+  }
+  if (downloadCsv("ilac-listesi-" + todayKey() + ".csv", [CSV_LIST_HEADER, ...rows])) {
+    $("status").textContent = rows.length + " ilaç CSV olarak dışa aktarıldı.";
+  }
+}
+
+// ---- Kullanım geçmişi ve uyum -------------------------------------------
+const HISTORY_STATE_LABELS = {taken:"Alındı", skipped:"Atlandı", missed:"Kaçırıldı", dismissed:"Kapatıldı", snoozed:"Ertelendi"};
+const HISTORY_CALENDAR_WEEKS = 5;
+const HISTORY_LOG_LIMIT = 60;
+// Uyum: kayıtlı dozlardan alınanların oranı (kaçırılan/atlanan kayıtlar payda).
+function adherenceFor(days, now = new Date()) {
+  const log = readReminderLog();
+  const from = addDays(startOfDay(now), -(days - 1));
+  let taken = 0, missed = 0;
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine") continue;
+    for (const at of occurrencesBetween(reminder, from, now)) {
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (!entry) continue;
+      if (entry.state === "taken") taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+    }
+  }
+  const total = taken + missed;
+  return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
+}
+// Bir günün beklenen/alınan/kaçırılan dozları (bugün için yalnız saati geçenler).
+function dayAdherence(day, now = new Date()) {
+  const log = readReminderLog();
+  const from = startOfDay(day);
+  const dayEnd = addDays(from, 1);
+  const to = dayEnd.getTime() < now.getTime() ? dayEnd : now;
+  if (to.getTime() <= from.getTime()) return {expected: 0, taken: 0, missed: 0};
+  let expected = 0, taken = 0, missed = 0;
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine") continue;
+    for (const at of occurrencesBetween(reminder, from, to)) {
+      expected += 1;
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (!entry) continue;
+      if (entry.state === "taken") taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+    }
+  }
+  return {expected, taken, missed};
+}
+function historyCalendarDays(weeks = HISTORY_CALENDAR_WEEKS, now = new Date()) {
+  const today = startOfDay(now);
+  const offset = isoWeekday(today) - 1;
+  const start = addDays(today, -offset - 7 * (weeks - 1));
+  const days = [];
+  for (let index = 0; index < weeks * 7; index += 1) {
+    const day = addDays(start, index);
+    days.push({day, future: day.getTime() > today.getTime(), today: day.getTime() === today.getTime()});
+  }
+  return days;
+}
+function historyCellTone(stats, future) {
+  if (future) return "future";
+  if (!stats.expected) return "empty";
+  if (stats.taken === stats.expected) return "ok";
+  if (stats.taken > 0) return "partial";
+  if (stats.missed > 0) return "miss";
+  return "unknown";
+}
+function historyEntries(limit = HISTORY_LOG_LIMIT) {
+  const log = readReminderLog();
+  const out = [];
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || !entry.state) continue;
+    const parts = String(key).split("|");
+    const at = parseOccurrenceKey(parts[1] || "");
+    if (!at) continue;
+    const reminder = reminders.find(item => item.id === parts[0]);
+    if (!reminder) continue;
+    out.push({at, state: entry.state, reminder, name: reminderDisplayName(reminder)});
+  }
+  out.sort((a, b) => b.at - a.at);
+  return out.slice(0, limit);
+}
+function todayDoses(now = new Date()) {
+  const log = readReminderLog();
+  const from = startOfDay(now), to = addDays(from, 1);
+  const out = [];
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine" || !reminder.enabled) continue;
+    for (const at of occurrencesBetween(reminder, from, to)) {
+      out.push({reminder, at, entry: log[reminderLogKey(reminder.id, at)] || null});
+    }
+  }
+  out.sort((a, b) => a.at - b.at);
+  return out;
+}
+function markDose(reminder, at, state) {
+  const log = readReminderLog();
+  const key = reminderLogKey(reminder.id, at);
+  log[key] = {...(log[key] || {}), state, due: at.toISOString(), at: Date.now()};
+  writeReminderLog(log);
+  renderHistory();
+  renderReminderBanner();
+  $("status").textContent = reminderMedicineName(reminder) + " dozu "
+    + (state === "taken" ? "alındı" : "atlandı") + " olarak işaretlendi (" + fmt(at) + " " + timeLabel(at) + ").";
+}
+function renderHistory() {
+  const summary = $("historySummary");
+  if (!summary) return;
+  const week = adherenceFor(7), month = adherenceFor(30);
+  const percentText = stats => stats.percent === null ? "kayıt yok" : "%" + stats.percent;
+  summary.innerHTML = "";
+  const cards = [
+    {label: "7 günlük uyum", value: percentText(week), note: week.taken + " alındı · " + week.missed + " aksadı"},
+    {label: "30 günlük uyum", value: percentText(month), note: month.taken + " alındı · " + month.missed + " aksadı"}
+  ];
+  for (const card of cards) {
+    const box = document.createElement("div");
+    box.className = "history-card";
+    box.innerHTML = '<span class="history-card-label"></span><strong class="history-card-value"></strong><span class="history-card-note"></span>';
+    box.querySelector(".history-card-label").textContent = card.label;
+    box.querySelector(".history-card-value").textContent = card.value;
+    box.querySelector(".history-card-note").textContent = card.note;
+    summary.append(box);
+  }
+  // Takvim: son 5 hafta, pazartesi başlangıçlı.
+  const calendar = $("historyCalendar");
+  calendar.innerHTML = "";
+  for (const label of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) {
+    const head = document.createElement("span");
+    head.className = "history-calendar-head";
+    head.textContent = label;
+    calendar.append(head);
+  }
+  for (const cell of historyCalendarDays()) {
+    const stats = cell.future ? {expected:0, taken:0, missed:0} : dayAdherence(cell.day);
+    const node = document.createElement("span");
+    node.className = "history-day " + historyCellTone(stats, cell.future) + (cell.today ? " today" : "");
+    node.textContent = String(cell.day.getDate());
+    node.title = fmt(cell.day) + (cell.future ? " · henüz gelmedi"
+      : stats.expected ? " · " + stats.taken + "/" + stats.expected + " doz alındı" : " · planlı doz yok");
+    if (cell.today) node.setAttribute("aria-current", "date");
+    calendar.append(node);
+  }
+  // Bugünün dozları: tek dokunuşla "Aldım" / "Atladım".
+  const today = $("historyToday");
+  today.innerHTML = "";
+  const doses = todayDoses();
+  if (!doses.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "Bugün için planlı ilaç dozu yok. Hatırlatıcı eklemek için “🔔 Hatırlatıcı” ekranını kullanın.";
+    today.append(empty);
+  }
+  for (const dose of doses) {
+    const row = document.createElement("div");
+    row.className = "history-dose" + (dose.entry && dose.entry.state === "taken" ? " taken" : "");
+    row.innerHTML = '<span class="history-dose-time"></span><span class="history-dose-name"></span>'
+      + '<span class="history-dose-state"></span><span class="history-dose-actions">'
+      + '<button type="button" class="primary dose-taken">Aldım</button>'
+      + '<button type="button" class="secondary dose-skipped">Atladım</button></span>';
+    row.querySelector(".history-dose-time").textContent = timeLabel(dose.at);
+    row.querySelector(".history-dose-name").textContent = reminderMedicineName(dose.reminder);
+    const stateLabel = dose.entry ? (HISTORY_STATE_LABELS[dose.entry.state] || dose.entry.state) : "Bekliyor";
+    row.querySelector(".history-dose-state").textContent = stateLabel;
+    row.querySelector(".dose-taken").addEventListener("click", () => markDose(dose.reminder, dose.at, "taken"));
+    row.querySelector(".dose-skipped").addEventListener("click", () => markDose(dose.reminder, dose.at, "skipped"));
+    today.append(row);
+  }
+  // Son kayıtlar.
+  const list = $("historyLog");
+  list.innerHTML = "";
+  const entries = historyEntries();
+  if (!entries.length) {
+    const empty = document.createElement("li");
+    empty.className = "hint";
+    empty.textContent = "Henüz doz kaydı yok. Alarmı yanıtladığınızda veya yukarıdan işaretlediğinizde burada görünür.";
+    list.append(empty);
+  }
+  for (const entry of entries) {
+    const item = document.createElement("li");
+    item.className = "history-log-row";
+    item.dataset.state = entry.state;
+    item.innerHTML = '<span class="history-log-when"></span><span class="history-log-name"></span><span class="history-log-state"></span>';
+    item.querySelector(".history-log-when").textContent = fmt(entry.at) + " " + timeLabel(entry.at);
+    item.querySelector(".history-log-name").textContent = entry.name;
+    item.querySelector(".history-log-state").textContent = HISTORY_STATE_LABELS[entry.state] || entry.state;
+    list.append(item);
+  }
+}
+function exportHistoryCsv() {
+  const entries = historyEntries(400);
+  if (!entries.length) {
+    $("status").textContent = "CSV için kullanım kaydı yok.";
+    return;
+  }
+  const rows = entries.map(entry => [fmt(entry.at), timeLabel(entry.at), entry.name, HISTORY_STATE_LABELS[entry.state] || entry.state]);
+  if (downloadCsv("ilac-gecmisi-" + todayKey() + ".csv", [["Tarih", "Saat", "İlaç", "Durum"], ...rows])) {
+    $("status").textContent = entries.length + " kayıt CSV olarak dışa aktarıldı.";
+  }
+}
+function openHistory() {
+  hideAddMenu();
+  renderHistory();
+  const dialog = $("historyDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+}
+$("openHistory").addEventListener("click", openHistory);
+$("closeHistory").addEventListener("click", () => $("historyDialog").close());
+$("historyDialog").addEventListener("click", event => {
+  if (event.target === $("historyDialog")) $("historyDialog").close();
+});
+$("historyCsv").addEventListener("click", exportHistoryCsv);
+$("exportCsv").addEventListener("click", exportListCsv);
+
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
 $("importBackupButton").addEventListener("click", () => { hideAddMenu(); $("backupFileInput").click(); });
 $("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));
