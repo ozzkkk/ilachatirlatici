@@ -204,6 +204,25 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
 
+  // --- 5c) Hatırlatıcı formu: bölümlü düzen + canlı özet ------------------
+  const formHtml = html.slice(html.indexOf('id="reminderFormDialog"'), html.indexOf('id="pinDialog"'));
+  check("hatırlatıcı formu üç bölüm", (formHtml.match(/class="rf-group-title"/g) || []).length, 3);
+  check("bölüm başlıkları", [...formHtml.matchAll(/class="rf-group-title">([^<]+)</g)].map(m => m[1]),
+    ["Ne için?", "Ne zaman?", "Geçerlilik"]);
+  check("canlı özet bölgesi", [/id="reminderSummary"[^>]*aria-live="polite"/.test(formHtml),
+    /id="reminderSummaryText"/.test(formHtml)], [true, true]);
+  check("hızlı saat çipleri", [...formHtml.matchAll(/class="rf-chip" data-time="(\d\d:\d\d)"/g)].map(m => m[1]), ["08:00", "13:00", "21:00"]);
+  check("çipler formu göndermez", (formHtml.match(/<button type="button" class="rf-chip"/g) || []).length, 3);
+  check("etkin anahtarı ve açıklaması", [/name="enabled" type="checkbox"/.test(formHtml), /class="rf-switch-text"/.test(formHtml)], [true, true]);
+  check("her alan rf-field", (formHtml.match(/class="rf-field(?: hidden)?"/g) || []).length, 9);
+  check("form kabuğu CSS", [/#reminderFormDialog\{width:min\(96vw,540px\);padding:0;border-radius:16px/.test(css),
+    /\.rf-grid\{display:grid;grid-template-columns:1fr 1fr/.test(css)], [true, true]);
+  check("özet ve anahtar CSS", [/\.rf-summary\{display:flex/.test(css), /\.rf-summary\[data-state="off"\]\{background:#f0f2f4/.test(css),
+    /\.rf-switch input\{appearance:none/.test(css)], [true, true, true]);
+  check("yapışkan düğme şeridi + dar ekran", [/\.rf-actions\{position:sticky;bottom:0/.test(css),
+    /@media\(max-width:480px\)\{\s*\.rf-grid\{grid-template-columns:1fr\}/.test(css)], [true, true]);
+  check("hatırlatıcı formunda hareket azaltma", /\.rf-field select,\.rf-field input,\.rf-chip,\.rf-switch input/.test(css), true);
+
   // Liste görünümü ayarı: varsayılan kart, kalıcı ayarla kompakt.
   const defaultApp = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()] });
   await tick();

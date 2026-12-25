@@ -79,6 +79,41 @@ function capacitorStub(buffer) {
   check("sıradaki alarm 25.12 09:00", /25\.12\.2026 09:00/.test(listText), true);
   app.close();
 
+  // --- 1b) Form düzeni: bölümler + canlı özet + hızlı saat çipleri ---------
+  app = createApp({ when: NOW, records: [medicine({ id: "m1", name: "Parol 500 mg" })], stub: window => { window.console.warn = () => {}; } });
+  await tick();
+  app.document.getElementById("openReminders").click();
+  app.document.getElementById("newReminder").click();
+  const fdoc = app.document;
+  const rf = fdoc.getElementById("reminderForm");
+  const summary = () => fdoc.getElementById("reminderSummaryText").textContent;
+  const fire = (el, type) => el.dispatchEvent(new app.window.Event(type, {bubbles: true}));
+  check("form üç bölüme ayrıldı", [...fdoc.querySelectorAll("#reminderForm .rf-group-title")].map(node => node.textContent), ["Ne için?", "Ne zaman?", "Geçerlilik"]);
+  check("her alan rf-field sınıfında", [fdoc.querySelectorAll("#reminderForm .rf-field").length,
+    [...rf.elements].filter(el => ["select", "input"].includes(el.tagName.toLowerCase()) && el.name !== "enabled").length], [9, 9]);
+  check("açılışta özet günlük 09:00", summary(), "Her gün 09:00 · Parol 500 mg · 24.12.2026’dan itibaren");
+  check("özet canlı bölge", fdoc.getElementById("reminderSummary").getAttribute("aria-live"), "polite");
+  fdoc.querySelector('.rf-chip[data-time="21:00"]').click();
+  check("hızlı saat çipi saati doldurur", [rf.elements.time.value, summary()], ["21:00", "Her gün 21:00 · Parol 500 mg · 24.12.2026’dan itibaren"]);
+  rf.elements.repeat.value = "weekly"; fire(rf.elements.repeat, "change");
+  check("haftalık özet gün adını yazar", summary().startsWith("Pazartesi günleri 21:00"), true);
+  check("haftalıkta gün seçimi görünür", fdoc.getElementById("reminderWeekdayWrap").classList.contains("hidden"), false);
+  rf.elements.repeat.value = "monthly"; fire(rf.elements.repeat, "change");
+  check("aylık özet", summary().startsWith("Her ayın 1. günü 21:00"), true);
+  rf.elements.repeat.value = "hourly"; fire(rf.elements.repeat, "change");
+  check("saatlik özet dakikayı yazar", summary().startsWith("Her saat başı :00"), true);
+  rf.elements.repeat.value = "daily"; fire(rf.elements.repeat, "change");
+  rf.elements.endDate.value = "2026-12-31"; fire(rf.elements.endDate, "input");
+  check("bitiş tarihi özete girer", summary(), "Her gün 21:00 · Parol 500 mg · 24.12.2026 – 31.12.2026");
+  rf.elements.enabled.checked = false; fire(rf.elements.enabled, "change");
+  check("etkin kapatılınca özet gri tona düşer", [fdoc.getElementById("reminderSummary").dataset.state, summary().endsWith("kapalı")], ["off", true]);
+  rf.elements.kind.value = "appointment"; fire(rf.elements.kind, "change");
+  check("randevuda başlık uyarısı", summary().includes("Başlık ekleyin"), true);
+  rf.elements.title.value = "Kardiyoloji kontrolü"; fire(rf.elements.title, "input");
+  check("başlık yazılınca özet güncellenir", summary().includes("Kardiyoloji kontrolü"), true);
+  check("özet testleri sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
   // --- 2) Tekrar türleri: saatlik / haftalık / aylık ----------------------
   app = createApp({
     when: NOW,

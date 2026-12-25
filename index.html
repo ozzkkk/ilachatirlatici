@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.15">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.16">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.15">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.16">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.15" defer></script>
+  <script src="./app.js?v=2026.12.25.16" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -202,20 +202,51 @@
       <button id="closeReminders" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
-  <dialog id="reminderFormDialog" aria-labelledby="reminderFormTitle">
-    <form method="dialog" id="reminderForm">
-      <h2 id="reminderFormTitle">Yeni hatırlatıcı</h2>
-      <label>Tür<select name="kind"><option value="medicine">İlaç kullanımı</option><option value="appointment">Randevu</option></select></label>
-      <label id="reminderMedicineWrap">İlaç<select name="medicineId"></select></label>
-      <label id="reminderTitleWrap">Randevu başlığı<input name="title" maxlength="120" placeholder="Örn. Kardiyoloji kontrolü"></label>
-      <label>Tekrar<select name="repeat"><option value="hourly">Saatlik</option><option value="daily">Günlük</option><option value="weekly">Haftalık</option><option value="monthly">Aylık</option></select></label>
-      <label>Saat<input name="time" type="time" value="09:00"></label>
-      <label id="reminderWeekdayWrap">Haftanın günü<select name="weekday"><option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option><option value="7">Pazar</option></select></label>
-      <label id="reminderMonthWrap">Ayın günü<input name="dayOfMonth" type="number" min="1" max="31" value="1" inputmode="numeric"></label>
-      <label>Başlangıç tarihi<input name="startDate" type="date"></label>
-      <label>Bitiş tarihi (isteğe bağlı)<input name="endDate" type="date"></label>
-      <label class="switch-row"><input name="enabled" type="checkbox" checked> Etkin</label>
-      <div class="review-actions">
+  <dialog id="reminderFormDialog" class="reminder-dialog" aria-labelledby="reminderFormTitle">
+    <form method="dialog" id="reminderForm" class="reminder-form">
+      <header class="rf-head">
+        <h2 id="reminderFormTitle">Yeni hatırlatıcı</h2>
+        <p class="hint">Alarm çaldığında <b>Kullandım</b> veya <b>5 dk ertele</b> diyebilirsiniz.</p>
+      </header>
+      <p class="rf-summary" id="reminderSummary" aria-live="polite" data-state="on">
+        <span class="rf-summary-icon" aria-hidden="true">⏰</span>
+        <span id="reminderSummaryText" class="rf-summary-text">Her gün 09:00</span>
+      </p>
+      <section class="rf-group" aria-labelledby="rfGroupWho">
+        <h3 id="rfGroupWho" class="rf-group-title">Ne için?</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Tür<select name="kind"><option value="medicine">İlaç kullanımı</option><option value="appointment">Randevu</option></select></label>
+          <label id="reminderMedicineWrap" class="rf-field">İlaç<select name="medicineId"></select></label>
+          <label id="reminderTitleWrap" class="rf-field hidden">Randevu başlığı<input name="title" maxlength="120" placeholder="Örn. Kardiyoloji kontrolü"></label>
+        </div>
+      </section>
+      <section class="rf-group" aria-labelledby="rfGroupWhen">
+        <h3 id="rfGroupWhen" class="rf-group-title">Ne zaman?</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Tekrar<select name="repeat"><option value="hourly">Saatlik</option><option value="daily">Günlük</option><option value="weekly">Haftalık</option><option value="monthly">Aylık</option></select></label>
+          <label class="rf-field">Saat<input name="time" type="time" value="09:00"></label>
+          <label id="reminderWeekdayWrap" class="rf-field hidden">Haftanın günü<select name="weekday"><option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option><option value="7">Pazar</option></select></label>
+          <label id="reminderMonthWrap" class="rf-field hidden">Ayın günü<input name="dayOfMonth" type="number" min="1" max="31" value="1" inputmode="numeric"></label>
+        </div>
+        <div class="rf-presets" role="group" aria-label="Hızlı saat seçimi">
+          <span class="rf-presets-label" aria-hidden="true">Hızlı saat</span>
+          <button type="button" class="rf-chip" data-time="08:00">Sabah 08:00</button>
+          <button type="button" class="rf-chip" data-time="13:00">Öğle 13:00</button>
+          <button type="button" class="rf-chip" data-time="21:00">Akşam 21:00</button>
+        </div>
+      </section>
+      <section class="rf-group" aria-labelledby="rfGroupValid">
+        <h3 id="rfGroupValid" class="rf-group-title">Geçerlilik</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Başlangıç tarihi<input name="startDate" type="date"></label>
+          <label class="rf-field">Bitiş tarihi (isteğe bağlı)<input name="endDate" type="date"></label>
+        </div>
+        <label class="switch-row rf-switch">
+          <input name="enabled" type="checkbox" checked>
+          <span class="rf-switch-text">Etkin<small>Kapalıysa bu hatırlatıcı için bildirim gönderilmez.</small></span>
+        </label>
+      </section>
+      <div class="review-actions rf-actions">
         <button id="cancelReminder" type="button" class="secondary">İptal</button>
         <button id="saveReminder" type="submit" class="primary">Kaydet</button>
       </div>

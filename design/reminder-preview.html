@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hatırlatıcı formu · görsel kontrol</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body{max-width:640px;margin:0 auto;padding:18px 14px 40px;background:#f5f6f8}
+  .pv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
+  .pv-head h1{font-size:17px;margin:0}
+  .pv-head button{border:1px solid #cfd6dc;border-radius:9px;background:#fff;padding:9px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  /* Önizleme: pencere modal değil, sayfa akışında durur. */
+  #reminderFormDialog{position:static;inset:auto;margin:0 auto;box-shadow:0 12px 34px #0b1c2418;display:block}
+  .pv-note{font-size:12.5px;color:#5b646d;line-height:1.5;margin:14px 0 0}
+  :root.pv-dark body{background:#12161a}
+  :root.pv-dark #reminderFormDialog{box-shadow:0 12px 34px #0008}
+</style>
+</head>
+<body>
+  <div class="pv-head">
+    <h1>Hatırlatıcı formu · Tur 13</h1>
+    <button id="pvTheme" type="button">🌙 Koyu temayı göster</button>
+  </div>
+<dialog id="reminderFormDialog" open class="reminder-dialog" aria-labelledby="reminderFormTitle">
+    <form method="dialog" id="reminderForm" class="reminder-form">
+      <header class="rf-head">
+        <h2 id="reminderFormTitle">Yeni hatırlatıcı</h2>
+        <p class="hint">Alarm çaldığında <b>Kullandım</b> veya <b>5 dk ertele</b> diyebilirsiniz.</p>
+      </header>
+      <p class="rf-summary" id="reminderSummary" aria-live="polite" data-state="on">
+        <span class="rf-summary-icon" aria-hidden="true">⏰</span>
+        <span id="reminderSummaryText" class="rf-summary-text">Her gün 09:00</span>
+      </p>
+      <section class="rf-group" aria-labelledby="rfGroupWho">
+        <h3 id="rfGroupWho" class="rf-group-title">Ne için?</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Tür<select name="kind"><option value="medicine">İlaç kullanımı</option><option value="appointment">Randevu</option></select></label>
+          <label id="reminderMedicineWrap" class="rf-field">İlaç<select name="medicineId"></select></label>
+          <label id="reminderTitleWrap" class="rf-field hidden">Randevu başlığı<input name="title" maxlength="120" placeholder="Örn. Kardiyoloji kontrolü"></label>
+        </div>
+      </section>
+      <section class="rf-group" aria-labelledby="rfGroupWhen">
+        <h3 id="rfGroupWhen" class="rf-group-title">Ne zaman?</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Tekrar<select name="repeat"><option value="hourly">Saatlik</option><option value="daily">Günlük</option><option value="weekly">Haftalık</option><option value="monthly">Aylık</option></select></label>
+          <label class="rf-field">Saat<input name="time" type="time" value="09:00"></label>
+          <label id="reminderWeekdayWrap" class="rf-field hidden">Haftanın günü<select name="weekday"><option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option><option value="7">Pazar</option></select></label>
+          <label id="reminderMonthWrap" class="rf-field hidden">Ayın günü<input name="dayOfMonth" type="number" min="1" max="31" value="1" inputmode="numeric"></label>
+        </div>
+        <div class="rf-presets" role="group" aria-label="Hızlı saat seçimi">
+          <span class="rf-presets-label" aria-hidden="true">Hızlı saat</span>
+          <button type="button" class="rf-chip" data-time="08:00">Sabah 08:00</button>
+          <button type="button" class="rf-chip" data-time="13:00">Öğle 13:00</button>
+          <button type="button" class="rf-chip" data-time="21:00">Akşam 21:00</button>
+        </div>
+      </section>
+      <section class="rf-group" aria-labelledby="rfGroupValid">
+        <h3 id="rfGroupValid" class="rf-group-title">Geçerlilik</h3>
+        <div class="rf-grid">
+          <label class="rf-field">Başlangıç tarihi<input name="startDate" type="date"></label>
+          <label class="rf-field">Bitiş tarihi (isteğe bağlı)<input name="endDate" type="date"></label>
+        </div>
+        <label class="switch-row rf-switch">
+          <input name="enabled" type="checkbox" checked>
+          <span class="rf-switch-text">Etkin<small>Kapalıysa bu hatırlatıcı için bildirim gönderilmez.</small></span>
+        </label>
+      </section>
+      <div class="review-actions rf-actions">
+        <button id="cancelReminder" type="button" class="secondary">İptal</button>
+        <button id="saveReminder" type="submit" class="primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+  <p class="pv-note">Bu sayfa gerçek <code>styles.css</code> dosyasını yükler; işaretleme <code>index.html</code> içindeki
+    <code>#reminderFormDialog</code> bloğunun kopyasıdır. Canlı davranış (özet metni, hızlı saat çipleri) uygulamanın kendisinde:
+    ☰ → Hatırlatıcılar → <b>Yeni hatırlatıcı</b>.</p>
+  <script>
+    const btn = document.getElementById("pvTheme");
+    btn.addEventListener("click", () => {
+      const dark = document.documentElement.classList.toggle("pv-dark");
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      btn.textContent = dark ? "☀️ Açık temayı göster" : "🌙 Koyu temayı göster";
+    });
+  </script>
+</body>
+</html>
