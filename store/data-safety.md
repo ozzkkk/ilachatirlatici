@@ -14,7 +14,6 @@ Bu uygulama hiçbir kullanıcı verisini toplamaz, iletmez veya paylaşmaz. Aşa
 - Kişisel bilgiler: **toplanmıyor**
 - Sağlık ve fitness bilgileri: **toplanmıyor** (ilaç ve doz bilgileri yalnızca cihazda saklanır; sunucuya
   gönderilmez, üçüncü taraflarla paylaşılmaz)
-- Fotoğraflar: **toplanmıyor** (kullanıcı isterse seçtiği görsel cihazda saklanır)
 - Dosyalar ve belgeler: **toplanmıyor**
 - Konum, kişiler, mesajlar, uygulama etkinliği, cihaz kimlikleri: **toplanmıyor**
 
@@ -25,5 +24,5 @@ Bu uygulama hiçbir kullanıcı verisini toplamaz, iletmez veya paylaşmaz. Aşa
 
 ## Üçüncü taraf
 - Reklam ağı yok, analitik yok, çökme raporlama yok.
-- Yalnızca kullanıcı “Webde ara” derse arama metni görsel arama hizmetlerine (Wikipedia/Wikimedia Commons,
-  Openverse, Bing, DuckDuckGo) CORS köprüsü üzerinden iletilir.
+- Görsel arama yoktur: ilaç fotoğrafı ekleme özelliği kaldırıldı (2026.12.25.25); uygulama hiçbir görsel
+  arama hizmetine istek göndermez.

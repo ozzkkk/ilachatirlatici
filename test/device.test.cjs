@@ -131,7 +131,7 @@ check("yedekte kilit sırrı yok", ["lockPin" in backup.preferences, "bioId" in 
   "lockEnabled" in backup.preferences, "lockMinutes" in backup.preferences], [false, false, false, false]);
 check("yedekte sıralama/filtre tercihi", backup.view, {sortKey: "actualEnd", statusFilter: "all"});
 check("yedek durum metni", /hatırlatıcı, 2 doz kaydı, 1 not/.test(app.statusText()), true);
-check("fotoğrafların yedeğe girmediği yazar", /Fotoğraflar yedeğe dahil değildir/.test(app.statusText()), true);
+check("yedek metni fotoğraftan söz etmez", /Fotoğraf/.test(app.statusText()), false);
 app.close();
 
 // Geri yükleme: boş bir cihaza sürüm 2 yedeği.

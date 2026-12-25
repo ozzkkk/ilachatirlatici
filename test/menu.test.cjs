@@ -296,30 +296,27 @@ sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sırala çubuğunda tümünü seç", Boolean(sortBar.querySelector("#selectAll")), true);
 check("ilk satırda seçim kutusu", Boolean(doc.querySelector(".medicine-row .row-head .medicine-select .medicine-check")), true);
 const firstRow = doc.querySelector(".medicine-row");
-check("ilaç adı ve fotoğraf aynı satırda",
-  Boolean(firstRow.querySelector(".medicine-title-line .medicine-title-toggle"))
-  && Boolean(firstRow.querySelector(".medicine-title-line .medicine-thumb")), true);
-check("fotoğraf alanı ad alanının yanında sabit duruyor",
-  [firstRow.querySelector(".medicine-title-line").lastElementChild.classList.contains("medicine-thumb"),
-   Boolean(firstRow.querySelector(".medicine-title-line .medicine-title-toggle"))], [true, true]);
-check("fotoğraf alanı esnemiyor", /\.medicine-thumb\{[^}]*flex:0 0 auto/.test(rowCss), true);
+check("satır başlığı yalnızca ilaç adı ve rozetten oluşur",
+  [...firstRow.querySelector('.medicine-title-line').children].map(node => node.className.split(" ")[0]),
+  ["medicine-title", "medicine-badge", "days-ring"]);
+check("fotoğraf alanı tamamen kalktı",
+  [Boolean(firstRow.querySelector(".medicine-thumb")), /\.medicine-thumb|\.thumb-plus|\.photo-/.test(rowCss)], [false, false]);
 const rowTitle = firstRow.querySelector(".medicine-title");
 check("satırda \u201cİlaç Adı\u201d etiketi yok", rowTitle.textContent.includes("İlaç Adı"), false);
 check("satır başlığı yalnızca ilaç adı", rowTitle.textContent.trim(), "Parol 500 mg");
 check("erişilebilir ad korunuyor", rowTitle.getAttribute("aria-label"), "Parol 500 mg ayrıntıları");
 check("seçim kutusu ad ile aynı hizada", [
-  /\.medicine-select\{[^}]*height:var\(--thumb-size\)/.test(rowCss),
-  /\.medicine-select\{[^}]*padding-top:0/.test(rowCss),
-  /\.medicine-select\{[^}]*align-items:center/.test(rowCss)
+  /\.medicine-select\{[^}]*padding-top:2px/.test(rowCss),
+  /\.medicine-select\{[^}]*width:17px/.test(rowCss),
+  /\.medicine-title-line\{[^}]*align-items:flex-start/.test(rowCss)
 ], [true, true, true]);
-check("fotoğraf ve kutu için ortak yükseklik", [/:root\{--thumb-size:64px\}/.test(rowCss), /\.medicine-thumb\{width:var\(--thumb-size\);height:var\(--thumb-size\)\}/.test(rowCss)], [true, true]);
+check("fotoğraf ölçüsü değişkeni kalmadı", /--thumb-size/.test(rowCss), false);
 const metaLines = [...firstRow.querySelectorAll(".medicine-meta")].map(node => node.textContent.split("　")[0].trim());
 check("beş bilgi satırı", metaLines,
   ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
 check("tik satırı yapışkan değil (listenin hemen üstünde)", /\.sort-bar\{[^}]*position:static/.test(rowCss), true);
 check("tik satırı çerçevesiz ve ince", /\.sort-bar\{[^}]*background:transparent;border:0/.test(rowCss)
   && /\.sort-bar\{[^}]*margin:12px 0 0/.test(rowCss), true);
-check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:64px/.test(rowCss), true);
 
 // --- 6d) PDF dışa aktarma -----------------------------------------------
 check("PDF/CSV düğmeleri çekmecede (Yedek geçmişinden sonra)",

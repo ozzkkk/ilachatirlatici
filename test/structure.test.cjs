@@ -62,7 +62,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("her form alanı etiketli", inputs.filter(node => !labelled(node)).map(node => node.id), []);
   check("görsellerin alt metni var", [...doc.querySelectorAll("img")].filter(node => node.getAttribute("alt") === null).length, 0);
   check("ikon düğmelerinin erişilebilir adı var",
-    [...doc.querySelectorAll("button.icon-button, button.expand, button.medicine-thumb")]
+    [...doc.querySelectorAll("button.icon-button, button.expand")]
       .filter(node => !(node.getAttribute("aria-label") || node.textContent.trim())).length, 0);
 
   const dialogs = [...doc.querySelectorAll("dialog")];
@@ -108,14 +108,14 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   const rows = [...doc.querySelectorAll("#medicineList .medicine-row")];
   check("üç ilaç satırı çizildi", rows.length, 3);
   check("her satırda seçim kutusu", rows.filter(row => row.querySelector(".medicine-select input[type=checkbox]")).length, 3);
-  check("her satırda fotoğraf alanı", rows.filter(row => row.querySelector(".medicine-thumb[aria-label]")).length, 3);
+  check("satırlarda fotoğraf alanı yok (kaldırıldı)", rows.filter(row => row.querySelector(".medicine-thumb")).length, 0);
   check("satır tikleri etiketli", rows.filter(row => row.querySelector(".medicine-check")?.getAttribute("aria-label")).length, 3);
   check("başlık düğmesi ayrıntı durumunu bildirir",
     rows.map(row => row.querySelector(".medicine-title-toggle")?.getAttribute("aria-expanded")), ["false", "false", "false"]);
   check("ayrıntılar başta kapalı", rows.filter(row => row.querySelector(".details.hidden")).length, 3);
   check("beş bilgi satırı", rows[0].querySelectorAll(".medicine-meta").length, 5);
   const firstRowOrder = [...rows[0].querySelectorAll("input, button")].map(node => node.className.split(" ")[0]);
-  check("sekme sırası: kutu → başlık → fotoğraf → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "medicine-thumb"]);
+  check("sekme sırası: kutu → başlık → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "expand"]);
   check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
   check("arama ve sıralama çipler satırında", [$("chipsRow").contains($("searchInput")), $("chipsRow").contains($("sortMedicines"))], [true, true]);
   check("üst çubukta arama kutusu yok", Boolean(doc.querySelector(".topbar #searchInput")), false);
@@ -230,20 +230,27 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
 
-  // --- 5a) İlaç fotoğrafı: kaynak zinciri, süzgeç kaçışı, bağlantı --------
-  const photoHtml = html.slice(html.indexOf('id="photoDialog"'), html.indexOf('id="reminderDialog"'));
-  check("fotoğraf penceresinde bağlantı alanı", [/id="photoUrl"/.test(photoHtml), /id="photoUrlAdd"[^>]*>Bağlantıdan ekle</.test(photoHtml)], [true, true]);
-  check("fotoğraf penceresinde süzgeç kaçışı", /id="photoForce"[^>]*class="secondary photo-force hidden"/.test(photoHtml), true);
-  check("fotoğraf penceresinde tarayıcı araması", /id="photoOpenSearch"[^>]*target="_blank"[^>]*rel="noopener"/.test(photoHtml), true);
-  check("arama zinciri: Wikipedia → Commons → Bing → DuckDuckGo → Openverse",
-    ["searchWikipediaPhoto", "searchCommonsPhotos", "searchBingPhotos", "searchDuckDuckGoPhotos", "searchOpenversePhotos"]
-      .map(name => appJs.indexOf(name + "(") > -1), [true, true, true, true, true]);
-  check("Bing araması m= alanını çözer", /const pattern = \/\\bm=\(\?:"\(\[\^"\]\+\)"\|'\(\[\^'\]\+\)'\)\/g/.test(appJs), true);
-  check("CORS köprüleri sıralı ve zaman aşımlı", [/PHOTO_PROXIES = \[/.test(appJs),
-    /PHOTO_PROXY_TIMEOUT = 9000/.test(appJs), /AbortController/.test(appJs)], [true, true, true]);
-  check("Türkçe kutu sorguları", [/ilaç kutusu/.test(appJs), /" kutu"/.test(appJs)], [true, true]);
-  check("fotoğraf kaynak CSS", [/\.photo-open-search\{display:inline-block/.test(css),
-    /\.photo-url-row\{display:flex/.test(css), /\.photo-result\.broken\{/.test(css)], [true, true, true]);
+  // --- 5a) İlaç fotoğrafı özelliği tamamen kaldırıldı ---------------------
+  check("fotoğraf penceresi yok", doc.getElementById("photoDialog"), null);
+  check("fotoğraf düğmeleri yok", ["photoAdd", "photoSearch", "photoUrl", "photoRemove", "closePhoto"]
+    .filter(id => doc.getElementById(id) !== null), []);
+  check("fotoğraf dosya girişleri yok", [...doc.querySelectorAll('input[type="file"][accept*="image"]')]
+    .map(node => node.id), []);
+  check("webden görsel arama ayarı yok", [html.includes("settingImages"), html.includes("kutu resmini webden")], [false, false]);
+  check("küçük resim sınıfı ne HTML'de ne CSS'te", [html.includes("medicine-thumb"), /\.medicine-thumb/.test(css)], [false, false]);
+  check("fotoğraf arama motoru app.js'te yok",
+    ["searchWikipediaPhoto", "searchCommonsPhotos", "searchBingPhotos", "searchDuckDuckGoPhotos",
+     "searchOpenversePhotos", "loadMedicineImages", "putMedicinePhoto", "openPhotoDb", "webImages", "WEB_PHOTO_STORE"]
+      .filter(name => appJs.includes(name)), []);
+  check("fotoğraf deposu/CORS köprüsü izi yok",
+    [/ilac-takip-foto/.test(appJs), /ilac-takip-image-cache/.test(appJs), /PHOTO_PROXIES/.test(appJs)], [false, false, false]);
+  check("fotoğraf CSS kuralları yok",
+    [/\.photo-/.test(css), /\.thumb-plus/.test(css), /\.medicine-photo/.test(css)], [false, false, false]);
+  check("satırda yalnızca kutu, başlık ve ayrıntı düğmesi var",
+    [...rows[0].querySelectorAll(".row-head input, .row-head button")].map(node => node.className.split(" ")[0]),
+    ["medicine-check", "medicine-title", "expand"]);
+  check("prospektüs alanları (eski) hâlâ yok", [doc.querySelector(".prospektus"), doc.querySelector(".medicine-full-name"),
+    doc.getElementById("prospektusDialog")], [null, null, null]);
 
   // --- 5b) Menü çekmecesi: bölümler, simge sprite'ı, sayaç ---------------
   const navHtml = html.slice(html.indexOf('id="sideMenu"'), html.indexOf('</nav>', html.indexOf('id="sideMenu"')));

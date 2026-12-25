@@ -1,7 +1,4 @@
-• Stok düşümü artık ilacın hatırlatıcı saatinde (Ayarlar → Stok düşümü)
-• Üst bölge kaydırınca kayar; kartlar çubuğun arkasında kesilmez
-• Filtre çipleri ekrana sığar, sayfa yatayda kaymaz
-• ☰ yanına ana ekran düğmesi: arama, filtre ve sıralamayı sıfırlar
-• Tümünü seç kutusu: dokun seçer, tekrar dokun seçimi kaldırır
-• Dokunma halkası kaldırıldı; seçim kutuları hizalı
-• İletişimde e-posta yerine GitHub sorun sayfası
+• İlaç fotoğrafı ekleme kaldırıldı: küçük resim alanı, kamera/galeri düğmeleri, webde görsel arama ve ilgili ayar yok
+• Satır başlığı artık yalnızca ilaç adı + durum rozeti; uzun adlar daha geniş alanda sarar
+• Gizlilik: hiçbir görsel arama hizmetine istek gitmiyor, CORS köprüsü kullanılmıyor
+• Stok düşümü, üst bölge, ana ekran düğmesi ve tümünü seç düzeltmeleri korunuyor

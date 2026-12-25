@@ -19,15 +19,13 @@ NELER YAPAR?
 • Kullanım geçmişi: 7 ve 30 günlük uyum yüzdesi, geçen hafta, ilaç bazında uyum, 5 haftalık takvim
 • Haftalık özet bildirimi: her pazartesi geçen haftanın uyumu
 • Stok yönetimi: "Aldım" dediğinizde stok düşer; "＋ Stok ekle" ve "−1 doz" ile düzeltme
-• İlaç fotoğrafı: kameradan çekin, galeriden seçin veya webden arayın
 • Yedekleme: tek dosyada tam yedek alın ve geri yükleyin
 • PDF ve CSV dışa aktarma: doktorunuza göstermek için uyum raporu
 • Koyu tema, yazı boyutu ayarı, metin tabanlı PDF, çevrimdışı kullanım
 
 GİZLİLİK
-İlaç kayıtlarınız, doz geçmişiniz, notlarınız ve fotoğraflarınız yalnızca kendi cihazınızda saklanır.
+İlaç kayıtlarınız, doz geçmişiniz ve notlarınız yalnızca kendi cihazınızda saklanır.
 Uygulama hiçbir kişisel veriyi toplamaz, reklam göstermez ve verilerinizi üçüncü taraflarla paylaşmaz.
-"Webde ara" ile ilaç fotoğrafı aradığınızda yalnızca yazdığınız arama metni görsel arama hizmetlerine iletilir.
 Gizlilik politikası: https://ozzkkk.github.io/ilachatirlatici/privacy.html
 
 ÖNEMLİ
