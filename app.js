@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.22";
+const APP_BUILD = "2026.12.24.23";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1871,9 +1871,9 @@ const TOOLBAR_MENUS = [
   {trigger: "addMedicine", menu: "addMenu", place: "arc"},
   {trigger: "photoAdd", menu: "photoAddMenu", place: "below"}
 ];
-// "+" menüsü düğmenin soluna doğru açılır: tüm seçeneklerin SAĞ kenarı en üstteki
+// "+" menüsü düğmenin soluna doğru açılır: tüm seçeneklerin SOL kenarı en üstteki
 // seçenekle (Hatırlatıcı) aynı hizada durur, aralarındaki boşluk eşittir.
-// Böylece seçenekler Hatırlatıcı'nın altına hizalanmış bir sütun gibi yayılır.
+// Böylece seçenekler Hatırlatıcı'nın altına sola dayalı bir sütun gibi yayılır.
 const MENU_BASE_OFFSET = 26;   // ilk seçeneğin alt kenarı FAB merkezinin bu kadar üstünde
 const MENU_GAP = 12;           // iki seçenek arasındaki dikey boşluk
 const MENU_TOP_LIMIT = 96;     // üst çubuk + durum çubuğu için ayrılan yer
@@ -1886,9 +1886,9 @@ function layoutAddMenu(menu, trigger) {
   const viewHeight = window.innerHeight || 640;
   const centerX = rect.left + rect.width / 2 || viewWidth - 45;
   const centerY = rect.top + rect.height / 2 || viewHeight - 47;
-  // Ölçülemeyen ortamlarda (jsdom) makul varsayılanlar kullanılır.
+  // Ölçülemeyen ortamlarda (jsdom) etiket uzunluğundan genişlik tahmin edilir.
   const sizes = items.map(item => ({
-    width: item.offsetWidth || 100,
+    width: item.offsetWidth || (String(item.textContent || "").trim().length * 9 + 32),
     height: item.offsetHeight || 44
   }));
   const pillHeight = Math.max(...sizes.map(size => size.height));
@@ -1899,8 +1899,9 @@ function layoutAddMenu(menu, trigger) {
   // Dar ekranda sağ kenar, en geniş seçenek ekran dışına taşmayacak kadar içeri alınır.
   const rightOffset = Math.max(14, Math.min(MENU_RIGHT_OFFSET, centerX - pillWidth - 12));
   items.forEach((item, index) => {
-    // Yatay: hepsi aynı sağ kenarda (Hatırlatıcı ile hizalı).
-    item.style.setProperty("--dx", -Math.round(rightOffset) + "px");
+    // Yatay: sol kenarlar aynı hizada; en geniş seçenek (Hatırlatıcı) düğmeye en yakın.
+    const dx = -(rightOffset + pillWidth - sizes[index].width);
+    item.style.setProperty("--dx", Math.round(dx) + "px");
     // Dikey: her seçenek bir öncekinin tam üstünde, arada sabit boşluk.
     item.style.setProperty("--dy", -Math.round(MENU_BASE_OFFSET + index * step) + "px");
     item.style.setProperty("--delay", (index * 45) + "ms");

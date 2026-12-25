@@ -77,7 +77,11 @@ check("seçenekler yay üzerinde konumlandı",
    arcOffsets.every(([dx, dy]) => Number(dx.replace("px", "")) < 0 && Number(dy.replace("px", "")) < 0)], [5, true, true]);
 const arcX = addItems.map(id => Number($(id).style.getPropertyValue("--dx").replace("px", "")));
 const arcY = addItems.map(id => Number($(id).style.getPropertyValue("--dy").replace("px", "")));
-check("sağ kenarlar Hatırlatıcı ile hizalı", arcX, [-38, -38, -38, -38, -38]);
+// Genişlik tahmini app.js ile aynı: etiket uzunluğu × 9 + 32 (jsdom ölçü vermez).
+const estimatedWidth = id => String($(id).textContent || "").trim().length * 9 + 32;
+const leftEdges = addItems.map(id => arcX[addItems.indexOf(id)] - estimatedWidth(id));
+check("sol kenarlar Hatırlatıcı ile hizalı", leftEdges, [-169, -169, -169, -169, -169]);
+check("en uzun seçenek (Hatırlatıcı) düğmeye en yakın", Math.max(...arcX) === arcX[4], true);
 const gapsY = arcY.slice(1).map((value, index) => arcY[index] - value);
 check("dikey boşluklar eşit", gapsY, [56, 56, 56, 56]);
 check("üst üste binme yok", Math.min(...gapsY) >= 48, true);
