@@ -222,6 +222,55 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   check("5 → 1.3'e çekildi", app.document.documentElement.style.getPropertyValue("--text-scale"), "1.3");
   app.close();
 
+  // --- 11) Olumsuz önbellek kısa sürede yeniden denenir -------------------
+  const fixedAt = new Date(2026, 11, 24, 12, 0).getTime();
+  const oldMissCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: { [IMAGE_CACHE_STORE]: { "parol 500 mg": { url: null, at: fixedAt - 7 * 60 * 60 * 1000 } } },
+    stub: wikipediaStub(oldMissCalls, { wikipedia: BOX_PAGE })
+  });
+  await tick();
+  check("6 saatten eski olumsuz önbellek yeniden arandı", oldMissCalls.urls.length > 0, true);
+  check("yeniden aramada fotoğraf bulundu", Boolean(imageOf(app)), true);
+  app.close();
+
+  // --- 12) Yeni olumsuz sonuç gereksiz ağ isteğini önler -------------------
+  const freshMissCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: { [IMAGE_CACHE_STORE]: { "parol 500 mg": { url: null, at: fixedAt - 60 * 60 * 1000 } } },
+    stub: wikipediaStub(freshMissCalls)
+  });
+  await tick();
+  check("1 saatlik olumsuz önbellekte ağ isteği yok", freshMissCalls.urls.length, 0);
+  app.close();
+
+  // --- 13) Wikipedia/Commons sonucu yoksa Bing otomatik devreye girer ------
+  const bingCalls = [];
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      window.fetch = async url => {
+        const link = String(url);
+        bingCalls.push(link);
+        if (link.includes("api.codetabs.com")) {
+          return { ok: true, text: async () => '<a m="{&quot;murl&quot;:&quot;https://img.test/Parol.jpg&quot;,&quot;turl&quot;:&quot;https://img.test/Parol_box.jpg&quot;,&quot;t&quot;:&quot;Parol 500 mg box&quot;}"></a>' };
+        }
+        if (link.includes("commons.wikimedia.org")) return { ok: true, json: async () => ({ query: { pages: {} } }) };
+        return { ok: true, json: async () => ({ query: { pages: {} } }) };
+      };
+    }
+  });
+  await tick(100);
+  check("Wikimedia başarısızlığından sonra Bing'e başvuruldu", bingCalls.some(url => url.includes("api.codetabs.com")), true);
+  check("Bing'den marka eşleşmeli görsel geldi", imageOf(app)?.getAttribute("src"), "https://img.test/Parol_box.jpg");
+  app.close();
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);
