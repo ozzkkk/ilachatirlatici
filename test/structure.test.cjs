@@ -90,6 +90,16 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("dokunma ile kaydırma satırı", /\.medicine-row\{[^}]*touch-action:pan-y/.test(css), true);
   check("güvenli alan değişkeni", /--safe-top\s*:\s*env\(safe-area-inset-top/.test(css), true);
   check("koyu tema kuralları", /:root\[data-theme="dark"\] body\{background:#12161a/.test(css), true);
+  // Tur 15: uygulama adı ile ilaç adları aynı puntoyu paylaşır (--list-title-size).
+  check("uygulama adı ve ilaç adı aynı büyüklükte", [
+    /\.brand strong\{font-size:var\(--list-title-size\);line-height:1\.2\}/.test(css),
+    /(^|\n)\.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)
+  ], [true, true]);
+  check("punto ölçekli tek kaynak", [/:root\{--list-title-size:calc\(21px \* var\(--text-scale\)\)\}/.test(css),
+    /@media\(max-width:560px\)\{:root\{--list-title-size:calc\(17px \* var\(--text-scale\)\)\}\}/.test(css),
+    /@media\(min-width:700px\)\{:root\{--list-title-size:calc\(23px \* var\(--text-scale\)\)\}\}/.test(css)], [true, true, true]);
+  check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(16px \* var\(--text-scale\)\)\}/.test(css),
+    /:root\[data-list-view="compact"\] \.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)], [true, true]);
   check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
   check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*width:40px/.test(css)
     && /\.medicine-select\{[^}]*width:17px/.test(css), true);

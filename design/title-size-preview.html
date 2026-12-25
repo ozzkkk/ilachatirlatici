@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Başlık puntosu · görsel kontrol</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body{max-width:640px;margin:0 auto;padding:0 0 32px;background:#f5f6f8}
+  .pv-note{margin:14px;padding:12px 14px;border:1px solid #e3e7ea;border-radius:12px;background:#fff;
+    font-size:13px;line-height:1.6;color:#4d565e}
+  .pv-note h1{font-size:15px;margin:0 0 6px;color:#1d2329}
+  .pv-note code{background:#f1f3f5;border-radius:5px;padding:1px 5px}
+  .pv-label{margin:16px 14px 6px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7c858d}
+  .pv-list{margin:0 14px;background:#fff;border:1px solid #e3e6e9;border-radius:14px;padding:12px 14px}
+  .pv-list .medicine-title{margin:0;font-weight:600}
+  .pv-ruler{margin:6px 14px 0;font-size:11px;color:#7c858d}
+  .pv-row{display:flex;align-items:center;gap:8px;margin:8px 14px;font-size:12px;color:#4d565e}
+  .pv-bar{flex:0 0 auto;height:10px;background:#16845d33;border-left:2px solid #16845d;border-right:2px solid #16845d}
+  :root.pv-dark body{background:#12161a}
+  :root.pv-dark .pv-note,.pv-dark .pv-list{background:#1b2027;border-color:#2c333b;color:#b9c2ca}
+  :root.pv-dark .pv-note h1{color:#e6e9ec}
+  .pv-dark .pv-label,.pv-dark .pv-ruler,.pv-dark .pv-row{color:#9aa4ae}
+</style>
+</head>
+<body>
+<header class="topbar">
+    <span class="brand">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="30" height="30">
+      <strong>İlaç Takip</strong>
+    </span>
+  </header>
+<p class="pv-label">İlaç adı (liste satırı)</p>
+<div class="pv-list">
+  <p class="medicine-title">MYFORTIC 360 MG.120 TABLET</p>
+</div>
+<p class="pv-label">Aynı punto, ölçekli</p>
+<div class="pv-note">
+  <h1>Tur 15 · başlık puntosu eşitlendi</h1>
+  <p>Üst çubuktaki <b>İlaç Takip</b> ve listedeki ilaç adı artık tek değişkenden
+    (<code>--list-title-size</code>) besleniyor: telefonda 17 px, masaüstünde 23 px (× yazı ölçeği).</p>
+  <p>Kutuların yüksekliği aynı satırda: <span class="pv-row"><span class="pv-bar" id="barA"></span> uygulama adı</span>
+    <span class="pv-row"><span class="pv-bar" id="barB"></span> ilaç adı</span>
+    <span class="pv-row" id="verdict"></span></p>
+  <button id="pvTheme" type="button" style="border:1px solid #cfd6dc;border-radius:9px;background:#fff;padding:9px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer">🌙 Koyu temayı göster</button>
+</div>
+<script>
+  // Hesaplanan punto büyüklüğünü (px) ölçüp kutularla gösterir.
+  const measure = el => Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10;
+  const brand = document.querySelector(".brand strong");
+  const med = document.querySelector(".medicine-title");
+  const a = measure(brand), b = measure(med);
+  const max = Math.max(a, b, 1);
+  document.getElementById("barA").style.width = Math.round(a / max * 180) + "px";
+  document.getElementById("barB").style.width = Math.round(b / max * 180) + "px";
+  document.getElementById("verdict").textContent = a === b
+    ? "Punto eşit: " + a + " px (pencere genişliği " + window.innerWidth + " px)"
+    : "Punto: uygulama " + a + " px · ilaç " + b + " px";
+  const btn = document.getElementById("pvTheme");
+  btn.addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("pv-dark");
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    btn.textContent = dark ? "☀️ Açık temayı göster" : "🌙 Koyu temayı göster";
+  });
+</script>
+</body>
+</html>

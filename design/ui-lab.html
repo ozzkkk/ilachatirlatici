@@ -330,6 +330,16 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#6b747c">F</span><h2>Başlık puntosu</h2>
+      <small>uygulandı (2026.12.25.18) · uygulama adı = ilaç adı</small></div>
+    <p class="note">Üst çubuktaki <b>İlaç Takip</b> 19 px’te kalıyordu, ilaç adları 17/21/23 px ile ölçekleniyordu;
+      iki farklı punto aynı ekranda uyumsuz duruyordu. Artık ikisi de <code>--list-title-size</code> kullanıyor
+      (telefon 17 · masaüstü 23 · kompakt 16), <b>Yazı boyutu</b> ayarı ikisini birlikte büyütüyor.
+      Görsel kontrol: <a href="./title-size-preview.html"><code>design/title-size-preview.html</code></a>
+      (iki metnin gerçek yüksekliğini ölçüp gösterir).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">E</span><h2>Menü çekmecesi</h2>
       <small>uygulandı (2026.12.25.17) · bölümler · simgeli kartlar · arşiv sayacı</small></div>
     <p class="note">Çekmece düz bir düğme listesiydi (aynı görünümde 11 satır, iki <code>hr</code>). Yeni hâli:

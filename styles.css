@@ -907,3 +907,16 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .side-menu .menu-group button:focus-visible,
 :root[data-theme="dark"] .side-menu .menu-foot button:focus-visible,
 :root[data-theme="dark"] .side-menu .side-menu-close:focus-visible{outline-color:#4fd1a1}
+
+/* ---- Tur 15: uygulama adı = ilaç adı büyüklüğü ------------------------- */
+/* Tek kaynak: --list-title-size. Üst çubuktaki "İlaç Takip" ile listedeki ilaç
+   adları aynı puntoyu kullanır; punto ölçeği (Ayarlar → Yazı boyutu) ikisini
+   birlikte büyütür. Kompakt listede satırlar sıkıştığı için değişken küçülür ve
+   başlık da aynı oranda küçülür (ikisi yine eşit kalır). */
+:root{--list-title-size:calc(21px * var(--text-scale))}
+@media(max-width:560px){:root{--list-title-size:calc(17px * var(--text-scale))}}
+@media(min-width:700px){:root{--list-title-size:calc(23px * var(--text-scale))}}
+:root[data-list-view="compact"]{--list-title-size:calc(16px * var(--text-scale))}
+.brand strong{font-size:var(--list-title-size);line-height:1.2}
+.medicine-title{font-size:var(--list-title-size)}
+:root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
