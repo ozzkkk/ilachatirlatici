@@ -928,3 +928,21 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .brand strong{font-size:var(--list-title-size);line-height:1.2}
 .medicine-title{font-size:var(--list-title-size)}
 :root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
+
+/* ---- Tur 17: fotoğraf arama — ek kaynaklar, süzgeç ve bağlantı ---------- */
+.photo-open-search{display:inline-block;margin:6px 0 0;font-size:calc(12px * var(--text-scale));
+  font-weight:600;color:#16845d;text-decoration:none}
+.photo-open-search:hover{text-decoration:underline}
+.photo-force{margin:4px 0 6px;padding:9px 12px;font-size:calc(13px * var(--text-scale))}
+.photo-url-row{display:flex;gap:8px;align-items:center;margin:10px 0 4px;padding-top:10px;
+  border-top:1px dashed #e3e7ea}
+.photo-url-row input{flex:1 1 auto;min-width:0;padding:10px;border:1px solid #ccd0d4;border-radius:8px;
+  font-family:inherit;font-size:calc(13.5px * var(--text-scale));color:#1d2329;background:#fff}
+.photo-url-row input:focus{outline:none;border-color:#16845d;box-shadow:0 0 0 3px #16845d22}
+.photo-url-row button{flex:0 0 auto}
+.photo-result.broken{cursor:default;border-style:dashed;color:#8b9298;
+  font-size:calc(11px * var(--text-scale));text-align:center;padding:6px}
+:root[data-theme="dark"] .photo-open-search{color:#4fd1a1}
+:root[data-theme="dark"] .photo-url-row{border-top-color:#2c333b}
+:root[data-theme="dark"] .photo-url-row input{background:#12161a;border-color:#3a434c;color:#e6e9ec}
+@media(prefers-reduced-motion:reduce){.photo-open-search{text-decoration:none}}

@@ -330,6 +330,21 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#16845d">H</span><h2>Fotoğraf arama</h2>
+      <small>uygulandı (2026.12.25.20) · Bing kaynağı · süzgeç kaçışı · bağlantıdan ekle</small></div>
+    <p class="note">Sorun kaynakta: Wikipedia/Commons’ta Türk ilaç kutuları neredeyse yok, Openverse stok fotoğraf,
+      DuckDuckGo köprüsü ise çoğu zaman boş dönüyordu. Zincir yeniden kuruldu:</p>
+    <ul style="margin:0;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Wikipedia → Commons → Bing → DuckDuckGo → Openverse</b>; her adım hata yalıtımlı, 9 sn zaman aşımlı ve 4 CORS köprüsü sırayla denenir.</li>
+      <li><b>Bing</b> görsel HTML’i <code>m="{…}"</code> kartlarından çözülür (murl/turl); küçük görsel gösterilir, kaynak adı durum satırında yazar.</li>
+      <li>Sorgular: marka, marka + <i>ilaç kutusu</i>, marka + <i>kutu</i>, marka + <i>medicine box</i>.</li>
+      <li>Süzgeç her şeyi elerse <b>“Süzgeci atla · N sonucu göster”</b> ham listeyi açar.</li>
+      <li>Garantili iki yol: <b>görsellerde kendiniz arayın ↗</b> ve <b>bağlantıdan ekle</b> (adres yapıştır).</li>
+      <li>Görsel açılmazsa kart “Görsel açılamadı” der (boş kutu kalmaz).</li>
+    </ul>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#8f2020">G</span><h2>Satır işlem sırası</h2>
       <small>uygulandı (2026.12.25.19) · Düzenle · ＋ Stok ekle · −1 doz · Sil</small></div>
     <p class="note">Satır genişletilince işlemler iki ayrı gruptaydı: üstte <i>Düzenle · Sil</i>, altında daha küçük

@@ -224,6 +224,21 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
 
+  // --- 5a) İlaç fotoğrafı: kaynak zinciri, süzgeç kaçışı, bağlantı --------
+  const photoHtml = html.slice(html.indexOf('id="photoDialog"'), html.indexOf('id="reminderDialog"'));
+  check("fotoğraf penceresinde bağlantı alanı", [/id="photoUrl"/.test(photoHtml), /id="photoUrlAdd"[^>]*>Bağlantıdan ekle</.test(photoHtml)], [true, true]);
+  check("fotoğraf penceresinde süzgeç kaçışı", /id="photoForce"[^>]*class="secondary photo-force hidden"/.test(photoHtml), true);
+  check("fotoğraf penceresinde tarayıcı araması", /id="photoOpenSearch"[^>]*target="_blank"[^>]*rel="noopener"/.test(photoHtml), true);
+  check("arama zinciri: Wikipedia → Commons → Bing → DuckDuckGo → Openverse",
+    ["searchWikipediaPhoto", "searchCommonsPhotos", "searchBingPhotos", "searchDuckDuckGoPhotos", "searchOpenversePhotos"]
+      .map(name => appJs.indexOf(name + "(") > -1), [true, true, true, true, true]);
+  check("Bing araması m= alanını çözer", /const pattern = \/\\bm=\(\?:"\(\[\^"\]\+\)"\|'\(\[\^'\]\+\)'\)\/g/.test(appJs), true);
+  check("CORS köprüleri sıralı ve zaman aşımlı", [/PHOTO_PROXIES = \[/.test(appJs),
+    /PHOTO_PROXY_TIMEOUT = 9000/.test(appJs), /AbortController/.test(appJs)], [true, true, true]);
+  check("Türkçe kutu sorguları", [/ilaç kutusu/.test(appJs), /" kutu"/.test(appJs)], [true, true]);
+  check("fotoğraf kaynak CSS", [/\.photo-open-search\{display:inline-block/.test(css),
+    /\.photo-url-row\{display:flex/.test(css), /\.photo-result\.broken\{/.test(css)], [true, true, true]);
+
   // --- 5b) Menü çekmecesi: bölümler, simge sprite'ı, sayaç ---------------
   const navHtml = html.slice(html.indexOf('id="sideMenu"'), html.indexOf('</nav>', html.indexOf('id="sideMenu"')));
   check("çekmece bölümleri", [...navHtml.matchAll(/class="menu-section-title">([^<]+)</g)].map(m => m[1]),
