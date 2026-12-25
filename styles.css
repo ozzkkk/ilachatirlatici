@@ -9,7 +9,7 @@
 .section-title{position:relative;padding:8px 12px}
 .section-title h1{font-size:23px;margin:4px}
 .select-all-wrap{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;font-size:12px;color:#555;cursor:pointer}
-.select-all-wrap input,.medicine-select input{width:17px;height:17px;accent-color:#176b52;cursor:pointer}
+.select-all-wrap input,.medicine-select input{width:17px;height:17px;margin:0;accent-color:#176b52;cursor:pointer}
 .medicine-select{display:flex;align-items:flex-start;padding-top:5px;cursor:pointer}
 .row-head{gap:12px}
 .medicine-title{padding-right:0}
@@ -298,10 +298,11 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;
   justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:42px;padding:6px 18px;
   background:#fff;border-bottom:1px solid #e3e5e8;box-shadow:0 1px 3px #0000000d}
-/* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı hizada (18px) durur. */
+/* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı sütunda (18px) ve
+   aynı genişlikte durur; böylece kutular dikeyde tam hizalı görünür. */
 .sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 auto;display:flex;
-  align-items:center;margin:0;padding:0;cursor:pointer}
-.sort-bar .select-all-wrap input{width:17px;height:17px;margin:0}
+  align-items:center;justify-content:flex-start;width:40px;height:32px;margin:0;padding:0;cursor:pointer}
+.sort-bar .select-all-wrap input{width:17px;height:17px;margin:0;padding:0;flex:0 0 auto}
 /* Seçim işlemleri tikin hemen sağında, tek satırda ve çerçevesiz. */
 .sort-bar .selection-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   padding:0;margin:0;background:transparent;border:0;box-shadow:none}
@@ -351,7 +352,8 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root{--thumb-size:64px}
 @media(min-width:700px){:root{--thumb-size:72px}}
 .medicine-thumb{width:var(--thumb-size);height:var(--thumb-size)}
-.medicine-select{align-items:center;align-self:flex-start;height:var(--thumb-size);padding-top:0}
+.medicine-select{align-items:center;align-self:flex-start;height:var(--thumb-size);padding-top:0;
+  width:17px;min-width:17px;margin:0 0 0 0}
 .medicine-title-line .medicine-title{align-self:center}
 
 /* ---- Satır durum rozeti (kalan gün) ------------------------------------ */

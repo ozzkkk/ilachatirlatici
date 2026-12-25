@@ -197,7 +197,10 @@ check("seçim işlemleri tikin sağında", [...sortBar.children].indexOf($("sele
 check("arama ve sıralama sağa yaslı", /\.topbar \.topbar-search\{[^}]*margin:0 0 0 auto/.test(rowCss) && /\.topbar \.topbar-sort\{[^}]*margin:0;/.test(rowCss), true);
 check("çipler satırı menü düğmesiyle hizalı", /\.chips-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
-check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:6px 18px/.test(rowCss) && /\.sort-bar \.select-all-wrap input\{width:17px/.test(rowCss), true);
+check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:6px 18px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);
+check("tümünü seç kutusu satır tikleriyle aynı sütunda", /\.sort-bar \.select-all-wrap\{[^}]*justify-content:flex-start;width:40px/.test(rowCss)
+  && /\.select-all-wrap input,\.medicine-select input\{[^}]*margin:0/.test(rowCss)
+  && /\.medicine-select\{[^}]*width:17px/.test(rowCss), true);
 const sortSelect = $("sortMedicines");
 check("açılışta varsayılan sıralama mevcut doz bitişi", [sortSelect.value, sortSelect.options[0].value], ["actualEnd", "actualEnd"]);
 check("sıralama etiketi", sortSelect.selectedOptions[0].textContent, "Mevcut doz bitiş tarihi");
