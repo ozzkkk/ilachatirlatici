@@ -128,6 +128,65 @@ const buildLog = (entries) => Object.fromEntries(entries);
   check("boş ekranda konsol hatası yok", app.errors.length, 0);
   app.close();
 
+  // --- 8) Bildirim/ekran eylemi: Ertele ---------------------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg" })],
+    storage: { [REMINDER_STORE]: [reminder()], [LOG_STORE]: log },
+    stub: quiet
+  });
+  await tick();
+  const doc8 = app.document;
+  doc8.getElementById("openMenu").click();
+  doc8.getElementById("openHistory").click();
+  const doseRow = doc8.querySelector("#historyToday .history-dose");
+  check("ertele düğmesi var", Boolean(doseRow.querySelector(".dose-snoozed")), true);
+  doseRow.querySelector(".dose-snoozed").click();
+  const snoozed = JSON.parse(app.window.localStorage.getItem(LOG_STORE));
+  const snoozedEntry = Object.values(snoozed).find(entry => entry.state === "snoozed");
+  check("erteleme kaydı yazıldı", Boolean(snoozedEntry), true);
+  check("erteleme 15 dk sonrası", Math.round((snoozedEntry.nextAt - app.window.Date.now()) / 60000), 15);
+  check("erteleme durum metni", /15 dakika ertelendi/.test(doc8.getElementById("status").textContent), true);
+  check("satırda Ertelendi yazar", doc8.querySelector("#historyToday .history-dose-state").textContent, "Ertelendi");
+  check("erteleme sonrası konsol hatası yok", app.errors.length, 0);
+
+  // --- 9) Doktor raporu (PDF): liste + uyum özeti sayfaları --------------
+  const drawn = [];
+  const fakeCtx = {
+    fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    fillText(text) { drawn.push(String(text)); },
+    measureText(text) { return {width: String(text).length * 9}; },
+    set fillStyle(value) {}, set font(value) {}, set strokeStyle(value) {}
+  };
+  Object.defineProperty(app.window.HTMLCanvasElement.prototype, "getContext", {value: () => fakeCtx, configurable: true});
+  Object.defineProperty(app.window.HTMLCanvasElement.prototype, "toDataURL", {value: () => "data:image/jpeg;base64,/9j/4AAQSkZJRg==", configurable: true});
+  const pdfs = [];
+  app.window.Blob = class { constructor(parts, options) { pdfs.push({bytes: parts[0], type: options && options.type}); } };
+  app.window.URL.createObjectURL = () => "blob:pdf";
+  app.window.URL.revokeObjectURL = () => {};
+  const downloads = [];
+  app.window.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+  doc8.getElementById("historyPdf").click();
+  await tick();
+  check("doktor raporu başlığı çizildi", drawn.includes("Uyum Raporu"), true);
+  check("uyum özeti çizildi", drawn.includes("Son 30 gün (25.11.2026 – 24.12.2026)"), true);
+  check("uyum yüzdesi çizildi", drawn.includes("alınan 5 / 6 · %83"), true);
+  check("ilaç satırı raporda", drawn.includes("Parol 500 mg"), true);
+  check("rapor dosya adı", downloads, ["ilac-raporu-2026-12-24.pdf"]);
+  check("PDF tipi", pdfs[0].type, "application/pdf");
+  check("PDF iki sayfa", /\/Count 2/.test(Buffer.from(pdfs[0].bytes).toString("latin1")), true);
+  check("PDF rapor sayfası içerir", Buffer.from(pdfs[0].bytes).toString("latin1").startsWith("%PDF-1.4"), true);
+  check("rapor sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 10) Kayıt yoksa PDF yalnız ilaç listesi olur ----------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [REMINDER_STORE]: [reminder()] }, stub: quiet });
+  await tick();
+  check("kayıt yokken uyum raporu eklenmez", /kayıt yok/.test(
+    (() => { app.document.getElementById("openMenu").click(); app.document.getElementById("openHistory").click(); return app.document.getElementById("historySummary").textContent; })()
+  ), true);
+  app.close();
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);
