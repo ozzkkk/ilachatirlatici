@@ -39,8 +39,8 @@ click($("openMenu"));
 check("☰ çekmeceyi açar", [hidden("sideMenu"), hidden("menuBackdrop")], [false, false]);
 check("açıkken aria", [$("openMenu").getAttribute("aria-expanded"), $("sideMenu").getAttribute("aria-hidden")], ["true", "false"]);
 const drawerItems = [...$("sideMenu").querySelectorAll("button")].map(button => button.id);
-check("çekmece sırası", drawerItems, ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "menuArchive", "archiveView", "contactSupport"]);
-check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "Arşivle", "Arşiv (0)", "İletişim"]);
+check("çekmece sırası", drawerItems, ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive", "archiveView", "contactSupport"]);
+check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "📊 Kullanım geçmişi", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "CSV olarak dışa aktar", "Arşivle", "Arşiv (0)", "İletişim"]);
 check("çekmecede sürüm var", text("menuVersion"), "v" + version);
 check("seçim yokken arşivle pasif", $("menuArchive").disabled, true);
 
@@ -208,8 +208,8 @@ check("ilaç adı ve fotoğraf aynı satırda",
   Boolean(firstRow.querySelector(".medicine-title-line .medicine-title-toggle"))
   && Boolean(firstRow.querySelector(".medicine-title-line .medicine-thumb")), true);
 check("fotoğraf alanı ad alanının yanında sabit duruyor",
-  [firstRow.querySelector(".medicine-title-line").children.length,
-   firstRow.querySelector(".medicine-title-line").lastElementChild.classList.contains("medicine-thumb")], [2, true]);
+  [firstRow.querySelector(".medicine-title-line").lastElementChild.classList.contains("medicine-thumb"),
+   Boolean(firstRow.querySelector(".medicine-title-line .medicine-title-toggle"))], [true, true]);
 check("fotoğraf alanı esnemiyor", /\.medicine-thumb\{[^}]*flex:0 0 auto/.test(rowCss), true);
 const rowTitle = firstRow.querySelector(".medicine-title");
 check("satırda \u201cİlaç Adı\u201d etiketi yok", rowTitle.textContent.includes("İlaç Adı"), false);
@@ -228,9 +228,9 @@ check("sırala çubuğu yapışkan", /\.sort-bar\{[^}]*position:sticky/.test(row
 check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:64px/.test(rowCss), true);
 
 // --- 6d) PDF dışa aktarma -----------------------------------------------
-check("PDF düğmesi çekmecede (Yedek geçmişinden sonra)",
-  [...$("sideMenu").querySelectorAll("button")].slice(0, 7).map(node => node.id),
-  ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "menuArchive"]);
+check("PDF/CSV düğmeleri çekmecede (Yedek geçmişinden sonra)",
+  [...$("sideMenu").querySelectorAll("button")].slice(0, 9).map(node => node.id),
+  ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive"]);
 const pdfCalls = [];
 const canvasProto = app.window.HTMLCanvasElement.prototype;
 canvasProto.getContext = function () {
