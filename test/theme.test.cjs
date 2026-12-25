@@ -141,6 +141,73 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("konsol hatası yok", app.errors.length, 0);
   app.close();
 
+  // --- 7) Uygulama kilidi (PIN) -----------------------------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), stub: quiet });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  check("kilit başta kapalı", $("lockScreen").classList.contains("hidden"), true);
+  $("openMenu").click();
+  $("openSettings").click();
+  check("kilit ayarı boş", [$("settingLock").checked, $("changePin").textContent], [false, "PIN belirle"]);
+  $("changePin").click();
+  check("PIN penceresi açıldı", $("pinDialog").open, true);
+  $("pinNew").value = "1234";
+  $("pinRepeat").value = "12345";
+  $("pinSave").click();
+  check("eşleşmeyen PIN reddedildi", $("pinError").textContent, "PIN’ler eşleşmiyor.");
+  $("pinNew").value = "123";
+  $("pinRepeat").value = "123";
+  $("pinSave").click();
+  check("kısa PIN reddedildi", $("pinError").textContent, "PIN 4–6 haneli rakam olmalı.");
+  $("pinNew").value = "1234";
+  $("pinRepeat").value = "1234";
+  $("pinSave").click();
+  await tick();
+  const lockSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+  check("PIN kaydedildi", [lockSettings.lockEnabled, /^[0-9a-f]{16}$/.test(lockSettings.lockPin)], [true, true]);
+  check("PIN düz metin saklanmaz", lockSettings.lockPin.includes("1234"), false);
+  check("PIN düğmesi etiketi", $("changePin").textContent, "PIN değiştir");
+  check("kilit durum metni", /PIN kaydedildi/.test($("status").textContent), true);
+  app.close();
+
+  // --- 8) Kilit ekranı: yanlış/doğru PIN --------------------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: { [SETTINGS_STORE]: lockSettings }, stub: quiet });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  check("açılışta kilitli", $("lockScreen").classList.contains("hidden"), false);
+  $("lockInput").value = "9999";
+  $("lockUnlock").click();
+  check("yanlış PIN reddedildi", [$("lockScreen").classList.contains("hidden"), $("lockError").textContent],
+    [false, "PIN hatalı, tekrar deneyin."]);
+  $("lockInput").value = "1234";
+  $("lockUnlock").click();
+  check("doğru PIN kilidi açar", $("lockScreen").classList.contains("hidden"), true);
+  check("kilit açıldı metni", $("status").textContent, "Kilit açıldı.");
+  // Ekran kapalı kalma süresi 0 dakika → hemen yeniden kilitlenir.
+  $("openMenu").click();
+  $("openSettings").click();
+  $("settingLockMinutes").value = "0";
+  $("applySettings").click();
+  await tick();
+  Object.defineProperty(doc, "hidden", { value: true, configurable: true });
+  doc.dispatchEvent(new app.window.Event("visibilitychange"));
+  Object.defineProperty(doc, "hidden", { value: false, configurable: true });
+  doc.dispatchEvent(new app.window.Event("visibilitychange"));
+  await tick();
+  check("süre dolunca yeniden kilitlenir", $("lockScreen").classList.contains("hidden"), false);
+  $("lockForgot").click();
+  await tick();
+  check("PIN sıfırlama kilidi kapatır", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).lockEnabled, false);
+  check("kilit kapatma metni", /kilidi kapatıldı/.test($("status").textContent), true);
+  check("kilit sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 9) CDN kütüphaneleri önbelleğe alınır ----------------------------
+  const swJs = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+  check("CDN betikleri önbelleklenir", /CDN_HOSTS = \["cdn\.jsdelivr\.net", "cdnjs\.cloudflare\.com"\]/.test(swJs)
+    && /ilac-takip-cdn-v1/.test(swJs), true);
+  check("CDN önbelleği arka planda tazelenir", /event\.waitUntil\(fetch\(request\)/.test(swJs), true);
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);

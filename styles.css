@@ -509,3 +509,20 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-dose-actions{flex-wrap:wrap}
 :root[data-theme="dark"] .history-dose-note,:root[data-theme="dark"] .history-log-note{color:#9aa4ae}
 :root[data-theme="dark"] .history-log-row[data-state="skipped"],:root[data-theme="dark"] .history-log-row[data-state="missed"]{background:#2b2417}
+
+/* Uygulama kilidi (PIN) */
+.lock-screen{position:fixed;inset:0;z-index:2100;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:#f5f6f8}
+.lock-box{width:min(94vw,360px);padding:22px 20px;border-radius:14px;background:#fff;
+  border:1px solid #e3e5e8;box-shadow:0 14px 40px #0002;text-align:left}
+.lock-kicker{font-size:30px;margin:0 0 4px}
+.lock-box h2{font-size:20px;margin:0 0 6px}
+.lock-pin-wrap{display:block;margin:12px 0 6px;font-size:13px;color:#555;font-weight:600}
+.lock-pin-wrap input{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #ccd0d4;border-radius:10px;
+  font-size:22px;letter-spacing:.35em;text-align:center}
+#lockError{min-height:18px;color:#b3261e;font-weight:600}
+#pinError{min-height:18px;color:#b3261e;font-weight:600}
+:root[data-theme="dark"] .lock-screen{background:#12161a}
+:root[data-theme="dark"] .lock-box{background:#1b2027;border-color:#2c333c;color:#e6e9ec}
+:root[data-theme="dark"] .lock-pin-wrap input{background:#252c34;border-color:#39424c;color:#e6e9ec}
+:root[data-theme="dark"] #lockError,:root[data-theme="dark"] #pinError{color:#ff9c9c}
