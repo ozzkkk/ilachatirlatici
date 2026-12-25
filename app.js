@@ -255,7 +255,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.12";
+const APP_BUILD = "2026.12.25.13";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -3981,6 +3981,128 @@ $("addDoseEntry").addEventListener("click", openDoseDialog);
 $("doseSave").addEventListener("click", saveManualDose);
 $("doseClose").addEventListener("click", () => $("doseDialog").close());
 $("noteSave").addEventListener("click", saveNoteEntry);
+// ---- Modal odak yönetimi -------------------------------------------------
+// Tüm pencerelerde: açılışta ilk alana odak, Tab/Shift+Tab tuzağı, ESC ile
+// kapatma (kilit ekranı ve alarm penceresi hariç) ve kapanınca odağı geri verme.
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type=hidden])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])'
+].join(",");
+function elementIsVisible(node) {
+  for (let el = node; el && el.nodeType === 1; el = el.parentElement) {
+    if (el.hasAttribute("hidden")) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+    if (el.classList && el.classList.contains("hidden")) return false;
+  }
+  return true;
+}
+function focusableWithin(root) {
+  return [...root.querySelectorAll(FOCUSABLE_SELECTOR)].filter(elementIsVisible);
+}
+const dialogOpeners = new WeakMap();
+// Açılış sırasına göre pencere yığını: en son açılan en üsttedir.
+const modalStack = [];
+// Ekranda en üstte duran pencere: açık <dialog> ya da kilit ekranı.
+function activeModal() {
+  for (let index = modalStack.length - 1; index >= 0; index -= 1) {
+    if (modalStack[index].open) return modalStack[index];
+  }
+  const open = [...document.querySelectorAll("dialog[open]")];
+  if (open.length) return open[open.length - 1];
+  const lock = $("lockScreen");
+  return lock && !lock.classList.contains("hidden") ? lock : null;
+}
+function focusFirstWithin(modal) {
+  const items = focusableWithin(modal);
+  const target = modal.querySelector("[autofocus]") || items[0] || modal;
+  try { target.focus(); } catch (error) { /* odak zorunlu değil */ }
+  if (document.activeElement !== target) {
+    // jsdom gibi ortamlarda öğe odaklanamıyorsa pencereye odaklanılır.
+    try { modal.setAttribute("tabindex", "-1"); modal.focus(); } catch (error) { /* yok say */ }
+  }
+}
+function rememberOpener(modal) {
+  if (dialogOpeners.has(modal)) return;
+  const active = document.activeElement;
+  dialogOpeners.set(modal, active && active !== document.body ? active : null);
+}
+function restoreOpener(modal) {
+  const opener = dialogOpeners.get(modal);
+  dialogOpeners.delete(modal);
+  if (!opener || typeof opener.focus !== "function" || !document.contains(opener)) return;
+  try { opener.focus(); } catch (error) { /* odak zorunlu değil */ }
+}
+function installDialogFocusManagement() {
+  for (const dialog of document.querySelectorAll("dialog")) {
+    if (dialog.dataset.focusManaged === "1") continue;
+    dialog.dataset.focusManaged = "1";
+    const showModal = typeof dialog.showModal === "function" ? dialog.showModal : null;
+    const show = typeof dialog.show === "function" ? dialog.show : null;
+    const close = typeof dialog.close === "function" ? dialog.close : null;
+    dialog.showModal = function () {
+      rememberOpener(this);
+      if (!modalStack.includes(this)) modalStack.push(this);
+      const result = showModal ? showModal.call(this, ...arguments) : undefined;
+      focusFirstWithin(this);
+      return result;
+    };
+    dialog.addEventListener("close", () => {
+      const at = modalStack.indexOf(dialog);
+      if (at >= 0) modalStack.splice(at, 1);
+    });
+    dialog.show = function () {
+      rememberOpener(this);
+      const result = show ? show.call(this, ...arguments) : undefined;
+      focusFirstWithin(this);
+      return result;
+    };
+    dialog.close = function () {
+      const result = close ? close.call(this, ...arguments) : undefined;
+      const at = modalStack.indexOf(this);
+      if (at >= 0) modalStack.splice(at, 1);
+      restoreOpener(this);
+      return result;
+    };
+    // Tarayıcının kendi ESC davranışıyla kapanan pencerelerde de odak geri döner.
+    dialog.addEventListener("close", () => restoreOpener(dialog));
+  }
+}
+document.addEventListener("keydown", event => {
+  const modal = activeModal();
+  if (!modal) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    // Kilit ekranı yalnız PIN/biyometri ile, alarm penceresi yalnız kendi
+    // düğmeleriyle kapanır; ESC ile yanlışlıkla açılmaz/kapanmaz.
+    if (modal.tagName !== "DIALOG" || modal.id === "alarmDialog") return;
+    if (typeof modal.close === "function") modal.close();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const items = focusableWithin(modal);
+  if (!items.length) { event.preventDefault(); return; }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (!modal.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+installDialogFocusManagement();
+
 // Kilit ekranı ve PIN ayarları
 $("lockUnlock").addEventListener("click", unlockWithPin);
 $("lockInput").addEventListener("keydown", event => { if (event.key === "Enter") unlockWithPin(); });

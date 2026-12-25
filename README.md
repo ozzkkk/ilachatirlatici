@@ -78,6 +78,7 @@ Testler gerçek `index.html` + `app.js` dosyalarını jsdom içinde çalıştır
 - Ayarlar: tema (Sistem/Açık/Koyu), punto (Küçük/Normal/Büyük/Çok büyük — **varsayılan: Küçük**), bildirim ayarları: aç/kapat, kaç gün önce (0–30), hangi tarihe göre (mevcut doz bitişi / doz bitiş tarihi / ikisi), ses ve titreşim, test bildirimi
 - Seçilen tarihten ayarlanan gün kadar önce bildirim; uygulama açıkken düzenli kontrol, APK'da kapalıyken yerel bildirim
 - Cihazda tutulan otomatik yedek geçmişi: her değişiklikte son 10 kopya, "Yedek geçmişi" ekranından geri yükleme
+- **Klavye ve odak yönetimi:** tüm pencerelerde açılışta ilk alana odak verilir, **Tab / Shift+Tab** odağı pencerenin içinde döndürür (arkadaki sayfaya kaçmaz), **ESC** pencereyi kapatır ve odak pencereyi açan düğmeye geri döner. İç içe pencerelerde ESC yalnız **en üsttekini** kapatır; kilit ekranı ESC ile açılmaz, alarm penceresi ESC ile kapanmaz.
 - Kalıcı görünüm tercihi: seçilen **sıralama** ve **durum filtresi** cihazda saklanır (`ilac-takip-sort-v1`, `ilac-takip-filter-v1`), uygulama yeniden açıldığında son seçim geri gelir
 - Aynı tarayıcıda açık sekmeler arasında otomatik senkron (son yazan kazanır sorunu yok)
 - PWA manifesti ve çevrimdışı uygulama kabuğu

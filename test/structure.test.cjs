@@ -27,6 +27,7 @@ const css = read("styles.css");
 const swJs = read("sw.js");
 const manifest = read("manifest.webmanifest");
 const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
+const SETTINGS_STORE = "ilac-takip-settings-v1";
 
 (async () => {
   // --- 1) HTML sözleşmesi ------------------------------------------------
@@ -67,6 +68,9 @@ const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
   const dialogs = [...doc.querySelectorAll("dialog")];
   check("pencerelerde erişilebilir ad var",
     dialogs.filter(node => !node.querySelector("h2[id], .dialog-title[id]") && !node.getAttribute("aria-label")).map(node => node.id), []);
+  check("her pencere başlığına bağlı", dialogs.filter(node => !node.getAttribute("aria-labelledby") && !node.getAttribute("aria-label")).map(node => node.id), []);
+  check("pencere başlığı var", dialogs.filter(node => node.hasAttribute("aria-labelledby")
+    && !doc.getElementById(node.getAttribute("aria-labelledby"))).map(node => node.id), []);
   check("kilit ekranı modal bildirir", [$("lockScreen").getAttribute("role"), $("lockScreen").getAttribute("aria-modal")], ["dialog", "true"]);
   check("kilit ekranı başlığa bağlı", $("lockScreen").getAttribute("aria-labelledby"), "lockTitle");
   check("tek ana bölge (main)", doc.querySelectorAll("main").length, 1);
@@ -145,6 +149,76 @@ const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
   check("ayarlar sonrası satırlar yeniden çizilir", doc.querySelectorAll("#medicineList .medicine-row").length, 3);
   check("yapı testi sonrası konsol hatası yok", app.errors.length, 0);
   app.close();
+
+  // --- 6) Modal odak yönetimi: tuzak, ESC, odağı geri verme --------------
+  const modalApp = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: {[SETTINGS_STORE]: {lockEnabled: true, lockPin: "e135dcd0c630d21a"}}
+  });
+  await tick();
+  const mdoc = modalApp.document;
+  const $m = id => mdoc.getElementById(id);
+  const focusables = root => [...root.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter(node => !node.closest(".hidden") && !node.hasAttribute("hidden"));
+  const press = (key, options = {}) => {
+    const target = mdoc.activeElement && mdoc.activeElement !== mdoc.body ? mdoc.activeElement : mdoc;
+    return target.dispatchEvent(new modalApp.window.KeyboardEvent("keydown", {key, bubbles: true, cancelable: true, ...options}));
+  };
+  // Kilit ekranı: ESC kilidi açmaz, Tab içinde döner.
+  check("kilit ekranı açık", $m("lockScreen").classList.contains("hidden"), false);
+  press("Escape");
+  check("ESC kilidi açmaz", $m("lockScreen").classList.contains("hidden"), false);
+  const lockItems = focusables($m("lockScreen"));
+  lockItems[0].focus();
+  check("kilit ekranında odak PIN alanına verilebilir", mdoc.activeElement.id, "lockInput");
+  lockItems[lockItems.length - 1].focus();
+  press("Tab");
+  check("kilit ekranında Tab başa döner", mdoc.activeElement.id, lockItems[0].id);
+  $m("lockInput").value = "1234";
+  $m("lockUnlock").click();
+  check("PIN ile kilit açıldı", $m("lockScreen").classList.contains("hidden"), true);
+
+  // Ayar penceresi: açılışta odak içeride, Tab döngüsü kapalı, ESC kapatır.
+  $m("openMenu").click();
+  $m("openSettings").focus();
+  $m("openSettings").click();
+  const settingsDialog = $m("settingsDialog");
+  check("pencere açıldı", settingsDialog.open, true);
+  check("açılışta odak pencere içinde", settingsDialog.contains(mdoc.activeElement), true);
+  const dialogItems = focusables(settingsDialog);
+  dialogItems[0].focus();
+  press("Tab", {shiftKey: true});
+  check("Shift+Tab ilk öğeden sona döner", mdoc.activeElement, dialogItems[dialogItems.length - 1]);
+  press("Tab");
+  check("Tab son öğeden başa döner", mdoc.activeElement, dialogItems[0]);
+  press("Escape");
+  check("ESC pencereyi kapatır", settingsDialog.open, false);
+  check("kapanınca odak açan düğmeye döner", mdoc.activeElement.id, "openSettings");
+  $m("closeSettings").click();
+
+  // İç içe pencereler: ESC yalnız en üsttekini kapatır, odak açan düğmeye döner.
+  $m("openMenu").click();
+  $m("openSettings").focus();
+  $m("openSettings").click();
+  $m("changePin").focus();
+  $m("changePin").click();
+  check("iç içe PIN penceresi açıldı", $m("pinDialog").open, true);
+  press("Escape");
+  check("ESC yalnız üstteki pencereyi kapatır", [$m("pinDialog").open, $m("settingsDialog").open], [false, true]);
+  check("odak PIN düğmesine döner", mdoc.activeElement.id, "changePin");
+  press("Escape");
+  check("ESC ayarları da kapatır", $m("settingsDialog").open, false);
+
+  // Alarm penceresi ESC ile kapanmaz (yanlışlıkla kapatılmasın).
+  $m("alarmDialog").showModal();
+  check("alarm penceresi açıldı", $m("alarmDialog").open, true);
+  press("Escape");
+  check("ESC alarmı kapatmaz", $m("alarmDialog").open, true);
+  $m("alarmDialog").close();
+  check("modal testleri sonrası konsol hatası yok", modalApp.errors.length, 0);
+  modalApp.close();
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
