@@ -173,7 +173,10 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   // Ayrıntı alanındaki sayısal bilgiler kaldırıldı; yalnızca işlem düğmeleri kaldı.
   check("ayrıntıda sayısal alan yok", app.document.querySelectorAll(".details span").length, 0);
   check("ayrıntıda tam ad alanı yok", app.document.querySelector(".medicine-full-name"), null);
-  check("ayrıntıda düzenle/sil düğmeleri var", [...app.document.querySelectorAll(".details .medicine-actions button")].map(b => b.className), ["edit secondary", "delete danger"]);
+  check("ayrıntıdaki işlem sırası", [...app.document.querySelectorAll(".details .medicine-actions button")].map(b => b.textContent),
+    ["Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
+  check("ayrıntıda dört işlem tek grupta", [...app.document.querySelectorAll(".details .medicine-actions button")].map(b => b.className),
+    ["edit secondary", "stock-add secondary", "stock-minus secondary", "delete danger"]);
   // Tam ad satır başlığında sarmalanmış olarak durur.
   check("satır başlığı tam adı gösteriyor", app.document.querySelector(".medicine-title").textContent.includes(LONG_NAME), true);
   // Günlük kullanım miktarı mevcut ilaç miktarının hemen altında.
