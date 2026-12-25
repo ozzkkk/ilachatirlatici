@@ -7,7 +7,8 @@ const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system"};
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system",
+  lockEnabled:false, lockPin:"", lockMinutes:5};
 const THEME_OPTIONS = ["system", "light", "dark"];
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
@@ -26,7 +27,10 @@ function normalizeSettings(raw) {
     vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
     textScale,
     webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages),
-    theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme
+    theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
+    lockEnabled: flag(value.lockEnabled, DEFAULT_SETTINGS.lockEnabled),
+    lockPin: typeof value.lockPin === "string" ? value.lockPin.slice(0, 32) : DEFAULT_SETTINGS.lockPin,
+    lockMinutes: Number.isFinite(Number(value.lockMinutes)) ? Math.min(60, Math.max(0, Math.round(Number(value.lockMinutes)))) : DEFAULT_SETTINGS.lockMinutes
   };
 }
 function readSettings() {
@@ -65,6 +69,74 @@ try {
   }
 } catch (error) { console.warn("Tema dinleyicisi kurulamadı:", error); }
 applyTheme();
+// ---- Uygulama kilidi (PIN) --------------------------------------------
+// PIN düz metin olarak saklanmaz; cihaz içi iki turlu özet tutulur
+// (amaç: localStorage'daki değeri okuyup doğrudan kullanmayı zorlaştırmak).
+function pinHash(pin) {
+  const text = "ilac-takip|" + String(pin || "");
+  let h1 = 5381, h2 = 52711;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    h1 = ((h1 * 33) ^ code) >>> 0;
+    h2 = ((h2 * 31) + code) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+function lockIsSet() { return Boolean(settings.lockEnabled && settings.lockPin); }
+function lockScreenVisible() {
+  const node = $("lockScreen");
+  return Boolean(node && !node.classList.contains("hidden"));
+}
+function showLockScreen() {
+  if (!lockIsSet()) return false;
+  const node = $("lockScreen");
+  if (!node) return false;
+  node.classList.remove("hidden");
+  $("lockInput").value = "";
+  $("lockError").textContent = "";
+  try { $("lockInput").focus(); } catch (error) { /* odak zorunlu değil */ }
+  return true;
+}
+function hideLockScreen() {
+  const node = $("lockScreen");
+  if (node) node.classList.add("hidden");
+  $("lockInput").value = "";
+}
+function unlockWithPin() {
+  if (!lockIsSet()) { hideLockScreen(); return true; }
+  const pin = String($("lockInput").value || "").trim();
+  if (!pin) { $("lockError").textContent = "PIN girin."; return false; }
+  if (pinHash(pin) !== settings.lockPin) {
+    $("lockError").textContent = "PIN hatalı, tekrar deneyin.";
+    $("lockInput").value = "";
+    return false;
+  }
+  hideLockScreen();
+  $("status").textContent = "Kilit açıldı.";
+  return true;
+}
+function saveLockPin() {
+  const pin = String($("pinNew").value || "").trim();
+  const repeat = String($("pinRepeat").value || "").trim();
+  if (!/^\d{4,6}$/.test(pin)) { $("pinError").textContent = "PIN 4–6 haneli rakam olmalı."; return false; }
+  if (pin !== repeat) { $("pinError").textContent = "PIN’ler eşleşmiyor."; return false; }
+  settings = {...settings, lockPin: pinHash(pin), lockEnabled: true};
+  persistSettings();
+  renderSettingsDialog();
+  $("pinError").textContent = "";
+  $("pinNew").value = "";
+  $("pinRepeat").value = "";
+  $("pinDialog").close();
+  $("status").textContent = "Uygulama kilidi açıldı (PIN kaydedildi).";
+  return true;
+}
+function disableLock() {
+  settings = {...settings, lockEnabled: false, lockPin: ""};
+  persistSettings();
+  renderSettingsDialog();
+  hideLockScreen();
+  $("status").textContent = "Uygulama kilidi kapatıldı.";
+}
 function applyTextScale() {
   const scale = String(settings.textScale || DEFAULT_SETTINGS.textScale);
   document.documentElement.style.setProperty("--text-scale", scale);
@@ -81,7 +153,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.8";
+const APP_BUILD = "2026.12.25.9";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -3558,6 +3630,33 @@ $("addDoseEntry").addEventListener("click", openDoseDialog);
 $("doseSave").addEventListener("click", saveManualDose);
 $("doseClose").addEventListener("click", () => $("doseDialog").close());
 $("noteSave").addEventListener("click", saveNoteEntry);
+// Kilit ekranı ve PIN ayarları
+$("lockUnlock").addEventListener("click", unlockWithPin);
+$("lockInput").addEventListener("keydown", event => { if (event.key === "Enter") unlockWithPin(); });
+$("lockForgot").addEventListener("click", () => {
+  if (!window.confirm("Uygulama kilidi kapatılsın mı? İlaç kayıtlarınız silinmez; yeni PIN belirleyebilirsiniz.")) return;
+  disableLock();
+});
+$("changePin").addEventListener("click", () => {
+  $("pinNew").value = "";
+  $("pinRepeat").value = "";
+  $("pinError").textContent = "";
+  const dialog = $("pinDialog");
+  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+});
+$("pinSave").addEventListener("click", saveLockPin);
+$("pinClose").addEventListener("click", () => $("pinDialog").close());
+$("settingLock").addEventListener("change", event => {
+  if (event.target.checked && !settings.lockPin) {
+    // PIN yoksa önce belirlenmeli.
+    event.target.checked = false;
+    $("changePin").click();
+    return;
+  }
+  settings = {...settings, lockEnabled: event.target.checked};
+  persistSettings();
+  if (!settings.lockEnabled) hideLockScreen();
+});
 $("noteClose").addEventListener("click", () => $("noteDialog").close());
 $("exportCsv").addEventListener("click", exportListCsv);
 
@@ -3587,6 +3686,9 @@ function renderSettingsDialog() {
   if(!enabled||!days||!source||!sound||!vibrate)return;
   $("settingTextScale").value=String(settings.textScale);
   if($("settingTheme"))$("settingTheme").value=settings.theme;
+  if($("settingLock"))$("settingLock").checked=settings.lockEnabled;
+  if($("settingLockMinutes"))$("settingLockMinutes").value=String(settings.lockMinutes);
+  if($("changePin"))$("changePin").textContent=settings.lockPin?"PIN değiştir":"PIN belirle";
   $("settingImages").checked=settings.webImages;
   enabled.checked=settings.notificationsEnabled;
   days.value=String(settings.daysBefore);
@@ -3679,7 +3781,11 @@ $("applySettings").addEventListener("click", () => {
     sound:$("settingSound").checked,
     vibrate:$("settingVibrate").checked,
     textScale:Number($("settingTextScale").value),
-    webImages:$("settingImages").checked
+    webImages:$("settingImages").checked,
+    theme:settings.theme,
+    lockEnabled:$("settingLock").checked,
+    lockPin:settings.lockPin,
+    lockMinutes:Number($("settingLockMinutes").value)
   });
   persistSettings();
   applyTextScale();
@@ -3765,6 +3871,16 @@ initNotificationDialog();
 checkMedicineAlerts();
 syncNativeNotifications();
 window.addEventListener("focus",checkMedicineAlerts);
+// Ekran belirlenen süreden uzun kapalı kaldıysa uygulama kilitlenir.
+let hiddenSince = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenSince = Date.now(); return; }
+  const limit = Math.max(0, Number(settings.lockMinutes) || 0) * 60000;
+  if (lockIsSet() && hiddenSince && Date.now() - hiddenSince >= limit) showLockScreen();
+  hiddenSince = 0;
+});
+// Açılışta kilit varsa ekranı hemen kilitle.
+if (lockIsSet()) showLockScreen();
 // Saat dilimi değiştiyse (uçak/seyahat) hatırlatıcıları yeni saate göre planla.
 detectTimeZoneChange();
 // Bildirimden "#history" bağlantısıyla gelindiyse geçmiş ekranını aç.

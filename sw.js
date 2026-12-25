@@ -8,9 +8,9 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=2026.12.25.8",
-  "./styles.css?v=2026.12.25.8",
-  "./app.js?v=2026.12.25.8",
+  "./manifest.webmanifest?v=2026.12.25.9",
+  "./styles.css?v=2026.12.25.9",
+  "./app.js?v=2026.12.25.9",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ].map(path => new URL(path, BASE).href);
@@ -40,9 +40,34 @@ self.addEventListener("activate", event => {
     }
   })());
 });
+// OCR/PDF/Excel kütüphaneleri CDN'den gelir. İlk indirmeden sonra önbellekten
+// sunulur; böylece çevrimdışıyken de (veya CDN yavaşken) özellikler çalışır.
+const CDN_HOSTS = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
+const CDN_CACHE = "ilac-takip-cdn-v1";
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method === "GET" && CDN_HOSTS.includes(url.hostname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CDN_CACHE);
+      const cached = await cache.match(request);
+      if (cached) {
+        // Arka planda tazele, kullanıcıyı bekletme.
+        event.waitUntil(fetch(request).then(response => {
+          if (response && response.ok) return cache.put(request, response.clone());
+        }).catch(() => {}));
+        return cached;
+      }
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) event.waitUntil(cache.put(request, response.clone()));
+        return response;
+      } catch (error) {
+        return cached || Response.error();
+      }
+    })());
+    return;
+  }
   if (request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(BASE)) return;
   if (request.mode === "navigate") {
     event.respondWith((async () => {

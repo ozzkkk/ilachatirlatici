@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.8">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.9">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.8">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.9">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.8" defer></script>
+  <script src="./app.js?v=2026.12.25.9" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -221,6 +221,30 @@
       </div>
     </form>
   </dialog>
+  <dialog id="pinDialog" aria-labelledby="pinTitle">
+    <h2 id="pinTitle">Uygulama kilidi</h2>
+    <p class="hint">4–6 haneli bir PIN belirleyin. PIN cihazda özetlenmiş olarak saklanır; uygulama açıldığında ve ekran belirlediğiniz süre kapalı kaldığında sorulur.</p>
+    <label>Yeni PIN<input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+    <label>Yeni PIN (tekrar)<input id="pinRepeat" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></label>
+    <p id="pinError" class="hint" role="alert"></p>
+    <div class="review-actions">
+      <button id="pinSave" type="button" class="primary">Kaydet</button>
+      <button id="pinClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <div id="lockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-box">
+      <p class="lock-kicker" aria-hidden="true">🔒</p>
+      <h2 id="lockTitle">İlaç Takip kilitli</h2>
+      <p class="hint">Devam etmek için PIN’inizi girin.</p>
+      <label class="lock-pin-wrap">PIN<input id="lockInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"></label>
+      <p id="lockError" class="hint" role="alert"></p>
+      <div class="review-actions">
+        <button id="lockUnlock" type="button" class="primary">Aç</button>
+        <button id="lockForgot" type="button" class="secondary">PIN’i sıfırla</button>
+      </div>
+    </div>
+  </div>
   <dialog id="alarmDialog" class="alarm-dialog" aria-labelledby="alarmTitle">
     <p class="alarm-kicker" aria-hidden="true">⏰</p>
     <h2 id="alarmTitle">İlaç zamanı</h2>
@@ -262,6 +286,12 @@
     </div>
     <label class="switch-row"><input id="settingSound" type="checkbox"> Bildirim sesi</label>
     <label class="switch-row"><input id="settingVibrate" type="checkbox"> Titreşim</label>
+    <hr class="menu-separator" role="separator">
+    <label class="switch-row"><input id="settingLock" type="checkbox"> Uygulama kilidi (PIN)</label>
+    <div class="settings-grid">
+      <label>Kilit süresi (dakika)<input id="settingLockMinutes" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+      <button id="changePin" type="button" class="secondary">PIN belirle / değiştir</button>
+    </div>
     <p id="settingsSummary" class="hint"></p>
     <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
     <div class="review-actions">
