@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.7">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.8">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.7">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.8">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.7" defer></script>
+  <script src="./app.js?v=2026.12.25.8" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -121,9 +121,42 @@
     <h3 class="history-subtitle">Son kayıtlar</h3>
     <ul id="historyLog" class="history-log"></ul>
     <div class="review-actions">
+      <button id="addDoseEntry" type="button" class="secondary">＋ Doz kaydı</button>
       <button id="historyPdf" type="button" class="secondary">Doktor raporu (PDF)</button>
       <button id="historyCsv" type="button" class="secondary">Geçmişi CSV indir</button>
       <button id="closeHistory" type="button" class="primary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="noteDialog" aria-labelledby="noteTitle">
+    <h2 id="noteTitle">Doz notu</h2>
+    <p id="noteDose" class="hint"></p>
+    <label>Sebep (atlanan/kaçırılan doz için)<select id="noteReason">
+      <option value="">—</option>
+      <option value="unuttum">Unuttum</option>
+      <option value="yanetki">Yan etki</option>
+      <option value="ac">Tok/aç değildim</option>
+      <option value="bitti">İlaç bitti</option>
+      <option value="doktor">Doktor durdurdu</option>
+      <option value="diger">Diğer</option>
+    </select></label>
+    <label>Not<input id="noteText" type="text" maxlength="140" placeholder="Tok/aç, yan etki, hatırlatma…"></label>
+    <div class="review-actions">
+      <button id="noteSave" type="button" class="primary">Kaydet</button>
+      <button id="noteClose" type="button" class="secondary">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="doseDialog" aria-labelledby="doseTitle">
+    <h2 id="doseTitle">Doz kaydı ekle</h2>
+    <p class="hint">Planlanmamış (ekstra) bir dozu veya geçmiş bir dozu elle kaydedin. Kayıt geçmişe, CSV’ye ve doktor raporuna yansır.</p>
+    <label>İlaç<select id="doseMedicine"></select></label>
+    <div class="settings-grid">
+      <label>Tarih ve saat<input id="doseTime" type="datetime-local"></label>
+      <label>Durum<select id="doseState"><option value="taken">Alındı</option><option value="skipped">Atlandı</option></select></label>
+    </div>
+    <label>Not<input id="doseNote" type="text" maxlength="140" placeholder="Ekstra doz, geç alındı…"></label>
+    <div class="review-actions">
+      <button id="doseSave" type="button" class="primary">Kaydet</button>
+      <button id="doseClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
   <dialog id="contactDialog" aria-labelledby="contactTitle">
