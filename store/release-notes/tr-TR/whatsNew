@@ -2,6 +2,6 @@
 • Üst bölge kaydırınca kayar; kartlar çubuğun arkasında kesilmez
 • Filtre çipleri ekrana sığar, sayfa yatayda kaymaz
 • ☰ yanına ana ekran düğmesi: arama, filtre ve sıralamayı sıfırlar
-• Dokunma halkası (tap highlight) kaldırıldı
-• Tümünü seç kutusu kart tikleriyle aynı hizada
+• Tümünü seç kutusu: dokun seçer, tekrar dokun seçimi kaldırır
+• Dokunma halkası kaldırıldı; seçim kutuları hizalı
 • İletişimde e-posta yerine GitHub sorun sayfası

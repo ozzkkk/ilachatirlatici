@@ -181,11 +181,30 @@ click($("openMenu"));
 click($("archiveView"));
 check("arşiv görünümü", [text("archiveViewLabel"), text("archiveCount")], ["Aktif ilaçlar", ""]);
 check("arşiv görünümünde menüde Geri al", [text("menuArchiveLabel"), text("menuArchiveHint")], ["Geri al", "Seçili ilaçları arşivden çıkar"]);
-$("selectAll").checked = true;
-$("selectAll").dispatchEvent(new app.window.Event("change"));
+$("selectAll").click();
 check("tümünü seç çubuğu açar", [hidden("selectionBar"), text("selectionCount")], [false, "2 seçili"]);
 click($("clearSelection"));
 check("Vazgeç seçimi temizler", [hidden("selectionBar"), $("selectAll").checked], [true, false]);
+
+// --- 5c) Tur 20: tümünü seç kutusu aç/kapa ------------------------------
+$("selectAll").click();
+check("kutu: hepsi seçildi", [doc.querySelectorAll(".medicine-check:checked").length, $("selectAll").checked,
+  text("selectionCount"), app.statusText()], [2, true, "2 seçili", "2 ilaç seçildi."]);
+$("selectAll").click();
+check("kutu: ikinci dokunuş seçimi kaldırır", [doc.querySelectorAll(".medicine-check:checked").length,
+  $("selectAll").checked, hidden("selectionBar")], [0, false, true]);
+check("kutu: durum metni", app.statusText(), "Seçim kaldırıldı.");
+$("selectAll").click();
+$("selectAll").click();
+check("kutu: üçüncü/dördüncü dokunuş sırayla çalışır", [doc.querySelectorAll(".medicine-check:checked").length,
+  $("selectAll").checked], [0, false]);
+// Tek satır seçilince kutu yarım (indeterminate) görünür; dokununca hepsini seçer.
+doc.querySelector(".medicine-check").click();
+check("tek seçimde kutu yarım", [$("selectAll").indeterminate, $("selectAll").checked], [true, false]);
+$("selectAll").click();
+check("yarımken dokununca hepsi seçilir", [doc.querySelectorAll(".medicine-check:checked").length, $("selectAll").indeterminate], [2, false]);
+$("selectAll").click();
+check("son dokunuş seçimi kaldırır", [doc.querySelectorAll(".medicine-check:checked").length, hidden("selectionBar")], [0, true]);
 
 // --- 5d) Arama kutusu ---------------------------------------------------
 const rows = () => doc.querySelectorAll(".medicine-row").length;

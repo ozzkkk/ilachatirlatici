@@ -275,7 +275,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.23";
+const APP_BUILD = "2026.12.25.24";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2643,12 +2643,34 @@ function render() {
   });
   if (thumbs.length) loadMedicineImages(thumbs);
 }
-$("selectAll").addEventListener("change", event => {
+// ---- Tur 20: tümünü seç kutusu gerçek bir aç/kapa düğmesi ---------------
+// Karar, kutunun anlık checked değerine değil SEÇİMİN kendisine bakar: hepsi
+// seçiliyse temizler, değilse tümünü seçer. Böylece etiket (label) üzerinden
+// gelen dokunuş kutuyu ikinci kez çevirse bile davranış şaşmaz; aynı dokunuşta
+// iki olay (click + change) gelirse 80 ms içinde ikincisi yok sayılır.
+function toggleSelectAll() {
   const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  const pageItems=visible.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
-  if(event.target.checked) pageItems.forEach(m => selectedIds.add(m.id));
-  else pageItems.forEach(m => selectedIds.delete(m.id));
+  const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const allSelected = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
+  if (allSelected) pageItems.forEach(m => selectedIds.delete(m.id));
+  else pageItems.forEach(m => selectedIds.add(m.id));
   render();
+  $("status").textContent = allSelected
+    ? "Seçim kaldırıldı."
+    : pageItems.length + " ilaç seçildi.";
+}
+// Tıklamada tarayıcı kutuyu zaten çevirir; biz yalnızca SEÇİME bakıp listeyi
+// güncelliyoruz. render() kutunun son hâlini seçime göre yeniden yazar.
+let selectAllClickedAt = 0;
+$("selectAll").addEventListener("click", () => {
+  selectAllClickedAt = Date.now();
+  toggleSelectAll();
+});
+// Yalnızca change gönderen yardımcı teknolojiler için (aynı dokunuşta ikinci kez
+// tetiklenmesin diye 300 ms koruması var).
+$("selectAll").addEventListener("change", () => {
+  if (Date.now() - selectAllClickedAt < 300) return;
+  toggleSelectAll();
 });
 // Listeyi ekrandaki sıralama anahtarına göre dizer (PDF çıktısı da aynı sırayı kullanır).
 function sortForDisplay(list) {
