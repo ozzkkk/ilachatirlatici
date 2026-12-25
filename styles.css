@@ -393,3 +393,59 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-log-row[data-state="taken"] .history-log-state{background:#cdeadd;color:#14503c}
 .history-log-row[data-state="skipped"] .history-log-state{background:#fdf0cf;color:#7a5b00}
 .history-log-row[data-state="missed"] .history-log-state{background:#fbdedb;color:#8d1d16}
+
+/* Bugün özeti, filtre çipleri, geri al şeridi, kaydırarak silme */
+.today-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:8px 10px 0;padding:9px 12px;border:1px solid #cfe3da;border-left:4px solid #176b52;
+  border-radius:9px;background:#eef8f3;color:#12513e;font-size:calc(13px * var(--text-scale));font-weight:600}
+.today-summary-text{min-width:0}
+.today-summary .secondary{padding:7px 11px;font-size:13px;background:#fff}
+.filter-chips{display:flex;gap:7px;padding:8px 10px;overflow-x:auto;scrollbar-width:none}
+.filter-chips::-webkit-scrollbar{display:none}
+.filter-chip{flex:0 0 auto;padding:7px 13px;border:1px solid #d5d7da;border-radius:999px;background:#fff;
+  color:#41474d;font-size:calc(12px * var(--text-scale));font-weight:600;cursor:pointer;white-space:nowrap}
+.filter-chip.active{background:#176b52;border-color:#176b52;color:#fff}
+.undo-toast{position:fixed;left:50%;bottom:calc(18px + var(--safe-bottom,0px));transform:translateX(-50%);
+  z-index:1200;display:flex;align-items:center;gap:10px;max-width:min(94vw,460px);padding:10px 12px;
+  border-radius:11px;background:#22262b;color:#f4f6f8;box-shadow:0 8px 24px #0006;font-size:13px}
+.undo-toast .primary{padding:7px 12px;font-size:13px;background:#2f9c7a;border-color:#2f9c7a}
+.medicine-row{position:relative;touch-action:pan-y}
+.medicine-row.swiping{transition:none;will-change:transform;background:#fff5f5}
+
+/* Karanlık tema: sistem tercihi ya da Ayarlar → Tema = Koyu */
+:root[data-theme="dark"]{color-scheme:dark}
+:root[data-theme="dark"] body{background:#12161a;color:#e6e9ec}
+:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .toolbar,
+:root[data-theme="dark"] .medicine-list,:root[data-theme="dark"] .medicine-row,
+:root[data-theme="dark"] .pagination,:root[data-theme="dark"] .side-menu,
+:root[data-theme="dark"] .add-menu,:root[data-theme="dark"] dialog,
+:root[data-theme="dark"] .review,:root[data-theme="dark"] .sort-bar,
+:root[data-theme="dark"] .history-card{background:#1b2027;color:#e6e9ec}
+:root[data-theme="dark"] .medicine-row.swiping{background:#3a2326}
+:root[data-theme="dark"] .medicine-meta{color:#b3bcc6}
+:root[data-theme="dark"] .medicine-meta.end{color:#8d97a2}
+:root[data-theme="dark"] .medicine-meta.actual{color:#5fd0a4}
+:root[data-theme="dark"] .hint,:root[data-theme="dark"] .status,
+:root[data-theme="dark"] footer,:root[data-theme="dark"] .history-card-note{color:#9aa4ae}
+:root[data-theme="dark"] .medicine-row,:root[data-theme="dark"] .section-title,
+:root[data-theme="dark"] .details,:root[data-theme="dark"] .pagination,
+:root[data-theme="dark"] .ocr-row{border-color:#2c333c}
+:root[data-theme="dark"] .section-title{background:#1b2027}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,
+:root[data-theme="dark"] .secondary,:root[data-theme="dark"] .upload,
+:root[data-theme="dark"] .add-menu button,:root[data-theme="dark"] .filter-chip{background:#252c34;color:#e6e9ec;border-color:#39424c}
+:root[data-theme="dark"] .add-menu button:hover,:root[data-theme="dark"] .secondary:hover{background:#2e3740}
+:root[data-theme="dark"] .danger{background:#3a2226;border-color:#6b3a3f;color:#ff9c9c}
+:root[data-theme="dark"] .filter-chip.active{background:#2f9c7a;border-color:#2f9c7a;color:#08120e}
+:root[data-theme="dark"] .today-summary{background:#16241f;border-color:#26513f;color:#8fe0bf}
+:root[data-theme="dark"] .today-summary .secondary{background:#252c34}
+:root[data-theme="dark"] .medicine-badge.ok{background:#14352a;color:#7fe0b6;border-color:#265644}
+:root[data-theme="dark"] .medicine-day,:root[data-theme="dark"] .history-day{background:#252c34;color:#cfd6de}
+:root[data-theme="dark"] .history-day.ok{background:#14352a;color:#8fe0bf}
+:root[data-theme="dark"] .history-day.partial{background:#3a3116;color:#f0cf7a}
+:root[data-theme="dark"] .history-day.miss{background:#3a2226;color:#ff9c9c}
+:root[data-theme="dark"] .history-day.today{outline-color:#5fd0a4}
+:root[data-theme="dark"] dialog::backdrop{background:#000a}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme]) body{background:#12161a;color:#e6e9ec}
+}

@@ -1,0 +1,147 @@
+// Tur 3: tema (sistem/açık/koyu), "Bugün" özeti, filtre çipleri,
+// kaydırarak silme + geri alma.
+//
+//   npm install && node test/theme.test.cjs
+const fs = require("node:fs");
+const path = require("node:path");
+const { createApp, medicine } = require("./boot.cjs");
+
+const results = [];
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  results.push(ok);
+  console.log((ok ? "PASS  " : "FAIL  ") + label + "  → " + JSON.stringify(actual) + (ok ? "" : " (beklenen " + JSON.stringify(expected) + ")"));
+}
+
+const REMINDER_STORE = "ilac-takip-reminders-v1";
+const SETTINGS_STORE = "ilac-takip-settings-v1";
+const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));
+const quiet = window => { window.console.warn = () => {}; };
+
+const reminder = (overrides = {}) => ({
+  id: "r1", kind: "medicine", medicineId: "m1", title: "", repeat: "daily", time: "08:00",
+  weekday: 1, dayOfMonth: 1, startDate: "2026-12-18", endDate: "", enabled: true,
+  createdAt: Date.UTC(2026, 11, 17), ...overrides
+});
+// Kalan gün: 3 günlük stok / günlük 1 → 40 gün (yeşil), 6 Aralık bitişli (süresi geçmiş), 7 gün kalan.
+const records = () => [
+  medicine({ id: "m1", name: "Parol 500 mg", stock: 40, dailyUse: 1, stockUpdatedAt: "2026-12-24" }),
+  medicine({ id: "m2", name: "Eski İlaç", stock: 0, dailyUse: 0, prescribedEndDate: "06.12.2026", prescriptionDate: "" }),
+  medicine({ id: "m3", name: "Yakın İlaç", stock: 7, dailyUse: 1, stockUpdatedAt: "2026-12-24" })
+];
+const rowNames = doc => [...doc.querySelectorAll(".medicine-row .medicine-title")].map(node => node.textContent.trim());
+const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+
+(async () => {
+  // --- 1) Varsayılan tema: sistem (açık) ---------------------------------
+  let app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: { [REMINDER_STORE]: [reminder()] }, stub: quiet });
+  await tick();
+  let doc = app.document;
+  let $ = id => doc.getElementById(id);
+  check("varsayılan tema açık", doc.documentElement.dataset.theme, "light");
+  check("tema meta etiketi", doc.querySelector('meta[name="theme-color"]').getAttribute("content"), "#f5f6f8");
+  check("ayarlarda tema seçici", $("settingTheme").value, "system");
+  check("koyu tema CSS kuralları", /:root\[data-theme="dark"\]/.test(css), true);
+  check("koyu temada yüzey rengi", /:root\[data-theme="dark"\] \.history-card\{background:#1b2027/.test(css), true);
+  check("swipe CSS", /\.medicine-row\{position:relative;touch-action:pan-y\}/.test(css), true);
+
+  // --- 2) Ayarlardan koyu tema ------------------------------------------
+  $("openMenu").click();
+  $("openSettings").click();
+  $("settingTheme").value = "dark";
+  $("settingTheme").dispatchEvent(new app.window.Event("change"));
+  await tick();
+  check("koyu tema uygulandı", doc.documentElement.dataset.theme, "dark");
+  check("koyu tema meta rengi", doc.querySelector('meta[name="theme-color"]').getAttribute("content"), "#12161a");
+  check("tema kaydedildi", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).theme, "dark");
+  check("tema durum metni", /Tema: Koyu/.test($("status").textContent), true);
+  $("settingTheme").value = "light";
+  $("settingTheme").dispatchEvent(new app.window.Event("change"));
+  check("açık temaya dönüş", doc.documentElement.dataset.theme, "light");
+  check("konsol hatası yok (tema)", app.errors.length, 0);
+  app.close();
+
+  // --- 3) Sistem koyu tercihini izler -----------------------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: records(),
+    stub: window => {
+      quiet(window);
+      window.matchMedia = query => ({matches: /prefers-color-scheme: dark/.test(query), media: query, addEventListener() {}, removeEventListener() {}});
+    }
+  });
+  await tick();
+  check("sistem koyu → koyu tema", app.document.documentElement.dataset.theme, "dark");
+  app.close();
+
+  // --- 4) "Bugün" özeti --------------------------------------------------
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: { [REMINDER_STORE]: [reminder()] }, stub: quiet });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  check("bugün özeti görünür", $("todaySummary").classList.contains("hidden"), false);
+  check("bugün özeti metni", $("todaySummaryText").textContent, "Bugün 0/1 doz alındı · sırada 08:00 Parol 500 mg");
+  $("todaySummaryOpen").click();
+  check("özet geçmişi açar", $("historyDialog").open, true);
+  $("historyDialog").close();
+  $("openMenu").click();
+  $("archiveView").click();
+  await tick();
+  check("arşivde özet gizli", $("todaySummary").classList.contains("hidden"), true);
+  $("archiveView").click();
+  await tick();
+
+  // --- 5) Filtre çipleri -------------------------------------------------
+  check("çip etiketleri", [...doc.querySelectorAll("#filterChips .filter-chip")].map(node => node.textContent),
+    ["Tümü", "Acil (≤3 gün)", "Yakın (≤7 gün)", "Süresi geçen"]);
+  check("çip CSS", /\.filter-chip\.active\{background:#176b52/.test(css), true);
+  check("başlangıçta tüm satırlar", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
+  doc.querySelector('#filterChips .filter-chip[data-filter="expired"]').click();
+  await tick();
+  check("süresi geçen filtresi", rowNames(doc), ["Eski İlaç"]);
+  check("etkin çip işaretli", [...doc.querySelectorAll("#filterChips .filter-chip")].map(node => node.getAttribute("aria-pressed")),
+    ["false", "false", "false", "true"]);
+  doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').click();
+  await tick();
+  check("acil filtresi (≤3 gün)", rowNames(doc), ["Eski İlaç"]);
+  doc.querySelector('#filterChips .filter-chip[data-filter="soon"]').click();
+  await tick();
+  check("yakın filtresi (≤7 gün)", rowNames(doc), ["Yakın İlaç"]);
+  doc.querySelector('#filterChips .filter-chip[data-filter="all"]').click();
+  await tick();
+  check("tümü filtresi", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
+  check("filtre sonrası konsol hatası yok", app.errors.length, 0);
+
+  // --- 6) Kaydırarak silme + geri al ------------------------------------
+  const row = doc.querySelector('.medicine-row[data-medicine-id="m3"]');
+  const swipeEvent = (type, x, y = 300) => new app.window.MouseEvent(type, {clientX: x, clientY: y, bubbles: true});
+  row.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointerdown", 320));
+  row.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointermove", 220));
+  check("kaydırma sırasında dönüşüm", row.style.transform, "translateX(-96px)");
+  row.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointerup", 220));
+  await tick();
+  check("sola kaydırınca silindi", rowNames(doc), ["Parol 500 mg", "Eski İlaç"]);
+  check("geri al şeridi görünür", $("undoToast").classList.contains("hidden"), false);
+  check("geri al metni", $("undoText").textContent, "“Yakın İlaç” silindi.");
+  check("kayıt gerçekten silindi", app.saved().map(item => item.id), ["m1", "m2"]);
+  $("undoButton").click();
+  await tick();
+  check("geri alınca liste eski hâline döndü", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
+  check("geri alınca kayıt yeniden yazıldı", app.saved().map(item => item.id), ["m1", "m2", "m3"]);
+  check("geri al şeridi kapandı", $("undoToast").classList.contains("hidden"), true);
+  check("geri alma durum metni", /geri getirildi/.test($("status").textContent), true);
+
+  // Kısa kaydırma silmez.
+  const row2 = doc.querySelector('.medicine-row[data-medicine-id="m1"]');
+  row2.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointerdown", 320));
+  row2.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointermove", 300));
+  row2.querySelector(".medicine-title").dispatchEvent(swipeEvent("pointerup", 300));
+  await tick();
+  check("kısa kaydırma silmez", rowNames(doc).length, 3);
+  check("kısa kaydırmada dönüşüm sıfırlandı", row2.style.transform, "");
+  check("konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  const failed = results.filter(ok => !ok).length;
+  console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
+  process.exit(failed ? 1 : 0);
+})();

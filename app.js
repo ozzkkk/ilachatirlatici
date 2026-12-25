@@ -7,7 +7,8 @@ const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true};
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system"};
+const THEME_OPTIONS = ["system", "light", "dark"];
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
@@ -24,7 +25,8 @@ function normalizeSettings(raw) {
     sound: flag(value.sound, DEFAULT_SETTINGS.sound),
     vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
     textScale,
-    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages)
+    webImages: flag(value.webImages, DEFAULT_SETTINGS.webImages),
+    theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme
   };
 }
 function readSettings() {
@@ -36,6 +38,33 @@ const persistSettings = () => {
   try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
   catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
 };
+// Tema: "system" işletim sistemi tercihini izler, aksi hâlde sabit açık/koyu.
+function preferredDark() {
+  try { return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
+  catch { return false; }
+}
+function resolvedTheme(theme = settings.theme) {
+  if (theme === "dark") return "dark";
+  if (theme === "light") return "light";
+  return preferredDark() ? "dark" : "light";
+}
+function applyTheme() {
+  const theme = resolvedTheme();
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#12161a" : "#f5f6f8");
+}
+try {
+  const scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  if (scheme) {
+    const onChange = () => { if (settings.theme === "system") applyTheme(); };
+    if (typeof scheme.addEventListener === "function") scheme.addEventListener("change", onChange);
+    else if (typeof scheme.addListener === "function") scheme.addListener(onChange);
+  }
+} catch (error) { console.warn("Tema dinleyicisi kurulamadı:", error); }
+applyTheme();
 function applyTextScale() {
   const scale = String(settings.textScale || DEFAULT_SETTINGS.textScale);
   document.documentElement.style.setProperty("--text-scale", scale);
@@ -52,7 +81,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.3";
+const APP_BUILD = "2026.12.25.4";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1733,6 +1762,17 @@ function bindReminderNotificationAction() {
   } catch (error) { console.warn("Bildirim tıklaması dinlenemedi:", error); }
 }
 
+// Durum filtresi çipleri: tümü / acil (≤3 gün) / yakın (≤7 gün) / süresi geçen.
+let statusFilter = "all";
+function matchesStatusFilter(m, filter = statusFilter) {
+  if (filter === "all") return true;
+  const status = medicineStatus(m);
+  if (!status) return false;
+  if (filter === "urgent") return status.days <= 3;
+  if (filter === "soon") return status.days >= 0 && status.days <= 7;
+  if (filter === "expired") return status.days < 0;
+  return true;
+}
 function matchesSearch(m) {
   const query = foldText(searchQuery);
   return !query || foldText(m.name).includes(query);
@@ -1748,11 +1788,12 @@ function medicineStatus(m) {
   return {label, tone, days};
 }
 function render() {
+  renderTodaySummary();
   const root = $("medicineList"); root.innerHTML = "";
   const sortSelect = $("sortMedicines");
   if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
   const inView = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  const visible = sortForDisplay(inView.filter(matchesSearch));
+  const visible = sortForDisplay(inView.filter(m => matchesSearch(m) && matchesStatusFilter(m)));
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -1797,6 +1838,7 @@ function render() {
   if (!visible.length) {
     const message = searchQuery
       ? "“" + searchQuery + "” ile eşleşen ilaç yok."
+      : statusFilter !== "all" ? "Bu filtreye uyan ilaç yok."
       : showingArchive ? 'Arşivde ilaç bulunmuyor.' : 'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.';
     root.innerHTML = '<p class="status">'+esc(message)+'</p>';
     return;
@@ -1816,6 +1858,7 @@ function render() {
     };
     row.querySelector(".row-head").addEventListener("click",event=>{
       if(event.target.closest(".medicine-select")) return;
+      if(swipeIgnoreClick()) return;
       toggleDetails();
     });
     row.querySelector(".medicine-check").addEventListener("change", event => {
@@ -1876,6 +1919,26 @@ $("searchInput").addEventListener("input", event => {
 $("searchInput").addEventListener("search", event => {
   if (String(event.target.value || "") === "") { searchQuery = ""; currentPage = 1; render(); }
 });
+// Filtre çipleri: tıklanan çip etkin olur, diğerleri pasifleşir.
+for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
+  chip.addEventListener("click", () => {
+    statusFilter = chip.dataset.filter || "all";
+    for (const other of document.querySelectorAll("#filterChips .filter-chip")) {
+      const active = other === chip;
+      other.classList.toggle("active", active);
+      other.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    currentPage = 1;
+    render();
+  });
+}
+$("todaySummaryOpen").addEventListener("click", openHistory);
+$("undoButton").addEventListener("click", () => {
+  const action = undoAction;
+  hideUndo();
+  if (action) action();
+});
+bindSwipeToDelete();
 $("sortMedicines").addEventListener("change", event => {
   sortKey = event.target.value;
   currentPage = 1;
@@ -1892,10 +1955,17 @@ $("bulkDelete").addEventListener("click", () => {
   if(!chosen.length) return;
   const message = showingArchive ? chosen.length+" arşivlenmiş ilaç kalıcı olarak silinsin mi?" : chosen.length+" ilaç kalıcı olarak silinsin mi?";
   if(!window.confirm(message)) return;
+  const removed = medicines.filter(m => selectedIds.has(m.id));
   medicines = medicines.filter(m => !selectedIds.has(m.id));
   currentPage = Math.min(currentPage, Math.max(1, Math.ceil(medicines.filter(m => Boolean(m.archived) === showingArchive).length / PAGE_SIZE)));
   selectedIds.clear(); save();
   $("status").textContent = chosen.length+" ilaç silindi.";
+  // Toplu silme de geri alınabilir.
+  showUndo(chosen.length + " ilaç silindi.", () => {
+    medicines = [...medicines, ...removed];
+    save();
+    $("status").textContent = chosen.length + " ilaç geri getirildi.";
+  });
 });
 function archiveSelected() {
   const chosen = medicines.filter(m => selectedIds.has(m.id));
@@ -2456,7 +2526,7 @@ const PDF_COLUMNS = [
 const PDF_PAGE = {width: 1240, height: 1754, margin: 60, rowHeight: 46};
 const PDF_ROWS_PER_PAGE = 30;
 function pdfListRows() {
-  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m))).map(m => [
+  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m) && matchesStatusFilter(m))).map(m => [
     String(m.name || ""),
     String(m.prescriptionDate || "—"),
     String(m.prescribedEndDate || "—"),
@@ -2912,6 +2982,7 @@ function markDose(reminder, at, state) {
   writeReminderLog(log);
   renderHistory();
   renderReminderBanner();
+  renderTodaySummary();
   $("status").textContent = reminderMedicineName(reminder) + " dozu "
     + (state === "taken" ? "alındı" : "atlandı") + " olarak işaretlendi (" + fmt(at) + " " + timeLabel(at) + ").";
 }
@@ -2924,6 +2995,7 @@ function snoozeDose(reminder, at, minutes = SNOOZE_ACTION_MINUTES) {
   writeReminderLog(log);
   renderHistory();
   renderReminderBanner();
+  renderTodaySummary();
   $("status").textContent = reminderMedicineName(reminder) + " dozu " + minutes + " dakika ertelendi.";
   return true;
 }
@@ -3013,6 +3085,102 @@ function renderHistory() {
     list.append(item);
   }
 }
+// ---- Bugün özeti, geri al ve kaydırarak silme ---------------------------
+function renderTodaySummary() {
+  const box = $("todaySummary");
+  if (!box) return;
+  let doses = [];
+  try { doses = todayDoses(); } catch (error) { doses = []; }
+  if (!doses.length || showingArchive) { box.classList.add("hidden"); return; }
+  const taken = doses.filter(dose => dose.entry && dose.entry.state === "taken").length;
+  const pending = doses.filter(dose => !dose.entry || !TERMINAL_STATES.includes(dose.entry.state));
+  let text = "Bugün " + taken + "/" + doses.length + " doz alındı";
+  if (pending.length) text += " · sırada " + timeLabel(pending[0].at) + " " + reminderMedicineName(pending[0].reminder);
+  else text += " · bugünlük tamam";
+  const node = $("todaySummaryText");
+  if (node) node.textContent = text;
+  box.classList.remove("hidden");
+}
+let undoAction = null, undoTimer = 0;
+function hideUndo() {
+  clearTimeout(undoTimer);
+  undoTimer = 0;
+  undoAction = null;
+  const toast = $("undoToast");
+  if (toast) toast.classList.add("hidden");
+}
+// Geri alınabilir işlem: 8 saniye boyunca "Geri al" düğmesi görünür.
+function showUndo(message, action) {
+  const toast = $("undoToast");
+  if (!toast) return false;
+  const label = $("undoText");
+  if (label) label.textContent = message;
+  undoAction = typeof action === "function" ? action : null;
+  toast.classList.remove("hidden");
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 8000);
+  return true;
+}
+function removeMedicineWithUndo(id) {
+  const index = medicines.findIndex(item => item.id === id);
+  if (index < 0) return false;
+  const removed = medicines[index];
+  medicines = medicines.filter(item => item.id !== id);
+  selectedIds.delete(id);
+  save();
+  $("status").textContent = (removed.name || "İlaç") + " silindi. Geri almak için “Geri al”a dokunun.";
+  showUndo("“" + (removed.name || "İlaç") + "” silindi.", () => {
+    medicines = [...medicines.slice(0, Math.min(index, medicines.length)), removed, ...medicines.slice(Math.min(index, medicines.length))];
+    save();
+    $("status").textContent = (removed.name || "İlaç") + " geri getirildi.";
+  });
+  return true;
+}
+// Satırı sola kaydırınca sil (dokunmatik ve fare ile).
+const SWIPE_TRIGGER = 72, SWIPE_MAX = 96;
+let swipeRow = null, swipeStartX = 0, swipeStartY = 0, swipeDx = 0, swipeIgnoreUntil = 0;
+function swipeIgnoreClick() { return Date.now() < swipeIgnoreUntil; }
+function resetSwipe() {
+  if (swipeRow) {
+    swipeRow.style.transform = "";
+    swipeRow.classList.remove("swiping");
+  }
+  swipeRow = null; swipeDx = 0;
+}
+function bindSwipeToDelete() {
+  const list = $("medicineList");
+  if (!list || list.dataset.swipeBound === "1") return;
+  list.dataset.swipeBound = "1";
+  list.addEventListener("pointerdown", event => {
+    const row = event.target.closest(".medicine-row");
+    if (!row || event.target.closest("input,label,a,select,.medicine-thumb,.expand,.medicine-actions")) return;
+    swipeRow = row; swipeStartX = event.clientX; swipeStartY = event.clientY; swipeDx = 0;
+  });
+  list.addEventListener("pointermove", event => {
+    if (!swipeRow) return;
+    const dx = event.clientX - swipeStartX;
+    const dy = event.clientY - swipeStartY;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 14) { resetSwipe(); return; }
+    if (dx >= 0) { swipeDx = 0; swipeRow.style.transform = ""; return; }
+    swipeDx = Math.max(-SWIPE_MAX, dx);
+    if (swipeDx < -6) swipeRow.classList.add("swiping");
+    swipeRow.style.transform = "translateX(" + swipeDx + "px)";
+  });
+  const finish = () => {
+    if (!swipeRow) return;
+    const row = swipeRow, dx = swipeDx;
+    resetSwipe();
+    if (dx <= -SWIPE_TRIGGER) {
+      swipeIgnoreUntil = Date.now() + 400;
+      removeMedicineWithUndo(row.dataset.medicineId);
+    } else if (dx < -8) {
+      swipeIgnoreUntil = Date.now() + 250;
+    }
+  };
+  list.addEventListener("pointerup", finish);
+  list.addEventListener("pointercancel", () => resetSwipe());
+  list.addEventListener("pointerleave", () => resetSwipe());
+}
 function exportHistoryCsv() {
   const entries = historyEntries(400);
   if (!entries.length) {
@@ -3064,6 +3232,7 @@ function renderSettingsDialog() {
   const enabled=$("settingEnabled"), days=$("settingDays"), source=$("settingSource"), sound=$("settingSound"), vibrate=$("settingVibrate");
   if(!enabled||!days||!source||!sound||!vibrate)return;
   $("settingTextScale").value=String(settings.textScale);
+  if($("settingTheme"))$("settingTheme").value=settings.theme;
   $("settingImages").checked=settings.webImages;
   enabled.checked=settings.notificationsEnabled;
   days.value=String(settings.daysBefore);
@@ -3138,6 +3307,12 @@ $("settingEnabled").addEventListener("change", event => {
   for(const id of ["settingDays","settingSource","settingSound","settingVibrate"]) $(id).disabled=disabled;
 });
 $("testNotification").addEventListener("click", sendTestNotification);
+$("settingTheme").addEventListener("change", event => {
+  settings = {...settings, theme: THEME_OPTIONS.includes(event.target.value) ? event.target.value : DEFAULT_SETTINGS.theme};
+  persistSettings();
+  applyTheme();
+  $("status").textContent = "Tema: " + (settings.theme === "dark" ? "Koyu" : settings.theme === "light" ? "Açık" : "Sistem") + ".";
+});
 $("settingTextScale").addEventListener("change", event => {
   document.documentElement.style.setProperty("--text-scale", String(Number(event.target.value)||1));
 });
