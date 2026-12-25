@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İlaç Takip · Gizlilik Politikası / Privacy Policy</title>
+<meta name="description" content="İlaç Takip uygulamasının gizlilik politikası: veriler cihazda kalır, hesap yok, reklam yok.">
+<style>
+  :root{--ink:#1d2329;--ink-2:#4d565e;--line:#e3e7ea;--brand:#176b52;--bg:#f5f6f8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;line-height:1.65}
+  main{max-width:760px;margin:0 auto;padding:28px 18px 56px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  header img{width:44px;height:44px;border-radius:11px}
+  header h1{font-size:21px;margin:0}
+  header p{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
+  section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 14px}
+  h2{font-size:16px;margin:0 0 8px}
+  h3{font-size:14px;margin:16px 0 6px}
+  p,li{font-size:14.5px;color:var(--ink-2)}
+  p{margin:0 0 10px}
+  ul{margin:0 0 10px;padding-left:20px}
+  li{margin:0 0 6px}
+  code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:13px}
+  a{color:var(--brand)}
+  .meta{font-size:13px;color:var(--ink-2)}
+  .en{border-top:1px dashed var(--line);margin-top:18px;padding-top:14px}
+  footer{text-align:center;font-size:12.5px;color:#7c858d;margin-top:20px}
+  @media (prefers-color-scheme:dark){
+    :root{--ink:#e6e9ec;--ink-2:#b9c2ca;--line:#2c333b;--bg:#12161a}
+    section{background:#1b2027}
+    code{background:#242a31}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="./icons/icon-192.png" alt="">
+    <div>
+      <h1>İlaç Takip — Gizlilik Politikası</h1>
+      <p class="meta">Son güncelleme: 24.12.2026 · Uygulama sürümü: 2026.12.25.20+</p>
+    </div>
+  </header>
+
+  <section>
+    <h2>Kısa özet</h2>
+    <p><b>Hesap yok, sunucu yok, reklam yok, izleme yok.</b> İlaç kayıtlarınız, doz geçmişiniz, notlarınız ve
+      fotoğraflarınız yalnızca kendi cihazınızda saklanır. Uygulama hiçbir kişisel veriyi toplamaz, satmaz
+      veya üçüncü taraflarla paylaşmaz.</p>
+  </section>
+
+  <section>
+    <h2>Cihazda saklanan veriler</h2>
+    <ul>
+      <li>İlaç adı, stok, doz, tarihler ve hatırlatıcı/randevu bilgileri</li>
+      <li>Doz kayıtları, atlanan doz sebepleri ve notlar</li>
+      <li>Ayarlar (tema, yazı boyutu, bildirim tercihleri, PIN özeti, biyometri kimliği)</li>
+      <li>Seçtiğiniz ilaç fotoğrafları (cihaz içi veritabanında)</li>
+    </ul>
+    <p>Bu veriler tarayıcı/uygulama deposunda (localStorage, IndexedDB) tutulur. Uygulamayı kaldırdığınızda veya
+      tarayıcı verilerini temizlediğinizde silinir. Yedek dosyaları yalnızca sizin başlattığınız indirme ile
+      oluşur ve seçtiğiniz yere kaydedilir.</p>
+  </section>
+
+  <section>
+    <h2>İzinler ve ne için kullanıldıkları</h2>
+    <ul>
+      <li><b>Bildirimler</b> (Android: <code>POST_NOTIFICATIONS</code>, <code>SCHEDULE_EXACT_ALARM</code>):
+        ilaç saati hatırlatmaları ve haftalık özet. Bildirimler cihazda zamanlanır.</li>
+      <li><b>Tam ekran alarm</b> (<code>USE_FULL_SCREEN_INTENT</code>, <code>FOREGROUND_SERVICE</code>,
+        <code>WAKE_LOCK</code>): alarm saati geldiğinde kilit ekranı üzerinde çalan hatırlatıcı.</li>
+      <li><b>Kamera / fotoğraflar</b>: yalnızca siz “Ekle” dediğinizde ilaç fotoğrafı seçmek için.</li>
+      <li><b>İnternet</b>: yalnızca “Webde ara” ile ilaç fotoğrafı aradığınızda ve PDF/OCR kütüphaneleri
+        ilk kez indirildiğinde.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Üçüncü taraf hizmetler</h2>
+    <p>“Webde ara” düğmesini kullandığınızda, yazdığınız arama metni görsel arama için şu hizmetlere iletilir:
+      Wikipedia / Wikimedia Commons, Openverse, Bing ve DuckDuckGo. Bu istekler bir CORS köprüsü
+      (api.codetabs.com, api.allorigins.win, api.cors.lol, corsproxy.io) üzerinden geçebilir. Arama dışında
+      hiçbir veri gönderilmez; seçtiğiniz görselin adresi cihazınızda saklanır. İlgili hizmetlerin kendi
+      gizlilik politikaları geçerlidir.</p>
+    <p>PDF/Excel/OCR kütüphaneleri (jsDelivr, cdnjs) ilk kullanımda indirilir ve sonrasında çevrimdışı
+      önbellekten yüklenir.</p>
+  </section>
+
+  <section>
+    <h2>Çocukların gizliliği</h2>
+    <p>Uygulama 13 yaş altı çocuklardan bilerek veri toplamaz; zaten hiçbir kişisel veri toplanmaz.</p>
+  </section>
+
+  <section>
+    <h2>Tıbbi sorumluluk reddi</h2>
+    <p>İlaç Takip bir hatırlatıcı ve takip aracıdır; <b>tıbbi tavsiye vermez, teşhis koymaz ve tedavi önermez</b>.
+      Doz ve tedavi kararları için her zaman doktorunuza veya eczacınıza danışın.</p>
+  </section>
+
+  <section>
+    <h2>Değişiklikler ve iletişim</h2>
+    <p>Bu politika güncellenirse bu sayfada yayımlanır ve yukarıdaki tarih değişir.</p>
+    <p>Sorular: <a href="mailto:oelver@hotmail.com">oelver@hotmail.com</a> ·
+      <a href="https://github.com/ozzkkk/ilachatirlatici" rel="noopener">github.com/ozzkkk/ilachatirlatici</a></p>
+  </section>
+
+  <section class="en">
+    <h2>Privacy Policy (English)</h2>
+    <p><b>No accounts, no servers, no ads, no tracking.</b> All medicine data, dose history, notes and photos stay
+      on your device (localStorage / IndexedDB). The app collects, sells or shares no personal data. Backups are
+      created only when you start an export and are saved where you choose.</p>
+    <p>Permissions: notifications and exact alarms (dose reminders), full-screen intent/foreground service
+      (alarm screen), camera/photos (only when you add a photo), internet (only for “Webde ara” image search and
+      first-time download of PDF/OCR libraries). Image search sends your query text to Wikipedia/Wikimedia
+      Commons, Openverse, Bing and DuckDuckGo, possibly through a CORS proxy; no other data is transmitted.</p>
+    <p>The app is a reminder and tracking tool. <b>It does not provide medical advice, diagnosis or treatment.</b>
+      Always consult your doctor or pharmacist.</p>
+    <p>Contact: <a href="mailto:oelver@hotmail.com">oelver@hotmail.com</a></p>
+  </section>
+
+  <footer>İlaç Takip · com.ozzkkk.ilactakip</footer>
+</main>
+</body>
+</html>

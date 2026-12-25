@@ -10,6 +10,7 @@ const out = path.join(root, "www");
 // Basit dosya listesi: kök dizini tarayıp yalnızca uygulama varlıklarını alıyoruz.
 const ENTRIES = [
   "index.html",
+  "privacy.html",
   "app.js",
   "styles.css",
   "sw.js",

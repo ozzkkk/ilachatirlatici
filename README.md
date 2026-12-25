@@ -98,7 +98,9 @@ Depo hem GitHub Pages PWA'sı hem de Capacitor Android kabuğu olarak kullanıla
 npm install
 npm run sync          # www/ üret + Android projesine kopyala
 npm run android:open  # Android Studio ile aç
-npm run android:build # komut satırından debug APK (android/app/build/outputs/apk/debug/)
+npm run android:build   # komut satırından debug APK (android/app/build/outputs/apk/debug/)
+npm run android:release # imzalı release APK + AAB (android/keystore.properties veya env gerekir)
+npm run icons           # simgeleri tek kaynaktan yeniden üret (ImageMagick)
 ```
 
 Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte gelir).
@@ -111,7 +113,35 @@ Gereksinimler: Node 22+, JDK 17/21 ve Android SDK (Android Studio ile birlikte g
 - **Android izinleri:** `POST_NOTIFICATIONS` (Android 13+ izin diyaloğu), `SCHEDULE_EXACT_ALARM` (tam zamanlı uyarı; kullanıcı cihaz ayarlarından kapatabilir), `RECEIVE_BOOT_COMPLETED`, `VIBRATE`.
 - **Gizlilik:** `android:allowBackup="false"` — ilaç verisi Android yedeğine/Drive'a çıkmaz, cihazda kalır. Uygulama verisi silinirse otomatik yedek geçmişi de silinir; kalıcı yedek için "Yedek indir" JSON'unu kullanın.
 - **Web davranışı:** Tarayıcıda çalışırken bu köprü devre dışıdır; in-app uyarı paneli ve (izin verilirse) Web Notification aynen kullanılır.
-- **CI:** `.github/workflows/android.yml` elle tetiklendiğinde debug APK üretip artifact olarak yükler (imzalama anahtarı gerekmez).
+- **CI (debug):** `.github/workflows/android.yml` elle tetiklendiğinde debug APK üretip artifact olarak (`ilac-takip-debug-apk`) yükler; imzalama anahtarı gerekmez.
+- **CI (release):** `.github/workflows/android-release.yml` imzalı `app-release.apk` + `app-release.aab` üretir ve isteğe bağlı olarak AAB'yi Play Console'a **internal** kanala taslak olarak yükler. Gizli değerler: `ILAC_KEYSTORE_BASE64`, `ILAC_KEYSTORE_PASSWORD`, `ILAC_KEY_ALIAS`, `ILAC_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`. Anahtar tanımlı değilse derleme yine çalışır ama çıktı imzasızdır.
+- **Sürüm:** `versionName` ve `versionCode` yalnızca `version.json`'dan gelir (`yıl*1e6 + ay*1e4 + gün*100 + sıra`), yani her sürümde Play'in istediği artan kod kendiliğinden oluşur.
+
+### Google Play'de yayınlama
+Depoda yayın için gereken her şey hazır; yalnızca **hesap, anahtar ve mağaza kaydı** sizin adınıza yapılmalı:
+
+| Adım | Kaynak |
+|---|---|
+| Adım adım yayın rehberi (hesap, keystore, AAB, test kanalları, üretim) | `docs/play-yayin.md` |
+| Mağaza adı / kısa / tam açıklama (TR) | `store/listing-tr.md` |
+| Data safety formu cevapları | `store/data-safety.md` |
+| İçerik derecelendirme + hassas izin gerekçeleri | `store/content-rating.md` |
+| Sürüm notları (Play formatı: `dil/whatsNew`) | `store/release-notes/` |
+| Simge 512×512 (alfa yok) + öne çıkan grafik 1024×500 | `store/assets/` |
+| Ekran görüntüsü gereksinimleri ve çekim listesi | `store/screenshots/README.md` |
+| Gizlilik politikası (Play'e URL olarak verilir) | `privacy.html` → https://ozzkkk.github.io/ilachatirlatici/privacy.html |
+
+Keystore üretimi (anahtar sizde kalır, depoya **girmez**):
+
+```bash
+keytool -genkeypair -v -keystore ilac-takip-upload.jks -alias ilac-takip \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 ilac-takip-upload.jks > keystore.b64
+gh secret set ILAC_KEYSTORE_BASE64 < keystore.b64
+```
+
+Uygulama içinden **Menü → İletişim → Gizlilik politikası** bağlantısı `privacy.html` sayfasını açar; Play, mağaza
+girişindeki gizlilik URL'sinin herkese açık ve erişilebilir olmasını zorunlu tutar.
 
 ## Sınırlamalar
 - Veriler cihazın/tarayıcının yerel depolamasında tutulur; cihazlar arası senkronizasyon ve otomatik bulut yedeği yoktur.
