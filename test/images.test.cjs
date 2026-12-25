@@ -50,7 +50,7 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
     stub: wikipediaStub(calls, { wikipedia: BOX_PAGE })
   });
   await tick();
-  check("marka adıyla (etken maddeyle değil) arandı", /gsrsearch=Parol(%20|\+)ila/i.test(calls.urls[0] || ""), true);
+  check("otomatik arama marka başlığıyla başladı", /titles=Parol/i.test(calls.urls[0] || ""), true);
   check("CORS için origin=*", /origin=\*/.test(calls.urls[0] || ""), true);
   check("görsel eklendi", Boolean(imageOf(app)), true);
   check("görsel kaynağı kutu fotoğrafı", imageOf(app)?.getAttribute("src"), "https://upload.test/Parol_kutu_fotografi.jpg");
@@ -220,6 +220,111 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { textScale: 5, webImages: false } }, stub: quiet });
   await tick();
   check("5 → 1.3'e çekildi", app.document.documentElement.style.getPropertyValue("--text-scale"), "1.3");
+  app.close();
+
+  // --- 11) Olumsuz önbellek kısa sürede yeniden denenir -------------------
+  const fixedAt = new Date(2026, 11, 24, 12, 0).getTime();
+  const oldMissCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: { [IMAGE_CACHE_STORE]: { "parol 500 mg": { url: null, at: fixedAt - 7 * 60 * 60 * 1000 } } },
+    stub: wikipediaStub(oldMissCalls, { wikipedia: BOX_PAGE })
+  });
+  await tick();
+  check("6 saatten eski olumsuz önbellek yeniden arandı", oldMissCalls.urls.length > 0, true);
+  check("yeniden aramada fotoğraf bulundu", Boolean(imageOf(app)), true);
+  app.close();
+
+  // --- 12) Yeni olumsuz sonuç gereksiz ağ isteğini önler -------------------
+  const freshMissCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: { [IMAGE_CACHE_STORE]: { "parol 500 mg": { url: null, at: fixedAt - 60 * 60 * 1000 } } },
+    stub: wikipediaStub(freshMissCalls)
+  });
+  await tick();
+  check("1 saatlik olumsuz önbellekte ağ isteği yok", freshMissCalls.urls.length, 0);
+  app.close();
+
+  // --- 13) Wikipedia/Commons sonucu yoksa Bing otomatik devreye girer ------
+  const bingCalls = [];
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      window.fetch = async url => {
+        const link = String(url);
+        bingCalls.push(link);
+        if (link.includes("api.codetabs.com")) {
+          return { ok: true, text: async () => '<a m="{&quot;murl&quot;:&quot;https://img.test/Parol.jpg&quot;,&quot;turl&quot;:&quot;https://img.test/Parol_box.jpg&quot;,&quot;t&quot;:&quot;Parol 500 mg box&quot;}"></a>' };
+        }
+        if (link.includes("commons.wikimedia.org")) return { ok: true, json: async () => ({ query: { pages: {} } }) };
+        return { ok: true, json: async () => ({ query: { pages: {} } }) };
+      };
+    }
+  });
+  await tick(100);
+  check("Wikimedia başarısızlığından sonra Bing'e başvuruldu", bingCalls.some(url => url.includes("api.codetabs.com")), true);
+  check("Bing'den marka eşleşmeli görsel geldi", imageOf(app)?.getAttribute("src"), "https://img.test/Parol_box.jpg");
+  app.close();
+
+  // --- 14) Marka eşleşmesi tek başına yeterli değildir --------------------
+  const nonBoxCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: wikipediaStub(nonBoxCalls, { wikipedia: { title: "Parol", thumbnail: { source: "https://upload.test/Parol_portrait.jpg" } } })
+  });
+  await tick();
+  check("marka eşleşen ama kutu/ürün ipucu taşımayan görsel gösterilmedi", imageOf(app), null);
+  app.close();
+
+  // --- 15) Çevrimdışı arama başarısızlığı olumsuz önbelleğe yazılmaz -------
+  const offlineCalls = { urls: [] };
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+      window.fetch = async url => { offlineCalls.urls.push(String(url)); return { ok: true, json: async () => ({ query: { pages: {} } }) }; };
+    }
+  });
+  await tick();
+  const offlineCache = JSON.parse(app.window.localStorage.getItem(IMAGE_CACHE_STORE) || "{}");
+  check("çevrimdışıyken arama isteği yapılmadı", offlineCalls.urls.length, 0);
+  check("çevrimdışı sonuç önbelleğe yazılmadı", offlineCache["parol 500 mg"], undefined);
+  app.close();
+
+  // --- 16) Arama motorları da sonuç vermezse Openverse yedeği kullanılır ---
+  const openverseAutoCalls = [];
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      window.fetch = async url => {
+        const link = String(url);
+        if (link.includes("api.openverse.org")) {
+          openverseAutoCalls.push(link);
+          return { ok: true, json: async () => ({ results: [
+            { title: "Parol medicine box", thumbnail: "https://openverse.test/parol-box.jpg" }
+          ] }) };
+        }
+        if (/api\\.(codetabs\\.com|allorigins\\.win|cors\\.lol|corsproxy\\.io)/.test(link)) {
+          return { ok: true, text: async () => "" };
+        }
+        if (link.includes("commons.wikimedia.org")) return { ok: true, json: async () => ({ query: { pages: {} } }) };
+        return { ok: true, json: async () => ({ query: { pages: {} } }) };
+      };
+    }
+  });
+  await tick(150);
+  check("Openverse otomatik yedek kaynak olarak çağrıldı", openverseAutoCalls.length, 1);
+  check("Openverse marka ve ambalaj eşleşmeli görseli gösterdi", imageOf(app)?.getAttribute("src"), "https://openverse.test/parol-box.jpg");
   app.close();
 
   const failed = results.filter(ok => !ok).length;
