@@ -347,6 +347,16 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
     /:root\[data-theme="dark"\] \.rf-switch input:checked\{background:#2f9e79\}/.test(css)], [true, true]);
   check("koyu: düğme şeridi", /:root\[data-theme="dark"\] \.rf-actions\{background:#1b2027;border-top-color:#2c333b\}/.test(css), true);
 
+  // Tur 14: menü çekmecesi koyu temada da aynı dili korur.
+  check("koyu: çekmece yüzeyi ve başlık çizgisi", [/:root\[data-theme="dark"\] \.side-menu\{background:#1b2027/.test(css),
+    /:root\[data-theme="dark"\] \.side-menu-head\{border-bottom-color:#2c333b\}/.test(css)], [true, true]);
+  check("koyu: kısayol kartları", [/:root\[data-theme="dark"\] \.side-menu \.menu-tile\{background:#20262d/.test(css),
+    /:root\[data-theme="dark"\] \.menu-tile \.menu-ico\{background:#1d3b32;color:#7fe0b8\}/.test(css)], [true, true]);
+  check("koyu: satır simgeleri ve sayfa notu", [/:root\[data-theme="dark"\] \.menu-group \.menu-ico,/.test(css),
+    /:root\[data-theme="dark"\] \.menu-foot-note\{color:#9aa4ae\}/.test(css)], [true, true]);
+  check("koyu: arşiv sayacı ve özet", [/:root\[data-theme="dark"\] \.menu-count\{background:#2f9e79/.test(css),
+    /:root\[data-theme="dark"\] \.menu-summary\[data-tone="urgent"\]\{background:#3a2326/.test(css)], [true, true]);
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);

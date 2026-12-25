@@ -330,6 +330,21 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#2f5fa8">E</span><h2>Menü çekmecesi</h2>
+      <small>uygulandı (2026.12.25.17) · bölümler · simgeli kartlar · arşiv sayacı</small></div>
+    <p class="note">Çekmece düz bir düğme listesiydi (aynı görünümde 11 satır, iki <code>hr</code>). Yeni hâli:
+      başlıklı bölümler, ilk üç eylem simgeli <b>kart</b>, kalanlar simgeli satır; üstte “2 ilaç takipte · acil yok”
+      özeti, sağ üstte kapat, arşiv sayısı yeşil sayaç, altta “Veriler yalnızca bu cihazda saklanır.” notu.
+      Görsel kontrol: <a href="./menu-preview.html"><code>design/menu-preview.html</code></a></p>
+    <ul style="margin:0;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Kısayollar</b> kart olarak: Hatırlatıcı · Kullanım geçmişi · Ayarlar (+ kısa açıklama)</li>
+      <li><b>Yedekleme / Dışa aktarma / Arşiv</b> satır olarak; arşiv sayısı sayaç</li>
+      <li>Simgeler sayfa içi SVG sprite'ı — emoji platforma göre değişmiyor, harici istek yok</li>
+      <li>Koyu tema karşılıkları + <code>prefers-reduced-motion</code></li>
+    </ul>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">D</span><h2>Hatırlatıcı formu</h2>
       <small>uygulandı (2026.12.25.16) · canlı özet · bölümlü düzen · hızlı saat</small></div>
     <p class="note">Eski form düz etiket yığınıydı (Tür / İlaç / Tekrar / Saat / tarihler). Yeni form üç bölüme ayrıldı,

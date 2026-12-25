@@ -264,7 +264,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.16";
+const APP_BUILD = "2026.12.25.17";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2243,8 +2243,22 @@ function medicineStatus(m) {
   const tone = days <= 3 ? "urgent" : days <= 7 ? "warn" : days <= 14 ? "soon" : "ok";
   return {label, tone, days};
 }
+function renderMenuSummary() {
+  const node = $("menuSummary");
+  if (!node) return;
+  const active = medicines.filter(m => !m.archived);
+  const urgent = active.filter(m => {
+    const status = medicineStatus(m);
+    return status && status.tone === "urgent";
+  }).length;
+  node.textContent = active.length
+    ? active.length + " ilaç takipte · " + (urgent ? urgent + " acil" : "acil yok")
+    : "Henüz ilaç eklenmedi";
+  node.dataset.tone = urgent ? "urgent" : (active.length ? "ok" : "empty");
+}
 function render() {
   renderTodaySummary();
+  renderMenuSummary();
   const root = $("medicineList"); root.innerHTML = "";
   const sortSelect = $("sortMedicines");
   if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
@@ -2254,16 +2268,27 @@ function render() {
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   selectedIds = new Set([...selectedIds].filter(id => inView.some(m => m.id === id)));
-  $("archiveView").textContent = showingArchive ? "Aktif" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
+  const archivedCount = medicines.filter(m => m.archived).length;
+  const archiveLabel = $("archiveViewLabel"), archiveCount = $("archiveCount");
+  if (archiveLabel) archiveLabel.textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv";
+  if (archiveCount) {
+    archiveCount.textContent = showingArchive || !archivedCount ? "" : String(archivedCount);
+    archiveCount.classList.toggle("hidden", showingArchive || archivedCount === 0);
+  }
   $("archiveView").title = showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster";
-  $("archiveView").setAttribute("aria-label", showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster");
+  $("archiveView").setAttribute("aria-label", showingArchive
+    ? "Aktif ilaçlara dön"
+    : (archivedCount ? "Arşivlenmiş ilaçları göster (" + archivedCount + ")" : "Arşivlenmiş ilaçları göster"));
   $("bulkArchive").textContent = showingArchive ? "Geri al" : "Arşivle";
   $("bulkArchive").title = showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır";
   $("bulkArchive").setAttribute("aria-label", showingArchive ? "Seçili ilaçları arşivden çıkar" : "Seçili ilaçları arşive kaldır");
   $("bulkDelete").disabled = selectedIds.size === 0;
   $("bulkArchive").disabled = selectedIds.size === 0;
   $("menuArchive").disabled = selectedIds.size === 0;
-  $("menuArchive").textContent = showingArchive ? "Geri al" : "Arşivle";
+  $("menuArchiveLabel").textContent = showingArchive ? "Geri al" : "Arşivle";
+  $("menuArchiveHint").textContent = showingArchive
+    ? "Seçili ilaçları arşivden çıkar"
+    : (selectedIds.size ? selectedIds.size + " ilaç seçili" : "Önce satırlardan ilaç seçin");
   renderSelectionBar();
   $("selectAll").checked = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
   $("selectAll").indeterminate = pageItems.some(m => selectedIds.has(m.id)) && !$("selectAll").checked;
