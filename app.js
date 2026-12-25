@@ -873,7 +873,7 @@ async function requestMedicineImage(name) {
   const add = items => {
     for (const item of Array.isArray(items) ? items : []) {
       const url = String(item && item.url || "");
-      if (!/^https?:\\/\\//i.test(url) || seen.has(url.toLowerCase())) continue;
+      if (!/^https?:\/\//i.test(url) || seen.has(url.toLowerCase())) continue;
       seen.add(url.toLowerCase());
       const relevance = photoRelevance(item, tokens);
       if (!relevance.brand || relevance.junk || !relevance.box) continue;
