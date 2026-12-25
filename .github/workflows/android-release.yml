@@ -102,7 +102,9 @@ jobs:
             echo "APK ve AAB derlendi."
             exit 0
           fi
-          echo "::error::Release derlemesi başarısız."
+          # Günlük erişilemediğinde bile hata metni görünsün: ilk "What went wrong" bloğunu annotation'a yaz.
+          FIRST_ERROR=$(grep -m1 -A 6 "What went wrong" ../gradle-release.log | tr "\n" " " | tr -s " " | cut -c1-900)
+          echo "::error::Release derlemesi başarısız. ${FIRST_ERROR:-Gradle hatası (günlük ekte).}"
           exit 1
 
       - name: Gradle özeti (hata durumunda)
@@ -115,6 +117,15 @@ jobs:
             tail -120 gradle-release.log || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hata günlüğünü yükle
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-release-log
+          path: gradle-release.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Sürüm bilgisini özetle
         run: |

@@ -16,3 +16,6 @@ android/.idea/
 
 # Android imzalama anahtarı (asla depoya eklenmez)
 android/keystore.properties
+
+# Yerel indirilen derleme çıktıları (APK/AAB)
+artifacts/
