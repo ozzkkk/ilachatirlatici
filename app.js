@@ -876,7 +876,7 @@ async function requestMedicineImage(name) {
       if (!/^https?:\\/\\//i.test(url) || seen.has(url.toLowerCase())) continue;
       seen.add(url.toLowerCase());
       const relevance = photoRelevance(item, tokens);
-      if (!relevance.brand || relevance.junk) continue;
+      if (!relevance.brand || relevance.junk || !relevance.box) continue;
       candidates.push({...item, score: relevance.score});
     }
   };
@@ -923,6 +923,8 @@ async function requestMedicineImage(name) {
 }
 async function lookupMedicineImage(name) {
   if (!settings.webImages) return null;
+  // Çevrimdışıyken oluşan "bulunamadı" sonucu önbelleğe yazılmaz.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const key = normalizeMedicineName(name);
   if (!key) return null;
   const cache = readImageCache();
