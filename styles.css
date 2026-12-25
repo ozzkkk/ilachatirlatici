@@ -317,3 +317,11 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Yalnızca ekran okuyucular için görünür başlık (görsel yerleşimi etkilemez). */
 .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;
   overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+/* ---- Satır başlığı: onay tiki ilaç adıyla aynı hizada ------------------- */
+/* Fotoğraf alanı ve seçim kutusu aynı yüksekliği paylaşır; böylece kutu,
+   adın dikey ortasına hizalanır. */
+:root{--thumb-size:64px}
+@media(min-width:700px){:root{--thumb-size:72px}}
+.medicine-thumb{width:var(--thumb-size);height:var(--thumb-size)}
+.medicine-select{align-items:center;align-self:flex-start;height:var(--thumb-size);padding-top:0}
+.medicine-title-line .medicine-title{align-self:center}
