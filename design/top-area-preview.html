@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tur 19 · üst bölge, ana ekran düğmesi, hizalar</title>
+<!-- Gerçek uygulama stilleri: bu sayfa index.html'in üst bölgesini birebir kullanır. -->
+<link rel="stylesheet" href="../styles.css?v=preview19">
+<style>
+  body{background:#eef1f4;padding:18px;margin:0}
+  .wrap{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;max-width:1100px;margin:0 auto}
+  .pane{width:360px;background:#f5f6f8;border:1px solid #d5dae0;border-radius:16px;overflow:hidden;
+    box-shadow:0 6px 20px #0b1c2414}
+  .pane.dark{background:#12161a;border-color:#2c333b}
+  .pane-cap{font:600 12px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+    color:#5b646d;padding:10px 14px;background:#fff;border-bottom:1px solid #e3e7ea}
+  .pane.dark .pane-cap{background:#1b2027;color:#a8b3bd;border-bottom-color:#2c333b}
+  .screen{height:420px;overflow:auto;position:relative}
+  .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
+    background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
+  .notes h1{font-size:17px;margin:0 0 10px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{margin-bottom:9px}
+  .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .sticky-note{margin-top:12px;padding:10px 12px;border-left:3px solid #b3261e;background:#fdf0ef;border-radius:8px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="pane">
+    <div class="pane-cap">Açık tema · 360 px</div>
+    <div class="screen">
+      <header class="topbar" style="height:auto;min-height:54px;padding:8px 12px">
+        <span class="brand"><img class="brand-logo" src="../icons/icon-192.png" alt="" width="30" height="30"><strong>İlaç Takip</strong></span>
+      </header>
+      <div class="chips-row">
+        <button type="button" class="icon-button" aria-label="Menüyü aç">☰</button>
+        <button type="button" class="icon-button home-button" aria-label="Ana ekran — filtreleri sıfırla">
+          <svg class="menu-ico-svg" aria-hidden="true"><use href="#i-home"/></svg>
+        </button>
+        <div class="filter-chips" role="group" aria-label="Durum filtresi">
+          <button type="button" class="filter-chip active" aria-pressed="true">Tümü</button>
+          <button type="button" class="filter-chip" aria-pressed="false">Acil (≤3 gün)</button>
+          <button type="button" class="filter-chip" aria-pressed="false">Yakın (≤7 gün)</button>
+          <button type="button" class="filter-chip" aria-pressed="false">Süresi geçen</button>
+        </div>
+        <label class="search-wrap chips-search"><input type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara"></label>
+        <label class="sort-control chips-sort"><select aria-label="Sıralama"><option>Mevcut doz bitiş tarihi</option></select></label>
+      </div>
+      <section class="sort-bar">
+        <label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
+        <div class="selection-bar hidden"></div>
+      </section>
+      <section class="medicine-list">
+        <article class="medicine-row" data-tone="warn">
+          <div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"></label>
+            <div class="medicine-title-line"><span class="medicine-title">CAVİT 360 MG.120 TABLET</span></div></div>
+        </article>
+        <article class="medicine-row" data-tone="ok">
+          <div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"></label>
+            <div class="medicine-title-line"><span class="medicine-title">LUNA 100 MG</span></div></div>
+        </article>
+      </section>
+    </div>
+  </div>
+
+  <div class="pane dark">
+    <div class="pane-cap">Koyu tema · 360 px</div>
+    <div class="screen" data-theme-preview="dark">
+      <header class="topbar" style="height:auto;min-height:54px;padding:8px 12px;background:#12161a;color:#e6e9ec">
+        <span class="brand"><img class="brand-logo" src="../icons/icon-192.png" alt="" width="30" height="30"><strong>İlaç Takip</strong></span>
+      </header>
+      <div class="chips-row">
+        <button type="button" class="icon-button" aria-label="Menüyü aç" style="background:#252c34;border-color:#39424c;color:#e6e9ec">☰</button>
+        <button type="button" class="icon-button home-button" aria-label="Ana ekran — filtreleri sıfırla" style="background:#252c34;border-color:#39424c;color:#e6e9ec">
+          <svg class="menu-ico-svg" aria-hidden="true"><use href="#i-home"/></svg>
+        </button>
+        <div class="filter-chips" role="group">
+          <button type="button" class="filter-chip active" style="background:#2f9c7a;border-color:#2f9c7a;color:#08120e">Tümü</button>
+          <button type="button" class="filter-chip" style="background:#252c34;border-color:#39424c;color:#e6e9ec">Acil (≤3 gün)</button>
+          <button type="button" class="filter-chip" style="background:#252c34;border-color:#39424c;color:#e6e9ec">Yakın (≤7 gün)</button>
+          <button type="button" class="filter-chip" style="background:#252c34;border-color:#39424c;color:#e6e9ec">Süresi geçen</button>
+        </div>
+        <label class="search-wrap chips-search"><input type="search" placeholder="İlaç ara" aria-label="İlaçlera ara" style="background:#252c34;border-color:#39424c;color:#e6e9ec"></label>
+        <label class="sort-control chips-sort"><select style="background:#252c34;border-color:#39424c;color:#e6e9ec"><option>Mevcut doz bitiş tarihi</option></select></label>
+      </div>
+      <section class="sort-bar">
+        <label class="select-all-wrap"><input type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
+      </section>
+      <section class="medicine-list">
+        <article class="medicine-row" data-tone="warn" style="background:#1b2027;border-color:#2c333b;color:#e6e9ec">
+          <div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"></label>
+            <div class="medicine-title-line"><span class="medicine-title">CAVİT 360 MG.120 TABLET</span></div></div>
+        </article>
+      </section>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>Tur 19 — ne değişti?</h1>
+    <ol>
+      <li><b>Üst bölge artık yapışkan değil.</b> Kaydırınca ☰ + çipler + arama listeyle birlikte yukarı gider; kartlar
+          çubuğun arkasında “kesik” görünmez (<code>.chips-row{position:static}</code>).</li>
+      <li><b>Filtre çipleri ekrana sığar.</b> Çipler tek satıra sığmazsa alt satıra iner
+          (<code>flex-wrap:wrap</code>), satır yatay kaymaz; sayfada <code>overflow-x:hidden</code> var.</li>
+      <li><b>Ana ekran düğmesi</b> ☰ düğmesinin sağında: arama, filtre, sıralama, arşiv görünümü ve seçimleri sıfırlar,
+          listeyi başa alır.</li>
+      <li><b>Dokunma halkası kalktı.</b> Android’in varsayılan tap-highlight’ı kapatıldı
+          (<code>-webkit-tap-highlight-color:transparent</code>); klavye odağı <code>:focus-visible</code> ile korunur.</li>
+      <li><b>Tümünü seç kutusu hizalandı.</b> Liste 12 px + kart 18 px = 30 px; kutu artık kart içindeki tiklerle aynı
+          sütunda (<code>.sort-bar{padding:6px 12px}</code> + <code>.select-all-wrap{padding-left:19px}</code>).</li>
+      <li><b>Stok düşümü ve iletişim:</b> düşüm gün sonu yerine <i>ilacın ilk hatırlatıcı saatinde</i> (yoksa Ayarlar’daki
+          saat, varsayılan 09:00); iletişimde e-posta yerine GitHub sorun sayfası.</li>
+    </ol>
+    <div class="sticky-note"><b>Not:</b> Aynı sayfadaki iki panel gerçek <code>styles.css</code>’i kullanır.
+      Bu ortamda tarayıcı olmadığı için görsel doğrulama sizde — bir şey ters görünürse söyleyin.</div>
+  </div>
+</div>
+
+<!-- Simge sprite'ı (yalnız ev simgesi) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.6 12 3.4l9 7.2"/><path d="M5.6 9.6V20.6h12.8V9.6"/><path d="M10 20.6v-5.6h4v5.6"/></symbol>
+</svg>
+</body>
+</html>

@@ -335,7 +335,7 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("koyu: kompakt liste yüzeyi", /:root\[data-theme="dark"\]\[data-list-view="compact"\] \.medicine-list\{background:#1b2027;border-color:#2c333b\}/.test(css), true);
   check("koyu: halka içi yüzey", /:root\[data-theme="dark"\]\[data-list-view="compact"\] \.days-ring::after\{background:#1b2027\}/.test(css), true);
   check("koyu: geçmiş halkası içi", /:root\[data-theme="dark"\] \.history-ring::after\{background:#1b2027\}/.test(css), true);
-  check("koyu: yapışkan çip satırı", /:root\[data-theme="dark"\] \.chips-row\{background:rgba\(18,22,26,\.94\);border-bottom-color:#2c333b\}/.test(css), true);
+  check("koyu: çip satırı zemini", /:root\[data-theme="dark"\] \.chips-row\{background:#12161a;border-bottom-color:#2c333b\}/.test(css), true);
   check("koyu: uyum halkası tonları", /:root\[data-theme="dark"\] \.history-card\[data-tone="zayif"\] \.history-ring\{--ring:#ff6b5e\}/.test(css), true);
 
   // Tur 13: hatırlatıcı formu koyu temada da kart dilini korur.

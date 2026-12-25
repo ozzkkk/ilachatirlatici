@@ -29,14 +29,30 @@ const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id
 // Tur 8: üst çubukta yalnızca ad kaldı; arama + sıralama çipler satırının en sağında.
 check("üst çubukta yalnızca ad var", headerIds, ["brand"]);
 check("çipler satırı sırası", [...$("chipsRow").children].map(node => node.id || node.className),
-  ["openMenu", "filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
+  ["openMenu", "homeButton", "filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
 check("arama ve sıralama çiplerin sağında", [...$("chipsRow").children].indexOf($("searchInput").closest("label")),
   [...$("chipsRow").children].length - 2);
 check("çipler satırında üç filtre öğesi birlikte", $("chipsRow").querySelectorAll(".filter-chip").length, 4);
 check("uygulama adı en solda", doc.querySelector(".topbar").firstElementChild.classList.contains("brand"), true);
 check("menü düğmesi alt satırda", [doc.querySelector(".topbar #openMenu"), $("openMenu").parentElement.id], [null, "chipsRow"]);
-check("menü düğmesi Tümü çipinin solunda", [...$("chipsRow").children].map(node => node.id).filter(Boolean), ["openMenu", "filterChips"]);
+check("menü düğmesi Tümü çipinin solunda", [...$("chipsRow").children].map(node => node.id).filter(Boolean), ["openMenu", "homeButton", "filterChips"]);
+check("ana ekran düğmesi menünün sağında", [$("homeButton").previousElementSibling.id, $("homeButton").getAttribute("aria-label")], ["openMenu", "Ana ekran — filtreleri sıfırla"]);
 check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
+
+// --- 1b) Ana ekran düğmesi: arama, filtre, sıralama ve arşiv sıfırlanır --
+$("searchInput").value = "majezik";
+$("searchInput").dispatchEvent(new app.window.Event("input", { bubbles: true }));
+check("arama daralttı", doc.querySelectorAll("#medicineList .medicine-row").length, 1);
+click([...doc.querySelectorAll("#filterChips .filter-chip")].find(chip => chip.dataset.filter === "urgent"));
+check("filtre çipi seçildi", $("filterChips").querySelector(".filter-chip.active").dataset.filter, "urgent");
+$("sortMedicines").value = "prescriptionDate";
+$("sortMedicines").dispatchEvent(new app.window.Event("change", { bubbles: true }));
+click($("homeButton"));
+check("ana ekran: arama temizlendi", $("searchInput").value, "");
+check("ana ekran: filtre Tümü", $("filterChips").querySelector(".filter-chip.active").dataset.filter, "all");
+check("ana ekran: sıralama varsayılan", $("sortMedicines").value, "actualEnd");
+check("ana ekran: tüm ilaçlar listelendi", doc.querySelectorAll("#medicineList .medicine-row").length, 2);
+check("ana ekran: durum bilgisi", /Ana ekran/.test(text("status")), true);
 check("logo ve uygulama adı", [Boolean(doc.querySelector(".brand .brand-logo")), doc.querySelector(".brand").textContent.replace(/\s+/g, " ").trim()], [true, "İlaç Takip"]);
 const version = (doc.querySelector('link[rel="manifest"]').getAttribute("href").match(/[?&]v=([^&]+)/) || [])[1];
 check("üst çubukta sürüm numarası yok", $("appVersion"), null);
@@ -61,7 +77,7 @@ check("kısayol açıklamaları", [...$("sideMenu").querySelectorAll(".menu-tile
   ["Alarm, tekrar ve saatler", "Uyum yüzdesi ve doz kayıtları", "Tema, kilit, bildirimler"]);
 check("menü bölüm başlıkları", [...$("sideMenu").querySelectorAll(".menu-section-title")].map(node => node.textContent),
   ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
-check("simge sprite'ı satır içinde", [$("sideMenu").querySelectorAll("svg use").length > 0, doc.querySelectorAll("svg.icon-sprite symbol").length], [true, 12]);
+check("simge sprite'ı satır içinde", [$("sideMenu").querySelectorAll("svg use").length > 0, doc.querySelectorAll("svg.icon-sprite symbol").length], [true, 13]);
 check("menü altı bilgi notu", /Veriler yalnızca bu cihazda saklanır/.test($("sideMenu").querySelector(".menu-foot-note").textContent), true);
 check("arşiv sayacı boşken gizli", [text("archiveCount"), $("archiveCount").classList.contains("hidden")], ["", true]);
 check("çekmece özeti: ilaç sayısı ve acil durumu", [text("menuSummary"), $("menuSummary").dataset.tone], ["2 ilaç takipte · acil yok", "ok"]);
@@ -191,9 +207,10 @@ check("arama temizlenince liste geri gelir", rows(), 2);
 click($("openMenu"));
 click($("contactSupport"));
 check("iletişim penceresi", [$("contactDialog").open, text("contactVersion")], [true, "v" + version]);
-const mailHref = $("contactMail").getAttribute("href") || "";
-check("e-posta bağlantısı", mailHref.startsWith("mailto:oelver@hotmail.com?subject="), true);
-check("e-posta gövdesi", decodeURIComponent(mailHref).includes("v" + version + " hakkında"), true);
+// Tur 19: e-posta bağlantısı kaldırıldı; GitHub sorun sayfası birincil oldu.
+check("e-posta bağlantısı kaldırıldı", $("contactMail"), null);
+check("GitHub sorun sayfası birincil", $("contactIssues").classList.contains("primary"), true);
+check("gizlilik politikası ikincil", $("contactPrivacy").classList.contains("secondary"), true);
 check("sorun bildirme bağlantısı", $("contactIssues").getAttribute("href"), "https://github.com/ozzkkk/ilachatirlatici/issues/new");
 check("iletişim bağlantıları yeni sekmede", $("contactIssues").getAttribute("target"), "_blank");
 $("contactDialog").close();
@@ -222,8 +239,9 @@ check("arama ve sıralama sağa yaslı", /\.chips-row \.chips-search\{[^}]*margi
 check("çipler satırı kaydırınca taşmaz", /\.chips-row\{[^}]*flex-wrap:wrap/.test(rowCss), true);
 check("çipler satırı menü düğmesiyle hizalı", /\.chips-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
-check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:6px 18px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);
-check("tümünü seç kutusu satır tikleriyle aynı sütunda", /\.sort-bar \.select-all-wrap\{[^}]*justify-content:flex-start;width:40px/.test(rowCss)
+// Tur 19: kutu, kart içindeki tiklerle aynı sütuna oturur (liste 12px + kart 18px = 30px).
+check("tümünü seç satır hizasında (12px + 19px iç boşluk)", /\.sort-bar\{[^}]*padding:6px 12px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);
+check("tümünü seç kutusu satır tikleriyle aynı sütunda", /\.sort-bar \.select-all-wrap\{[^}]*padding:0 0 0 19px/.test(rowCss)
   && /\.select-all-wrap input,\.medicine-select input\{[^}]*margin:0/.test(rowCss)
   && /\.medicine-select\{[^}]*width:17px/.test(rowCss), true);
 const sortSelect = $("sortMedicines");

@@ -215,10 +215,12 @@ const buildLog = (entries) => Object.fromEntries(entries);
   app.close();
 
   // --- 11) Stok: "Aldım" stoktan düşer ----------------------------------
+  // Tur 19: stok düşümü artık hatırlatıcı saatinde (08:00) yapılıyor; bu blok
+  // "Aldım" davranışını ölçtüğü için hatırlatıcı 21:00'e alınır (günlük düşüm henüz olmadı).
   app = createApp({
     when: [2026, 12, 24, 12, 0],
     records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
-    storage: { [REMINDER_STORE]: [reminder()] },
+    storage: { [REMINDER_STORE]: [reminder({ time: "21:00" })] },
     stub: quiet
   });
   await tick();
@@ -241,14 +243,15 @@ const buildLog = (entries) => Object.fromEntries(entries);
   app.close();
 
   // --- 12) Günlük düşüm, işaretlenen dozu tekrar düşmez ------------------
+  // Tur 19: düşüm 09:00'da (varsayılan) yapılır; dünün işareti bugüne taşınır.
   app = createApp({
-    when: [2026, 12, 24, 23, 59],
-    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-23", stockDoses: { "2026-12-23": 2 } })],
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-24", stockDoses: { "2026-12-24": 2 } })],
     stub: quiet
   });
   await tick();
   check("işaretlenen doz günlük düşümde sayılmaz", app.saved()[0].stock, 10);
-  check("eski doz sayaçları temizlendi", Object.keys(app.saved()[0].stockDoses || {}), ["2026-12-23"]);
+  check("eski doz sayaçları temizlendi", Object.keys(app.saved()[0].stockDoses || {}), ["2026-12-24"]);
   app.close();
 
   // --- 13) Hızlı stok ekleme ve stokta kalmayan uyarısı ------------------
@@ -303,7 +306,8 @@ const buildLog = (entries) => Object.fromEntries(entries);
   app = createApp({
     when: [2026, 12, 24, 12, 0],
     records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
-    storage: { [REMINDER_STORE]: [reminder()] },
+    // Tur 19: hatırlatıcı 21:00 → 12:00'de günlük düşüm olmadı, "ekstra doz" etkisi ölçülür.
+    storage: { [REMINDER_STORE]: [reminder({ time: "21:00" })] },
     stub: quiet
   });
   await tick();

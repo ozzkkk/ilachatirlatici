@@ -101,7 +101,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(16px \* var\(--text-scale\)\)\}/.test(css),
     /:root\[data-list-view="compact"\] \.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)], [true, true]);
   check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
-  check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*width:40px/.test(css)
+  check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*padding:0 0 0 19px/.test(css)
     && /\.medicine-select\{[^}]*width:17px/.test(css), true);
 
   // --- 3) Çizilen satırların yapısı (görsel regresyon yerine) -------------
@@ -161,8 +161,10 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   app.close();
 
   // --- 5b) Görsel dil: kart listesi, durum şeridi, stok çubuğu ------------
+  // Tur 19: stok düşümü artık 09:00'da; görsel testler saatten ÖNCE kurulur ki
+  // kart/stok çubuğu beklentileri düşümden etkilenmesin.
   const visualApp = createApp({
-    when: [2026, 12, 24, 12, 0],
+    when: [2026, 12, 24, 8, 30],
     records: [
       medicine({ id: "v1", name: "MYFORTIC 360 MG.120 TABLET", stock: 2, dailyUse: 2 }),
       medicine({ id: "v2", name: "Majezik 100 mg", stock: 10, dailyUse: 2 })
@@ -217,7 +219,11 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{display:grid\}/.test(css), true);
   check("kompakt görünüm tek kart listesi", /:root\[data-list-view="compact"\] \.medicine-list\{display:block/.test(css), true);
   check("kompakt görünümde rozet yerine halka", /:root\[data-list-view="compact"\] \.medicine-badge\{display:none\}/.test(css), true);
-  check("üst bölge yapışkan çipler", /\.chips-row\{position:sticky/.test(css), true);
+  // Tur 19: çipler satırı kaydırınca yukarı gider; kartlar çubuğun arkasında kesilmez.
+  check("üst bölge yapışkan değil", [/\.chips-row\{position:static/.test(css), /\.chips-row\{position:sticky/.test(css)], [true, false]);
+  check("sayfa yatayda kaymaz", /html\{overflow-x:hidden\}/.test(css) && /body\{overflow-x:hidden\}/.test(css), true);
+  check("dokunma halkası kapatıldı", /-webkit-tap-highlight-color:transparent/.test(css), true);
+  check("odak halkası yalnız klavyede", /button:focus:not\(:focus-visible\)/.test(css), true);
   check("arama odağında halka", /\.search-wrap:focus-within input\{border-color:#16845d/.test(css), true);
   check("çekmece ve menü köşe/gölge tutarlı", [/\.add-menu\{border-radius:14px/.test(css), /\.side-menu\{width:min\(80vw,300px\);border-radius:0 16px 16px 0/.test(css)], [true, true]);
   check("kompakt görünüm koyu tema desteği", /:root\[data-theme="dark"\] \.days-ring small\{color:#9aa4ae\}/.test(css), true);
@@ -245,7 +251,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
   check("çekmecede kapat düğmesi", /id="closeMenu"[^>]*aria-label="Menüyü kapat"/.test(navHtml), true);
   check("çekmece simgeleri sprite'tan", [(html.match(/<symbol id="i-[a-z]+"/g) || []).length,
-    (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 11], [12, true]);
+    (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 11], [13, true]);
   check("çekmece özeti ve alt not", [/id="menuSummary"/.test(navHtml), /menu-foot-note/.test(navHtml)], [true, true]);
   check("çekmece arşiv sayacı", [/id="archiveViewLabel"/.test(navHtml), /id="archiveCount" class="menu-count"/.test(navHtml)], [true, true]);
   check("çekmece kart ve satır CSS", [/\.side-menu\{width:min\(86vw,330px\)/.test(css),

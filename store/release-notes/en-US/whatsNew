@@ -1,6 +1,7 @@
-• New reminder form: sections, live summary, quick time presets
-• New drawer: shortcuts, backup, archive counter
-• Compact list with days-left ring (Settings → List view)
-• Adherence rings on history, sticky filter chips
-• Stronger photo search: Bing source, add-from-link
-• Privacy policy available in-app
+• Daily stock is now deducted at each medicine's reminder time (Settings → Stock deduction)
+• The top area scrolls with the list; cards no longer peek behind it
+• Filter chips wrap to fit the screen; the page no longer pans sideways
+• New home button next to ☰: resets search, filters and sorting
+• Removed the tap-highlight ring
+• “Select all” checkbox aligned with row checkboxes
+• Contact now opens the GitHub issues page instead of e-mail

@@ -69,11 +69,33 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
   resetCalls([{ id: 42 }]);
   app.document.getElementById("applySettings").click();
   await tick();
-  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 0.9, webImages: true, theme: "system", lockEnabled: false, lockPin: "", lockMinutes: 5, weeklySummary: true, listView: "card", bioId: "" });
+  check("ayarlar kaydedildi", daysOf(app), { notificationsEnabled: true, daysBefore: 7, dateSource: "prescribed", sound: false, vibrate: true, textScale: 0.9, webImages: true, theme: "system", lockEnabled: false, lockPin: "", lockMinutes: 5, weeklySummary: true, listView: "card", bioId: "", stockTimeMode: "dose", stockTime: "09:00" });
+
   check("eski zamanlama iptal edildi", calls.cancelled, [{ id: 42 }]);
   check("yeni bildirim: reçete tarihi - 7 gün", at(doses()[0]), [2027, 1, 3, 9]);
   check("ses kapalı → silent", doses()[0].silent, true);
   check("kaydet sonrası durum metni", /Bildirim ayarları kaydedildi/.test(app.statusText()), true);
+
+  // --- Tur 19: stok düşüm saati ayarı -----------------------------------
+  const mode = app.document.getElementById("settingStockMode");
+  const clock = app.document.getElementById("settingStockTime");
+  check("stok düşümü varsayılan doz saati", [mode.value, clock.value], ["dose", "09:00"]);
+  check("stok açıklaması moda göre", /Doz saatinde/.test(app.document.getElementById("settingStockHint").textContent), true);
+  mode.value = "fixed";
+  mode.dispatchEvent(new app.window.Event("change", { bubbles: true }));
+  clock.value = "21:15";
+  clock.dispatchEvent(new app.window.Event("input", { bubbles: true }));
+  check("sabit saat açıklaması", /Belirli saat: tüm ilaçların günlük dozu her gün 21:15/.test(app.document.getElementById("settingStockHint").textContent), true);
+  app.document.getElementById("applySettings").click();
+  await tick();
+  check("stok modu kaydedildi", [daysOf(app).stockTimeMode, daysOf(app).stockTime], ["fixed", "21:15"]);
+  // Geçersiz saat kaydedilmez, eski değer korunur.
+  app.document.getElementById("openSettings").click();
+  await tick();
+  app.document.getElementById("settingStockTime").value = "25:99";
+  app.document.getElementById("applySettings").click();
+  await tick();
+  check("geçersiz saat korunur", daysOf(app).stockTime, "21:15");
 
   // --- 3) Sınır dışı gün değeri 30'a kırpılır --------------------------------
   app.document.getElementById("openSettings").click();
