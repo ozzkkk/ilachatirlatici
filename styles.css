@@ -280,21 +280,20 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .review-actions .link-button.primary{background:#176b52;border-color:#176b52;color:#fff}
 
 /* ---- Sırala çubuğu (üst çubuğun hemen altında) --------------------------- */
-.sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:12px;
-  min-height:56px;padding:8px 12px;background:#fff;border-bottom:1px solid #e3e5e8;
-  box-shadow:0 1px 3px #0000000d}
-.sort-bar .sort-control{margin:0;gap:8px;font-size:14px;color:#3d444b}
-.sort-bar .sort-control select{max-width:190px}
-.sort-bar h1{flex:1 1 auto;min-width:0;margin:0;font-size:18px;font-weight:700;color:#2c3238;
-  text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 24px;display:flex;
-  align-items:center;justify-content:flex-end;margin:0;padding:0;cursor:pointer}
-.sort-bar .select-all-wrap input{width:20px;height:20px}
+.sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;min-height:56px;padding:8px 18px;
+  background:#fff;border-bottom:1px solid #e3e5e8;box-shadow:0 1px 3px #0000000d}
+/* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı hizada (18px) durur. */
+.sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 auto;display:flex;
+  align-items:center;margin:0;padding:0;cursor:pointer}
+.sort-bar .select-all-wrap input{width:17px;height:17px;margin:0}
+/* Sıralama kutusu en sağda; etiket metni yok. */
+.sort-bar .sort-control{margin:0 0 0 auto;gap:0;font-size:14px;color:#3d444b}
+.sort-bar .sort-control select{max-width:min(230px,60vw)}
 @media(max-width:560px){
-  .sort-bar{gap:9px;padding:8px 10px}
+  .sort-bar{padding:8px 18px}
   .sort-bar .sort-control{font-size:13px}
-  .sort-bar .sort-control select{max-width:136px;padding:8px 22px 8px 8px;font-size:13px}
-  .sort-bar h1{display:none}
+  .sort-bar .sort-control select{max-width:min(170px,58vw);padding:8px 24px 8px 10px;font-size:13px}
 }
 /* ---- Satırlarda sağdaki fotoğraf alanı ---------------------------------- */
 .medicine-title-line{align-items:stretch;gap:12px}
