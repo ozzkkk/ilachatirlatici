@@ -192,6 +192,16 @@ check("fotoğraf alanı ad alanının yanında sabit duruyor",
   [firstRow.querySelector(".medicine-title-line").children.length,
    firstRow.querySelector(".medicine-title-line").lastElementChild.classList.contains("medicine-thumb")], [2, true]);
 check("fotoğraf alanı esnemiyor", /\.medicine-thumb\{[^}]*flex:0 0 auto/.test(rowCss), true);
+const rowTitle = firstRow.querySelector(".medicine-title");
+check("satırda \u201cİlaç Adı\u201d etiketi yok", rowTitle.textContent.includes("İlaç Adı"), false);
+check("satır başlığı yalnızca ilaç adı", rowTitle.textContent.trim(), "Parol 500 mg");
+check("erişilebilir ad korunuyor", rowTitle.getAttribute("aria-label"), "Parol 500 mg ayrıntıları");
+check("seçim kutusu ad ile aynı hizada", [
+  /\.medicine-select\{[^}]*height:var\(--thumb-size\)/.test(rowCss),
+  /\.medicine-select\{[^}]*padding-top:0/.test(rowCss),
+  /\.medicine-select\{[^}]*align-items:center/.test(rowCss)
+], [true, true, true]);
+check("fotoğraf ve kutu için ortak yükseklik", [/:root\{--thumb-size:64px\}/.test(rowCss), /\.medicine-thumb\{width:var\(--thumb-size\);height:var\(--thumb-size\)\}/.test(rowCss)], [true, true]);
 const metaLines = [...firstRow.querySelectorAll(".medicine-meta")].map(node => node.textContent.split("　")[0].trim());
 check("beş bilgi satırı", metaLines,
   ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
