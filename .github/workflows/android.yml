@@ -78,7 +78,8 @@ jobs:
               wait_seconds=$((wait_seconds * 2))
             fi
           done
-          echo "::error::APK $ATTEMPTS denemede derlenemedi."
+          FIRST_ERROR=$(grep -m1 -A 6 "What went wrong" ../gradle-build.log | tr "\n" " " | tr -s " " | cut -c1-900)
+          echo "::error::APK $ATTEMPTS denemede derlenemedi. ${FIRST_ERROR:-Gradle hatası (günlük ekte).}"
           exit 1
       - name: Gradle özeti (hata durumunda)
         if: failure()
@@ -90,6 +91,14 @@ jobs:
             grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Hata günlüğünü yükle
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: ilac-takip-debug-apk
