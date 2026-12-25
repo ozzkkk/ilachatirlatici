@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.22">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.22">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.23">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.22" defer></script>
+  <script src="./app.js?v=2026.12.25.23" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -39,6 +39,7 @@
     <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16V8Z"/><path d="M3 8l9 4.5L21 8"/><path d="M12 12.5V20.5"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7 12 13l8.5-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.6 12 3.4l9 7.2"/><path d="M5.6 9.6V20.6h12.8V9.6"/><path d="M10 20.6v-5.6h4v5.6"/></symbol>
   </svg>
   <nav id="sideMenu" class="side-menu hidden" aria-label="Uygulama menüsü">
     <div class="side-menu-head">
@@ -130,6 +131,7 @@
     </section>
     <div id="chipsRow" class="chips-row">
       <button id="openMenu" type="button" class="icon-button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
+      <button id="homeButton" type="button" class="icon-button home-button" aria-label="Ana ekran — filtreleri sıfırla" title="Ana ekran: filtreleri sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
       <div id="filterChips" class="filter-chips" role="group" aria-label="Durum filtresi">
         <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Tümü</button>
         <button type="button" class="filter-chip" data-filter="urgent" aria-pressed="false">Acil (≤3 gün)</button>
@@ -234,11 +236,10 @@
   </dialog>
   <dialog id="contactDialog" aria-labelledby="contactTitle">
     <h2 id="contactTitle">İletişim</h2>
-    <p class="hint">Sürüm <span id="contactVersion"></span> · Sorun, öneri ve geri bildiriminizi yazabilirsiniz.</p>
+    <p class="hint">Sürüm <span id="contactVersion"></span> · Sorun ve önerilerinizi GitHub'da açabilirsiniz; yeni kayıt için GitHub hesabı gerekir.</p>
     <div class="review-actions">
-      <a id="contactMail" class="primary link-button" href="mailto:">E-posta yaz</a>
+      <a id="contactIssues" class="primary link-button" href="https://github.com/ozzkkk/ilachatirlatici/issues/new" target="_blank" rel="noopener">GitHub'da sorun bildir</a>
       <a id="contactPrivacy" class="secondary link-button" href="./privacy.html" target="_blank" rel="noopener">Gizlilik politikası</a>
-      <a id="contactIssues" class="secondary link-button" href="https://github.com/ozzkkk/ilachatirlatici/issues/new" target="_blank" rel="noopener">GitHub'da sorun bildir</a>
       <button id="contactClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
@@ -414,6 +415,16 @@
     </div>
     <p id="biometricState" class="hint"></p>
     <label class="switch-row"><input id="settingWeekly" type="checkbox"> Pazartesi haftalık uyum özeti bildirimi</label>
+    <hr class="menu-separator" role="separator">
+    <p class="menu-section-title">Stok düşümü</p>
+    <div class="settings-grid">
+      <label>Ne zaman düşsün<select id="settingStockMode">
+        <option value="dose">Doz saatinde (hatırlatıcı)</option>
+        <option value="fixed">Belirli saat</option>
+      </select></label>
+      <label>Belirli saat<input id="settingStockTime" type="time" value="09:00"></label>
+    </div>
+    <p id="settingStockHint" class="hint">Doz saatinde: ilacın ilk hatırlatıcı saati kullanılır, hatırlatıcı yoksa yukarıdaki saat. Günlük doz günde bir kez, o saatte stoktan düşer.</p>
     <p id="settingsSummary" class="hint"></p>
     <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
     <div class="review-actions">

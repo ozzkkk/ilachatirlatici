@@ -8,8 +8,17 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
 const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system",
-  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:"", listView:"card"};
+  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:"", listView:"card",
+  // Stok düşümü: "dose" → ilacın ilk hatırlatıcı saati (yoksa stockTime), "fixed" → yalnızca stockTime.
+  stockTimeMode:"dose", stockTime:"09:00"};
 const LIST_VIEW_OPTIONS = ["card", "compact"];
+const STOCK_TIME_MODES = ["dose", "fixed"];
+const CLOCK_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const DEFAULT_STOCK_MINUTES = 9 * 60; // 09:00 — hatırlatıcı ve özel saat yoksa kullanılır
+function clockMinutes(value, fallback = DEFAULT_STOCK_MINUTES) {
+  const match = CLOCK_PATTERN.exec(String(value == null ? "" : value).trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : fallback;
+}
 const THEME_OPTIONS = ["system", "light", "dark"];
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
@@ -35,7 +44,9 @@ function normalizeSettings(raw) {
     weeklySummary: flag(value.weeklySummary, DEFAULT_SETTINGS.weeklySummary),
     listView: LIST_VIEW_OPTIONS.includes(value.listView) ? value.listView : DEFAULT_SETTINGS.listView,
     // WebAuthn kimlik kimliği (base64url); yalnız cihazda saklanır.
-    bioId: typeof value.bioId === "string" ? value.bioId.slice(0, 400) : DEFAULT_SETTINGS.bioId
+    bioId: typeof value.bioId === "string" ? value.bioId.slice(0, 400) : DEFAULT_SETTINGS.bioId,
+    stockTimeMode: STOCK_TIME_MODES.includes(value.stockTimeMode) ? value.stockTimeMode : DEFAULT_SETTINGS.stockTimeMode,
+    stockTime: CLOCK_PATTERN.test(String(value.stockTime || "")) ? String(value.stockTime) : DEFAULT_SETTINGS.stockTime
   };
 }
 function readSettings() {
@@ -264,7 +275,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.22";
+const APP_BUILD = "2026.12.25.23";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -600,26 +611,52 @@ function addDaysToKey(key, days) {
   d.setDate(d.getDate()+days);
   return dateKeyFrom(d);
 }
-// Stok düşümü günde en fazla bir kez uygulanır.
-// stockUpdatedAt "stok bakiyesinin hangi güne kadar sayıldığını" tutar; gün sonu (23:59 ve
-// sonrası) o günün dozu da düşülüp işaret bir sonraki güne taşınır. Böylece aynı gün içinde
-// tekrar tekrar tetiklenen kontrol (zamanlayıcı, focus, visibilitychange) stoğu ikinci kez
-// azaltmaz; bu yüzden işaret geçmişte değil, sayılan günün ertesi olarak yazılır.
+// Stok düşümü günde en fazla bir kez uygulanır ve artık gün sonunu (23:59) beklemez:
+// her ilacın kendi "düşüm saati" vardır. Varsayılan mod "dose" → ilacın ilk etkin
+// hatırlatıcı saati; hatırlatıcı yoksa (veya mod "fixed" ise) ayarlardaki saat kullanılır.
+// stockUpdatedAt "sayımın kaldığı günü" (sınır) tutar: saat geçtiyse sınır ertesi güne
+// taşınır, böylece aynı gün içinde tekrar tetiklenen kontroller stoğu ikinci kez azaltmaz.
+function stockThresholdMinutes(m) {
+  const fallback = clockMinutes(settings.stockTime);
+  if (settings.stockTimeMode === "fixed") return fallback;
+  if (!m || !m.id) return fallback;
+  let earliest = Infinity;
+  for (const reminder of reminders) {
+    if (!reminder.enabled || reminder.kind !== "medicine" || reminder.medicineId !== m.id) continue;
+    const minutes = clockMinutes(reminder.time, NaN);
+    if (Number.isFinite(minutes)) earliest = Math.min(earliest, minutes);
+  }
+  return Number.isFinite(earliest) ? earliest : fallback;
+}
+// Saat sınırı geçtiyse bugün sayılmış olur: sınır ertesi gün, geçmediyse bugündür.
+function stockBoundaryKey(m, now = new Date()) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return addDaysToKey(todayKey(), minutes >= stockThresholdMinutes(m) ? 1 : 0);
+}
 function reconcileStock() {
-  const now=new Date(),today=todayKey(),endOfDay=now.getHours()*60+now.getMinutes()>=1439;
+  const now=new Date(),minutesNow=now.getHours()*60+now.getMinutes();
   let changed=false;
   medicines=medicines.map(m=>{
     const daily=Number(m.dailyUse)||0,stock=Number(m.stock)||0;
-    if(daily<=0||stock<=0)return m;
-    const lastKey=parseDateValue(m.stockUpdatedAt)?dateKeyFrom(parseDateValue(m.stockUpdatedAt)):today;
-    let elapsed=dayDiff(lastKey,today);
-    // Negatif fark: bu gün zaten sayılmış (işaret ileri taşınmış) — tekrar düşme.
-    if(elapsed<0)return m;
-    if(elapsed===0) {
-      // Gün henüz bitmediyse bugünün dozu düşülmez; 23:59'dan sonra düşülür ve gün kapatılır.
-      if(!endOfDay)return m;
-      elapsed=1;
+    // Sayılacak doz yoksa ya da stok bittiyse işaret ileri taşınır: stok sonradan
+    // eklendiğinde geçmiş günler topluca düşülmez.
+    if(daily<=0||stock<=0){
+      const boundary=addDaysToKey(todayKey(), minutesNow>=stockThresholdMinutes(m)?1:0);
+      const parsedEmpty=parseDateValue(m.stockUpdatedAt);
+      if(!parsedEmpty||dateKeyFrom(parsedEmpty)!==boundary){changed=true;return {...m,stockUpdatedAt:boundary};}
+      return m;
     }
+    const parsed=parseDateValue(m.stockUpdatedAt);
+    const boundary=addDaysToKey(todayKey(),minutesNow>=stockThresholdMinutes(m)?1:0);
+    if(!parsed) {
+      // Tarihi olmayan kayıt bugünden itibaren sayılır (geçmiş için toplu düşüm yapılmaz).
+      changed=true;
+      return {...m,stockUpdatedAt:boundary};
+    }
+    const lastKey=dateKeyFrom(parsed);
+    const elapsed=dayDiff(lastKey,boundary);
+    // Negatif/sıfır fark: bu gün zaten sayılmış (işaret ileri taşınmış) — tekrar düşme.
+    if(elapsed<=0)return m;
     // "Aldım" ile işaretlenen dozlar stoktan anında düşülür; günlük düşümde yalnızca
     // eksik kalan dozlar sayılır (çift düşüm olmaz).
     const marked = stockDosesFor(m);
@@ -628,16 +665,34 @@ function reconcileStock() {
       const dayKey = addDaysToKey(lastKey, offset);
       deduct += Math.max(0, daily - (Number(marked[dayKey]) || 0));
     }
-    if (deduct <= 0) return {...m, stockDoses: pruneStockDoses(marked), stockUpdatedAt: addDaysToKey(lastKey, elapsed)};
+    if (deduct <= 0) {
+      // Düşülecek doz kalmadı (hepsi "Aldım" ile işaretli): yalnızca sayım işareti ilerler.
+      const advanced = addDaysToKey(lastKey, elapsed);
+      if (advanced === lastKey) return m;
+      changed = true;
+      return {...m, stockDoses: pruneStockDoses(marked), stockUpdatedAt: advanced};
+    }
     changed=true;
     return {...m,stock:Math.max(0,Number((stock-deduct).toFixed(4))),stockDoses:pruneStockDoses(marked),stockUpdatedAt:addDaysToKey(lastKey,elapsed)};
   });
   if(changed){try{localStorage.setItem(STORE,JSON.stringify(medicines));}catch(error){console.warn("Stok güncellenemedi:",error);}}
 }
+// Bir sonraki stok kontrolü, ilaçların düşüm saatlerinden en yakın olanına kurulur.
+function nextStockCheckDelay(now = new Date()) {
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const thresholds = medicines
+    .filter(m => !m.archived && Number(m.dailyUse) > 0 && Number(m.stock) > 0)
+    .map(stockThresholdMinutes);
+  const list = thresholds.length ? thresholds : [clockMinutes(settings.stockTime)];
+  let soonest = Infinity;
+  for (const value of list) if (value > minutesNow) soonest = Math.min(soonest, value);
+  if (!Number.isFinite(soonest)) soonest = Math.min(...list); // bugünkü saatler geçti → yarın
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(soonest / 60), soonest % 60, 0, 0);
+  if (target <= now) target.setDate(target.getDate() + 1);
+  return Math.max(1000, target - now);
+}
 function scheduleStockDeduction() {
-  const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,0,0);
-  if(now>=next)next.setDate(next.getDate()+1);
-  window.setTimeout(()=>{reconcileStock();render();checkMedicineAlerts();scheduleStockDeduction();},Math.max(1000,next-now));
+  window.setTimeout(()=>{reconcileStock();render();checkMedicineAlerts();scheduleStockDeduction();},nextStockCheckDelay());
 }
 // ---- Stok hareketleri ---------------------------------------------------
 // stockDoses: {"YYYY-MM-DD": n} — o gün "Aldım" ile stoktan düşülen doz sayısı.
@@ -675,7 +730,7 @@ function deductDoseFromStock(medicineId, at) {
     ...m,
     stock: nextStock,
     stockDoses: pruneStockDoses(doses),
-    stockUpdatedAt: m.stockUpdatedAt || todayKey()
+    stockUpdatedAt: m.stockUpdatedAt || stockBoundaryKey(m)
   };
   try { localStorage.setItem(STORE, JSON.stringify(medicines)); }
   catch (error) { console.warn("Stok güncellenemedi:", error); }
@@ -703,7 +758,7 @@ function adjustStock(medicineId, delta) {
   if (index < 0) return null;
   const m = medicines[index];
   const stock = Math.max(0, Number(((Number(m.stock) || 0) + Number(delta || 0)).toFixed(4)));
-  medicines[index] = {...m, stock, stockUpdatedAt: m.stockUpdatedAt || todayKey(), stockDoses: pruneStockDoses(stockDosesFor(m))};
+  medicines[index] = {...m, stock, stockUpdatedAt: stockBoundaryKey(m), stockDoses: pruneStockDoses(stockDosesFor(m))};
   save();
   return stock;
 }
@@ -2627,6 +2682,30 @@ for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
 }
 // Açılışta son seçilen filtre çiplere yansır.
 applyStatusFilterChips();
+// ---- Tur 19: ana ekran düğmesi -----------------------------------------
+// ☰ düğmesinin sağındaki ev simgesi: arama, filtre, sıralama ve arşiv görünümünü
+// sıfırlar; seçimleri temizler, menüleri kapatır ve listeyi başa alır.
+function goHomeScreen() {
+  searchQuery = "";
+  if ($("searchInput")) $("searchInput").value = "";
+  statusFilter = "all";
+  writeStoredChoice(FILTER_STORE, statusFilter);
+  applyStatusFilterChips();
+  sortKey = "actualEnd";
+  writeStoredChoice(SORT_STORE, sortKey);
+  if ($("sortMedicines")) $("sortMedicines").value = sortKey;
+  showingArchive = false;
+  selectedIds.clear();
+  if ($("selectAll")) $("selectAll").checked = false;
+  currentPage = 1;
+  setMenuOpen(false);
+  hideAddMenu();
+  render();
+  checkMedicineAlerts();
+  try { window.scrollTo({top: 0, behavior: "smooth"}); } catch (error) { window.scrollTo(0, 0); }
+  $("status").textContent = "Ana ekran: arama ve filtreler sıfırlandı.";
+}
+$("homeButton").addEventListener("click", goHomeScreen);
 $("todaySummaryOpen").addEventListener("click", openHistory);
 $("undoButton").addEventListener("click", () => {
   const action = undoAction;
@@ -2810,8 +2889,6 @@ function applyVersionLabels() {
     const node = $(id);
     if (node) node.textContent = label || "sürüm bilinmiyor";
   }
-  const mail = $("contactMail");
-  if (mail && typeof contactMailUrl === "function") mail.setAttribute("href", contactMailUrl());
 }
 function menuIsOpen() {
   const menu = $("sideMenu");
@@ -2932,15 +3009,10 @@ $("scanClose").addEventListener("click", () => { stopScanner(); $("scanDialog").
 $("scanManual").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); openMedicine(); });
 $("scanDialog").addEventListener("close", stopScanner);
 // ---- İletişim -----------------------------------------------------------
-// "E-posta yaz" bir bağlantıdır: mail uygulamasını hazır alıcı/konu/gövdeyle açar.
-const CONTACT_MAIL = "oelver@hotmail.com";
-function contactMailUrl() {
-  const subject = encodeURIComponent("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " hakkında");
-  const info = encodeURIComponent("\n\n---\nUygulama: İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "")
-    + "\nCihaz: " + (navigator.userAgent || ""));
-  return "mailto:" + CONTACT_MAIL + "?subject=" + subject + "&body=" + info;
-}
-$("contactMail").setAttribute("href", contactMailUrl());
+// E-posta yerine GitHub sorun sayfası kullanılır: kayıt, sürüm ve cihaz bilgisi
+// kullanıcı tarafından eklenir; uygulama hiçbir veri göndermez.
+const CONTACT_ISSUES_URL = "https://github.com/ozzkkk/ilachatirlatici/issues/new";
+if ($("contactIssues")) $("contactIssues").setAttribute("href", CONTACT_ISSUES_URL);
 $("contactSupport").addEventListener("click", () => {
   hideAddMenu();
   applyVersionLabels();
@@ -2979,9 +3051,9 @@ $("medicineForm").addEventListener("submit",event=>{
   const old=medicines.find(m=>m.id===editingId);
   if(old){
     const changed=Number(old.stock)!==data.stock||Number(old.dailyUse)!==data.dailyUse;
-    medicines=medicines.map(m=>m.id===editingId?{...m,...data,stockUpdatedAt:changed?todayKey():(m.stockUpdatedAt||todayKey())}:m);
+    medicines=medicines.map(m=>m.id===editingId?{...m,...data,stockUpdatedAt:changed?stockBoundaryKey(m):(m.stockUpdatedAt||stockBoundaryKey(m))}:m);
   } else {
-    medicines.push({id:uid(),...data,stockUpdatedAt:todayKey(),archived:false});
+    medicines.push({id:uid(),...data,stockUpdatedAt:stockBoundaryKey(null),archived:false});
     showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
   }
   save();$("medicineDialog").close();form.reset();editingId=null;
@@ -3072,7 +3144,7 @@ $("saveReview").addEventListener("click",()=>{
     for(const [label,value] of [["Reçete tarihi",m.prescriptionDate],["Doz bitiş tarihi",m.prescribedEndDate]])if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. OCR satırlarını kontrol edin.";return;}
     if(!Number.isFinite(Number(m.stock))||Number(m.stock)<0||!Number.isFinite(Number(m.dailyUse))||Number(m.dailyUse)<0){$("status").textContent="Miktar alanlarında geçersiz değer var.";return;}
   }
-  valid.forEach(m=>medicines.push({id:uid(),name:String(m.name).trim(),prescriptionDate:String(m.prescriptionDate||"").trim(),prescribedEndDate:String(m.prescribedEndDate||"").trim(),stock:Number(m.stock)||0,dailyUse:Number(m.dailyUse)||0,stockUpdatedAt:todayKey(),archived:false}));
+  valid.forEach(m=>medicines.push({id:uid(),name:String(m.name).trim(),prescriptionDate:String(m.prescriptionDate||"").trim(),prescribedEndDate:String(m.prescribedEndDate||"").trim(),stock:Number(m.stock)||0,dailyUse:Number(m.dailyUse)||0,stockUpdatedAt:stockBoundaryKey(null),archived:false}));
   showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
   save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" yeni ilaç kaydedildi."+(pendingSkippedDuplicates? " "+pendingSkippedDuplicates+" tekrar kayıt atlandı.":"");
 });
@@ -4450,6 +4522,9 @@ function renderSettingsDialog() {
   if($("settingLockMinutes"))$("settingLockMinutes").value=String(settings.lockMinutes);
   if($("changePin"))$("changePin").textContent=settings.lockPin?"PIN değiştir":"PIN belirle";
   if($("settingWeekly"))$("settingWeekly").checked=settings.weeklySummary;
+  if($("settingStockMode"))$("settingStockMode").value=settings.stockTimeMode;
+  if($("settingStockTime"))$("settingStockTime").value=settings.stockTime;
+  updateStockSettingHint();
   updateBiometricUi();
   $("settingImages").checked=settings.webImages;
   enabled.checked=settings.notificationsEnabled;
@@ -4464,6 +4539,17 @@ function renderSettingsDialog() {
   $("settingsSummary").textContent=settings.notificationsEnabled
     ? "Şu an: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce; ses "+(settings.sound?"açık":"kapalı")+", titreşim "+(settings.vibrate?"açık":"kapalı")+"."
     : "Bildirimler kapalı: yalnızca uygulama içindeki uyarı paneli gösterilir.";
+}
+// Stok düşümü bölümünün açıklaması seçilen moda göre değişir.
+function updateStockSettingHint() {
+  const hint = $("settingStockHint");
+  if (!hint) return;
+  const mode = $("settingStockMode") ? $("settingStockMode").value : settings.stockTimeMode;
+  const time = $("settingStockTime") && $("settingStockTime").value ? $("settingStockTime").value : settings.stockTime;
+  hint.dataset.mode = mode;
+  hint.textContent = mode === "dose"
+    ? "Doz saatinde: her ilacın ilk etkin hatırlatıcı saati kullanılır; hatırlatıcısı olmayan ilaçlar için " + time + " geçerlidir."
+    : "Belirli saat: tüm ilaçların günlük dozu her gün " + time + " itibarıyla stoktan düşülür.";
 }
 async function sendTestNotification() {
   const title="İlaç Takip test bildirimi";
@@ -4531,6 +4617,8 @@ $("settingTheme").addEventListener("change", event => {
   applyTheme();
   $("status").textContent = "Tema: " + (settings.theme === "dark" ? "Koyu" : settings.theme === "light" ? "Açık" : "Sistem") + ".";
 });
+if ($("settingStockMode")) $("settingStockMode").addEventListener("change", updateStockSettingHint);
+if ($("settingStockTime")) $("settingStockTime").addEventListener("input", updateStockSettingHint);
 $("settingTextScale").addEventListener("change", event => {
   document.documentElement.style.setProperty("--text-scale", String(Number(event.target.value)||1));
 });
@@ -4550,9 +4638,14 @@ $("applySettings").addEventListener("click", () => {
     lockMinutes:Number($("settingLockMinutes").value),
     weeklySummary:$("settingWeekly").checked,
     listView:$("settingListView").value,
-    bioId:settings.bioId
+    bioId:settings.bioId,
+    stockTimeMode:$("settingStockMode") ? $("settingStockMode").value : settings.stockTimeMode,
+    stockTime:$("settingStockTime") && CLOCK_PATTERN.test($("settingStockTime").value) ? $("settingStockTime").value : settings.stockTime
   });
   persistSettings();
+  // Düşüm saati değişmiş olabilir: stoğu hemen uzlaştır, zamanlayıcıyı yeniden kur.
+  reconcileStock();
+  scheduleStockDeduction();
   applyTextScale();
   applyListView();
   renderSettingsDialog();

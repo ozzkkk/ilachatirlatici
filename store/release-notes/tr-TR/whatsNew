@@ -1,6 +1,7 @@
-• Hatırlatıcı formu yenilendi: bölümlü düzen, canlı özet, hızlı saat seçimi
-• Menü çekmecesi: kısayollar, yedekleme, arşiv sayacı
-• Kompakt liste ve kalan gün halkası (Ayarlar → Liste görünümü)
-• Geçmişte uyum halkaları, yapışkan filtre çipleri
-• Fotoğraf araması güçlendi: Bing kaynağı, bağlantıdan ekleme
-• Gizlilik politikası uygulama içinden açılabilir
+• Stok düşümü artık ilacın hatırlatıcı saatinde (Ayarlar → Stok düşümü)
+• Üst bölge kaydırınca kayar; kartlar çubuğun arkasında kesilmez
+• Filtre çipleri ekrana sığar, sayfa yatayda kaymaz
+• ☰ yanına ana ekran düğmesi: arama, filtre ve sıralamayı sıfırlar
+• Dokunma halkası (tap highlight) kaldırıldı
+• Tümünü seç kutusu kart tikleriyle aynı hizada
+• İletişimde e-posta yerine GitHub sorun sayfası
