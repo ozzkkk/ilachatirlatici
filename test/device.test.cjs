@@ -85,6 +85,106 @@ dialog.dispatchEvent(new app.window.Event("cancel"));
 check("ESC sonrası bir daha sorulmaz", app.window.localStorage.getItem("ilac-notification-permission-asked-v1"), "1");
 app.close();
 
+(async () => {
+// --- Yedek sürüm 2: hatırlatıcı + doz geçmişi + notlar + tercihler ----------
+const REMINDER_STORE = "ilac-takip-reminders-v1";
+const LOG_STORE = "ilac-takip-reminder-log-v1";
+const NOTE_STORE = "ilac-takip-dose-notes-v1";
+const SETTINGS_STORE = "ilac-takip-settings-v1";
+const reminder = {
+  id: "r1", kind: "medicine", medicineId: "m1", title: "", repeat: "daily", time: "08:00",
+  weekday: 1, dayOfMonth: 1, startDate: "2026-12-18", endDate: "", enabled: true, createdAt: 0
+};
+const doseLog = {
+  "r1|2026-12-22T08:00": {state: "taken", at: 1},
+  "r1|2026-12-23T08:00": {state: "skipped", at: 2}
+};
+const doseNotes = {
+  "r1|2026-12-23T08:00": {note: "Mide bulantısı", reason: "yanetki", at: 2}
+};
+app = createApp({
+  when: [2026, 12, 24, 12, 0],
+  records: [medicine()],
+  storage: {
+    [REMINDER_STORE]: [reminder],
+    [LOG_STORE]: doseLog,
+    [NOTE_STORE]: doseNotes,
+    [SETTINGS_STORE]: {theme: "dark", textScale: 1.15, daysBefore: 5, lockEnabled: true, lockPin: "e135dcd0c630d21a", bioId: "AQIDBA"}
+  }
+});
+await new Promise(resolve => setTimeout(resolve, 20));
+const backupBlobs = [];
+app.window.Blob = class { constructor(parts, options) { backupBlobs.push({parts, type: options && options.type}); } };
+app.window.URL.createObjectURL = () => "blob:backup";
+app.window.URL.revokeObjectURL = () => {};
+app.window.HTMLAnchorElement.prototype.click = function () {};
+app.document.getElementById("openMenu").click();
+app.document.getElementById("exportBackup").click();
+const backup = JSON.parse(Buffer.from(backupBlobs[0].parts[0]).toString("utf8"));
+check("yedek sürümü 2", [backup.format, backup.version], ["ilac-takip-backup", 2]);
+check("yedekte ilaç listesi", backup.medicines.length, 1);
+check("yedekte hatırlatıcı", [backup.reminders.length, backup.reminders[0].id], [1, "r1"]);
+check("yedekte doz geçmişi", Object.keys(backup.doseLog), ["r1|2026-12-22T08:00", "r1|2026-12-23T08:00"]);
+check("yedekte doz notu", backup.doseNotes["r1|2026-12-23T08:00"].reason, "yanetki");
+check("yedekte tercihler", [backup.preferences.theme, backup.preferences.daysBefore], ["dark", 5]);
+check("yedekte kilit sırrı yok", ["lockPin" in backup.preferences, "bioId" in backup.preferences,
+  "lockEnabled" in backup.preferences, "lockMinutes" in backup.preferences], [false, false, false, false]);
+check("yedekte sıralama/filtre tercihi", backup.view, {sortKey: "actualEnd", statusFilter: "all"});
+check("yedek durum metni", /hatırlatıcı, 2 doz kaydı, 1 not/.test(app.statusText()), true);
+check("fotoğrafların yedeğe girmediği yazar", /Fotoğraflar yedeğe dahil değildir/.test(app.statusText()), true);
+app.close();
+
+// Geri yükleme: boş bir cihaza sürüm 2 yedeği.
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [] });
+await new Promise(resolve => setTimeout(resolve, 20));
+const backupText = JSON.stringify(backup);
+const input = app.document.getElementById("backupFileInput");
+Object.defineProperty(input, "files", {
+  configurable: true,
+  value: [{size: backupText.length, text: async () => backupText}]
+});
+input.dispatchEvent(new app.window.Event("change", {bubbles: true}));
+await new Promise(resolve => setTimeout(resolve, 80));
+check("ilaçlar geri yüklendi", app.saved().length, 1);
+check("hatırlatıcılar geri yüklendi", JSON.parse(app.window.localStorage.getItem(REMINDER_STORE)).length, 1);
+check("doz geçmişi geri yüklendi", Object.keys(JSON.parse(app.window.localStorage.getItem(LOG_STORE))).length, 2);
+check("doz notları geri yüklendi", JSON.parse(app.window.localStorage.getItem(NOTE_STORE))["r1|2026-12-23T08:00"].note, "Mide bulantısı");
+const restoredSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+check("tercihler geri yüklendi", [restoredSettings.theme, restoredSettings.daysBefore], ["dark", 5]);
+check("kilit ayarları yedekten gelmez", [restoredSettings.lockPin, restoredSettings.bioId], ["", ""]);
+check("tema uygulandı", app.document.documentElement.dataset.theme, "dark");
+check("geri yükleme durum metni", /1 ilaç kaydı ve 1 hatırlatıcı, 2 doz kaydı, 1 doz notu yedekten geri yüklendi/.test(app.statusText()), true);
+check("geri yükleme sonrası liste çizildi", /Parol 500 mg/.test(app.listText()), true);
+app.close();
+
+// Sürüm 1 (eski) yedek: yalnız ilaçlar gelir, cihazdaki ek kayıtlar korunur.
+app = createApp({
+  when: [2026, 12, 24, 12, 0],
+  records: [medicine({id: "old1", name: "Eski Kayıt"})],
+  storage: {[REMINDER_STORE]: [reminder], [LOG_STORE]: doseLog}
+});
+await new Promise(resolve => setTimeout(resolve, 20));
+const oldBackup = JSON.stringify({format: "ilac-takip-backup", version: 1, app: "İlaç Takip", medicines: [medicine({id: "m9", name: "Aspirin 100 mg"})]});
+const oldInput = app.document.getElementById("backupFileInput");
+Object.defineProperty(oldInput, "files", {configurable: true, value: [{size: oldBackup.length, text: async () => oldBackup}]});
+oldInput.dispatchEvent(new app.window.Event("change", {bubbles: true}));
+await new Promise(resolve => setTimeout(resolve, 80));
+check("sürüm 1 yedek yüklendi", app.saved().map(m => m.name), ["Aspirin 100 mg"]);
+check("sürüm 1 yedeği hatırlatıcıları silmez", JSON.parse(app.window.localStorage.getItem(REMINDER_STORE)).length, 1);
+check("sürüm 1 yedeği doz geçmişini silmez", Object.keys(JSON.parse(app.window.localStorage.getItem(LOG_STORE))).length, 2);
+check("sürüm 1 durum metni", app.statusText(), "1 ilaç kaydı yedekten geri yüklendi.");
+
+// Desteklenmeyen sürüm reddedilir.
+const futureBackup = JSON.stringify({format: "ilac-takip-backup", version: 3, medicines: []});
+const futureInput = app.document.getElementById("backupFileInput");
+Object.defineProperty(futureInput, "files", {configurable: true, value: [{size: futureBackup.length, text: async () => futureBackup}]});
+futureInput.dispatchEvent(new app.window.Event("change", {bubbles: true}));
+await new Promise(resolve => setTimeout(resolve, 60));
+check("desteklenmeyen sürüm reddedildi", /desteklenen İlaç Takip yedek biçiminde değil/.test(app.statusText()), true);
+check("reddedilen yedek listeyi bozmaz", app.saved().map(m => m.name), ["Aspirin 100 mg"]);
+app.close();
+
 const failed = results.filter(ok => !ok).length;
 console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
 process.exit(failed ? 1 : 0);
+})();

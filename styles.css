@@ -539,3 +539,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .lock-box{background:#1b2027;border-color:#2c333c;color:#e6e9ec}
 :root[data-theme="dark"] .lock-pin-wrap input{background:#252c34;border-color:#39424c;color:#e6e9ec}
 :root[data-theme="dark"] #lockError,:root[data-theme="dark"] #pinError{color:#ff9c9c}
+/* Biyometri düğmesi koyu temada daha yumuşak mavi; durum metni okunur gri. */
+:root[data-theme="dark"] #lockBiometric{background:#2f6fd0;border-color:#2f6fd0;color:#f2f6ff}
+:root[data-theme="dark"] #biometricState{color:#9aa4ae}

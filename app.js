@@ -135,7 +135,8 @@ function saveLockPin() {
   return true;
 }
 function disableLock() {
-  settings = {...settings, lockEnabled: false, lockPin: ""};
+  // Kilit kapanınca cihaza bağlı biyometri kimliği de silinir (PIN'siz biyometri anlamsız).
+  settings = {...settings, lockEnabled: false, lockPin: "", bioId: ""};
   persistSettings();
   renderSettingsDialog();
   hideLockScreen();
@@ -165,7 +166,7 @@ function bioEnabled() { return Boolean(settings.bioId && bioSupported()); }
 function updateBiometricUi() {
   const state = $("biometricState");
   const lockButton = $("lockBiometric");
-  if (lockButton) lockButton.classList.toggle("hidden", !bioEnabled());
+  if (lockButton) lockButton.classList.toggle("hidden", !(bioEnabled() && lockIsSet()));
   if (!state) return;
   if (!bioSupported()) state.textContent = "Bu cihaz/tarayıcı biyometrik doğrulamayı desteklemiyor.";
   else if (!settings.bioId) state.textContent = "Parmak izi/yüz ile açma kapalı. PIN zorunlu kalır.";
@@ -254,7 +255,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.11";
+const APP_BUILD = "2026.12.25.12";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -265,8 +266,24 @@ let editingId = null;
 let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
+// Sıralama ve filtre tercihi cihazda saklanır; açılışta son seçim geri gelir.
+const SORT_STORE = "ilac-takip-sort-v1";
+const FILTER_STORE = "ilac-takip-filter-v1";
+const SORT_KEYS = ["actualEnd", "prescriptionDate", "prescribedEndDate", ""];
+const FILTER_KEYS = ["all", "urgent", "soon", "expired"];
+function readStoredChoice(key, allowed, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return allowed.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeStoredChoice(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* depo kapalıysa oturumluk kalır */ }
+}
 // Açılışta varsayılan sıralama: mevcut doz bitiş tarihi (en yakın önce).
-let sortKey = "actualEnd";
+let sortKey = readStoredChoice(SORT_STORE, SORT_KEYS, "actualEnd");
 // Arama: liste yalnızca adı eşleşen ilaçları gösterir (oturum boyunca).
 let searchQuery = "";
 let expandedMedicineId = null;
@@ -309,16 +326,34 @@ const save=()=>{
   render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();
 };
 const BACKUP_FORMAT = "ilac-takip-backup";
-const BACKUP_VERSION = 1;
+// sürüm 1: yalnız ilaç listesi · sürüm 2: + hatırlatıcılar, doz geçmişi, doz notları, tercihler
+const BACKUP_VERSION = 2;
+const BACKUP_READABLE_VERSIONS = [1, 2];
+// Yedeğe giren tercihler: kilit PIN'i ve biyometri kimliği cihaza bağlıdır, dışa aktarılmaz.
+function backupPreferences() {
+  const {lockPin, bioId, lockEnabled, lockMinutes, ...safe} = settings;
+  return safe;
+}
+function backupHistoryLimits() {
+  return {logKeys: 20000, noteKeys: 5000, reminders: 5000};
+}
+function buildBackupPayload() {
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    app: "İlaç Takip",
+    exportedAt: new Date().toISOString(),
+    medicines: medicines.map(m => ({...m})),
+    reminders: reminders.map(item => ({...item})),
+    doseLog: readReminderLog(),
+    doseNotes: readDoseNotes(),
+    preferences: backupPreferences(),
+    view: {sortKey, statusFilter}
+  };
+}
 function downloadBackup() {
   try {
-    const payload = {
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      app: "İlaç Takip",
-      exportedAt: new Date().toISOString(),
-      medicines: medicines.map(m => ({...m}))
-    };
+    const payload = buildBackupPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -328,14 +363,21 @@ function downloadBackup() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    $("status").textContent = medicines.length + " ilaç kaydı yedek dosyasına aktarıldı. Dosyanın indirildiğini kontrol edin.";
+    const parts = [medicines.length + " ilaç kaydı"];
+    if (payload.reminders.length) parts.push(payload.reminders.length + " hatırlatıcı");
+    if (Object.keys(payload.doseLog).length) parts.push(Object.keys(payload.doseLog).length + " doz kaydı");
+    if (Object.keys(payload.doseNotes).length) parts.push(Object.keys(payload.doseNotes).length + " not");
+    parts.push("tercihler");
+    $("status").textContent = parts.join(", ") + " yedek dosyasına aktarıldı. Fotoğraflar yedeğe dahil değildir.";
   } catch(error) {
     $("status").textContent = "Yedek oluşturulamadı: " + (error.message || error);
   }
 }
 function validateBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Yedek dosyasının biçimi geçersiz.");
-  if (data.format !== BACKUP_FORMAT || data.version !== BACKUP_VERSION) throw new Error("Bu dosya desteklenen İlaç Takip yedek biçiminde değil.");
+  if (data.format !== BACKUP_FORMAT || !BACKUP_READABLE_VERSIONS.includes(data.version)) {
+    throw new Error("Bu dosya desteklenen İlaç Takip yedek biçiminde değil.");
+  }
   if (!Array.isArray(data.medicines)) throw new Error("Yedek dosyasında ilaç listesi bulunamadı.");
   if (data.medicines.length > 10000) throw new Error("Yedek dosyasında izin verilenden fazla kayıt var.");
   const ids = new Set();
@@ -355,6 +397,56 @@ function validateBackup(data) {
   });
   return restored;
 }
+// Yedekteki ek bölümler (sürüm 2): yalnızca bilinen alanlar ve sınırlı sayıda kabul edilir.
+function validateBackupExtras(data) {
+  const limits = backupHistoryLimits();
+  const extras = {reminders: null, doseLog: null, doseNotes: null, preferences: null, view: null};
+  if (data.version < 2) return extras;
+  const isObject = value => value && typeof value === "object" && !Array.isArray(value);
+  if (data.reminders != null) {
+    if (!Array.isArray(data.reminders) || data.reminders.length > limits.reminders) {
+      throw new Error("Yedekteki hatırlatıcı listesi geçersiz.");
+    }
+    extras.reminders = data.reminders.map(item => normalizeReminder(item)).filter(item => item.kind === "appointment" || item.medicineId || item.title);
+  }
+  if (data.doseLog != null) {
+    if (!isObject(data.doseLog)) throw new Error("Yedekteki doz geçmişi geçersiz.");
+    const entries = Object.entries(data.doseLog);
+    if (entries.length > limits.logKeys) throw new Error("Yedekteki doz geçmişi çok büyük.");
+    extras.doseLog = {};
+    for (const [key, entry] of entries) {
+      if (!isObject(entry) || !Object.prototype.hasOwnProperty.call(HISTORY_STATE_LABELS, entry.state)) continue;
+      extras.doseLog[key] = {...entry, state: entry.state};
+    }
+  }
+  if (data.doseNotes != null) {
+    if (!isObject(data.doseNotes)) throw new Error("Yedekteki doz notları geçersiz.");
+    const entries = Object.entries(data.doseNotes);
+    if (entries.length > limits.noteKeys) throw new Error("Yedekteki doz notları çok büyük.");
+    extras.doseNotes = {};
+    for (const [key, note] of entries) {
+      if (!isObject(note)) continue;
+      extras.doseNotes[key] = {
+        note: String(note.note || "").slice(0, 280),
+        reason: Object.prototype.hasOwnProperty.call(DOSE_REASON_LABELS, note.reason) ? note.reason : "",
+        at: String(note.at || "")
+      };
+    }
+  }
+  if (data.preferences != null) {
+    if (!isObject(data.preferences)) throw new Error("Yedekteki tercihler geçersiz.");
+    // Kilit ve biyometri alanları hiçbir zaman yedekten geri yüklenmez.
+    const {lockPin, bioId, lockEnabled, lockMinutes, ...safe} = data.preferences;
+    extras.preferences = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin, lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
+  }
+  if (isObject(data.view)) {
+    extras.view = {
+      sortKey: SORT_KEYS.includes(data.view.sortKey) ? data.view.sortKey : null,
+      statusFilter: FILTER_KEYS.includes(data.view.statusFilter) ? data.view.statusFilter : null
+    };
+  }
+  return extras;
+}
 async function restoreBackupFile(file) {
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
@@ -364,9 +456,15 @@ async function restoreBackupFile(file) {
   try {
     const data = JSON.parse(await file.text());
     const restored = validateBackup(data);
+    const extras = validateBackupExtras(data);
+    const extrasParts = [];
+    if (extras.reminders) extrasParts.push(extras.reminders.length + " hatırlatıcı");
+    if (extras.doseLog) extrasParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
+    if (extras.doseNotes) extrasParts.push(Object.keys(extras.doseNotes).length + " doz notu");
     const accepted = window.confirm(
-      restored.length + " ilaç kaydı yedekten yüklenecek. Mevcut listedeki " +
-      medicines.length + " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
+      restored.length + " ilaç kaydı" + (extrasParts.length ? " (" + extrasParts.join(", ") + ")" : "") +
+      " yedekten yüklenecek. Mevcut listedeki " + medicines.length +
+      " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
     );
     if (!accepted) return;
     const serialized = JSON.stringify(restored);
@@ -374,12 +472,34 @@ async function restoreBackupFile(file) {
     localStorage.setItem(STORE, serialized);
     medicines = restored;
     try { localStorage.removeItem(ALERT_STORE); } catch {}
+    // Ek bölümler: yedekte varsa yazılır, yoksa cihazdaki kayıtlar korunur (sürüm 1 uyumu).
+    if (extras.reminders) writeReminders(extras.reminders);
+    if (extras.doseLog) writeReminderLog(extras.doseLog);
+    if (extras.doseNotes) writeDoseNotes(extras.doseNotes);
+    if (extras.preferences) {
+      settings = {...settings, ...extras.preferences};
+      persistSettings();
+      applyTextScale();
+      applyTheme();
+    }
+    if (extras.view && extras.view.sortKey !== null) {
+      sortKey = extras.view.sortKey;
+      writeStoredChoice(SORT_STORE, sortKey);
+    }
+    if (extras.view && extras.view.statusFilter !== null) {
+      statusFilter = extras.view.statusFilter;
+      writeStoredChoice(FILTER_STORE, statusFilter);
+      applyStatusFilterChips();
+    }
     selectedIds.clear();
     currentPage = 1;
     showingArchive = false;
+    renderSettingsDialog();
     render();
     checkMedicineAlerts();
-    $("status").textContent = restored.length + " ilaç kaydı yedekten geri yüklendi.";
+    syncNativeNotifications(true);
+    $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
+      + " yedekten geri yüklendi.";
   } catch(error) {
     $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
   } finally {
@@ -2040,7 +2160,15 @@ function bindReminderNotificationAction() {
 }
 
 // Durum filtresi çipleri: tümü / acil (≤3 gün) / yakın (≤7 gün) / süresi geçen.
-let statusFilter = "all";
+let statusFilter = readStoredChoice(FILTER_STORE, FILTER_KEYS, "all");
+// Çiplerin etkin durumunu (aria-pressed dahil) seçili filtreye göre günceller.
+function applyStatusFilterChips() {
+  for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
+    const active = (chip.dataset.filter || "all") === statusFilter;
+    chip.classList.toggle("active", active);
+    chip.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+}
 function matchesStatusFilter(m, filter = statusFilter) {
   if (filter === "all") return true;
   const status = medicineStatus(m);
@@ -2215,15 +2343,14 @@ $("searchInput").addEventListener("search", event => {
 for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
   chip.addEventListener("click", () => {
     statusFilter = chip.dataset.filter || "all";
-    for (const other of document.querySelectorAll("#filterChips .filter-chip")) {
-      const active = other === chip;
-      other.classList.toggle("active", active);
-      other.setAttribute("aria-pressed", active ? "true" : "false");
-    }
+    writeStoredChoice(FILTER_STORE, statusFilter);
+    applyStatusFilterChips();
     currentPage = 1;
     render();
   });
 }
+// Açılışta son seçilen filtre çiplere yansır.
+applyStatusFilterChips();
 $("todaySummaryOpen").addEventListener("click", openHistory);
 $("undoButton").addEventListener("click", () => {
   const action = undoAction;
@@ -2232,7 +2359,8 @@ $("undoButton").addEventListener("click", () => {
 });
 bindSwipeToDelete();
 $("sortMedicines").addEventListener("change", event => {
-  sortKey = event.target.value;
+  sortKey = SORT_KEYS.includes(event.target.value) ? event.target.value : "actualEnd";
+  writeStoredChoice(SORT_STORE, sortKey);
   currentPage = 1;
   render();
 });
@@ -3879,8 +4007,9 @@ $("settingLock").addEventListener("change", event => {
     $("changePin").click();
     return;
   }
-  settings = {...settings, lockEnabled: event.target.checked};
+  settings = {...settings, lockEnabled: event.target.checked, bioId: event.target.checked ? settings.bioId : ""};
   persistSettings();
+  updateBiometricUi();
   if (!settings.lockEnabled) hideLockScreen();
 });
 $("noteClose").addEventListener("click", () => $("noteDialog").close());
