@@ -330,6 +330,16 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#8f2020">G</span><h2>Satır işlem sırası</h2>
+      <small>uygulandı (2026.12.25.19) · Düzenle · ＋ Stok ekle · −1 doz · Sil</small></div>
+    <p class="note">Satır genişletilince işlemler iki ayrı gruptaydı: üstte <i>Düzenle · Sil</i>, altında daha küçük
+      puntoda <i>＋ Stok ekle · −1 doz</i>. Artık dört düğme tek sırada ve aynı boyda:
+      <b>Düzenle → ＋ Stok ekle → −1 doz → Sil</b> (arşivde son düğme “Arşivden çıkar”). DOM sırası = görsel sıra,
+      klavye sekmesi de bu sırayı izler. Görsel kontrol:
+      <a href="./row-actions-preview.html"><code>design/row-actions-preview.html</code></a></p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#6b747c">F</span><h2>Başlık puntosu</h2>
       <small>uygulandı (2026.12.25.18) · uygulama adı = ilaç adı</small></div>
     <p class="note">Üst çubuktaki <b>İlaç Takip</b> 19 px’te kalıyordu, ilaç adları 17/21/23 px ile ölçekleniyordu;

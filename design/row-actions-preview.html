@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satır işlemleri · görsel kontrol</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body{max-width:640px;margin:0 auto;padding:16px 14px 40px;background:#f5f6f8}
+  .pv-card{background:#fff;border:1px solid #e3e6e9;border-radius:14px;padding:14px 16px;
+    box-shadow:0 1px 2px #0b1c2410}
+  .pv-note{margin:14px 0 0;padding:12px 14px;border:1px solid #e3e7ea;border-radius:12px;background:#fff;
+    font-size:13px;line-height:1.6;color:#4d565e}
+  .pv-note b{color:#1d2329}
+  .pv-label{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7c858d}
+  .pv-note button{margin-top:10px;border:1px solid #cfd6dc;border-radius:9px;background:#fff;padding:9px 12px;
+    font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .details{display:grid;grid-template-columns:1fr;gap:10px;border-top:1px solid #eee;margin-top:0;padding-top:12px}
+  :root.pv-dark body{background:#12161a}
+  :root.pv-dark .pv-card{background:#1b2027;border-color:#2c333b}
+  :root.pv-dark .pv-note{background:#1b2027;border-color:#2c333b;color:#b9c2ca}
+  :root.pv-dark .pv-note b{color:#e6e9ec}
+  :root.pv-dark .pv-label{color:#9aa4ae}
+</style>
+</head>
+<body>
+  <div class="pv-card">
+    <p class="pv-label">Satırı genişlet: işlem sırası</p>
+    <div class="details">
+      <div class="medicine-actions">
+        <button type="button" class="edit secondary">Düzenle</button>
+        <button type="button" class="stock-add secondary">＋ Stok ekle</button>
+        <button type="button" class="stock-minus secondary">−1 doz</button>
+        <button type="button" class="delete danger">Sil</button>
+      </div>
+    </div>
+  </div>
+  <div class="pv-note">
+    <b>Tur 16 · işlem sırası.</b> Eskiden iki ayrı gruptu (<i>Düzenle · Sil</i> ve altında <i>＋ Stok ekle · −1 doz</i>);
+    artık tek sırada: <b>Düzenle → ＋ Stok ekle → −1 doz → Sil</b>. Dört düğme de aynı yükseklik ve puntoda
+    (40 px · 13,5 px), dar ekranda 6 px aralıkla sarar. DOM sırası = görsel sıra, yani klavye sekmesi de bu sırayı izler.
+    <br><br>Bu sayfa gerçek <code>styles.css</code> ile çizilir; işaretleme uygulamadaki satırın birebir kopyası.
+    <br><button id="pvTheme" type="button">🌙 Koyu temayı göster</button>
+  </div>
+<script>
+  const btn = document.getElementById("pvTheme");
+  btn.addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("pv-dark");
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    btn.textContent = dark ? "☀️ Açık temayı göster" : "🌙 Koyu temayı göster";
+  });
+</script>
+</body>
+</html>

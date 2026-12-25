@@ -472,9 +472,17 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   :root:not([data-theme]) body{background:#12161a;color:#e6e9ec}
 }
 
-/* Satır ayrıntısındaki hızlı stok düğmeleri */
+/* Satır ayrıntısındaki hızlı stok düğmeleri: artık aynı sırada (Düzenle · ＋ Stok ekle · −1 doz · Sil) */
 .stock-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
 .stock-actions button{padding:9px 12px;font-size:calc(13px * var(--text-scale))}
+/* Tur 16: dört işlem tek sırada, aynı boyda; sıra DOM sırasıyla aynı. */
+.details .medicine-actions{gap:8px;align-items:center}
+.details .medicine-actions button{padding:10px 13px;min-height:40px;
+  font-size:calc(13.5px * var(--text-scale));white-space:nowrap}
+@media(max-width:560px){
+  .details .medicine-actions{gap:6px}
+  .details .medicine-actions button{padding:9px 11px;font-size:calc(12.5px * var(--text-scale))}
+}
 .medicine-alert.stock-out{border-color:#e2a1a1;border-left-color:#b3261e;background:#fff1f1;color:#7a1b16}
 .reminder-banner{background:#fff6e5}
 .history-medicines{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}

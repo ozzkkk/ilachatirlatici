@@ -191,6 +191,16 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("yumuşak hareket + hareket azaltma", [/:@keyframes/.test(css) || /@keyframes details-in/.test(css),
     /@media\(prefers-reduced-motion:reduce\)/.test(css)], [true, true]);
   check("boş liste çağrı ekranı CSS", [/\.empty-state\{display:grid/.test(css), /\.empty-add\{margin-top:10px\}/.test(css)], [true, true]);
+  // Tur 16: satır işlemleri tek sırada — Düzenle · ＋ Stok ekle · −1 doz · Sil.
+  const detailButtons = [...vdoc.querySelectorAll(".medicine-row .details .medicine-actions button")];
+  check("satır işlem sırası", detailButtons.map(button => button.textContent),
+    ["Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
+  check("işlemler tek kapsayıcıda", [vdoc.querySelectorAll(".medicine-row .details > .medicine-actions").length,
+    vdoc.querySelectorAll(".medicine-row .details .stock-actions").length], [2, 0]);
+  check("işlem düğmeleri aynı boyda", [/\.details \.medicine-actions button\{padding:10px 13px;min-height:40px/.test(css),
+    /\.details \.medicine-actions button\{padding:9px 11px;font-size:calc\(12\.5px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
+  check("sil düğmesi en sağda ve tehlike rengi", [detailButtons[3].className, /danger\{border:1px solid #d7a2a2/.test(css)], ["delete danger", true]);
+
   // Tur 12: kompakt görünüm + kalan gün halkası (kart görünümünde gizli).
   const ring = firstRow.querySelector(".days-ring");
   check("halka var ve dekoratif", [Boolean(ring), ring.getAttribute("aria-hidden")], [true, "true"]);
