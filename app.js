@@ -919,6 +919,20 @@ async function requestMedicineImage(name) {
     candidates.sort((a, b) => b.score - a.score);
     return candidates[0].url;
   }
+
+  // 4) DuckDuckGo: Bing köprüsü sonuç vermediğinde alternatif arama motoru.
+  add(await attempt(() => searchDuckDuckGoPhotos(bingQuery, 20), 12000));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
+
+  // 5) Openverse: son yedek; yalnızca marka ve ambalaj ipuçları eşleşirse kabul edilir.
+  add(await attempt(() => searchOpenversePhotos(brand + " medicine box", 16)));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
   return null;
 }
 async function lookupMedicineImage(name) {
