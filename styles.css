@@ -267,7 +267,8 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 .fab[aria-expanded="true"]{transform:rotate(45deg);background:#125942}
 .fab:hover{background:#125942}
 .fab:focus-visible{outline:3px solid #176b5255;outline-offset:2px}
-/* "+" menüsü: kutusuz ve şeffaf zemin; seçenekler düğmenin çevresine yay (radyal) olarak açar. */
+/* "+" menüsü: kutusuz ve şeffaf zemin; seçenekler sağ kenarları hizalı bir sütun
+   halinde düğmenin soluna doğru, kademeli animasyonla yayılır. */
 .fab-menu{position:absolute;right:29px;bottom:29px;width:0;height:0;margin:0;padding:0;
   background:transparent;border:0;box-shadow:none;z-index:1500}
 .fab-menu button{position:absolute;right:0;bottom:0;transform-origin:100% 100%;
