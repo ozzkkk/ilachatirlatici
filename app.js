@@ -6,7 +6,8 @@ const STORE = "ilac-hatirlatici-v1";
 const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:1, webImages:true};
+// Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true};
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
@@ -14,7 +15,8 @@ function normalizeSettings(raw) {
   const daysBefore = Number.isFinite(Number(value.daysBefore)) ? Math.min(30, Math.max(0, Math.round(Number(value.daysBefore)))) : DEFAULT_SETTINGS.daysBefore;
   const flag = (input, fallback) => input === undefined || input === null ? fallback : Boolean(input);
   const scale = Number(value.textScale);
-  const textScale = TEXT_SCALE_OPTIONS.reduce((best, option) => Math.abs(option - (Number.isFinite(scale) ? scale : 1)) < Math.abs(best - (Number.isFinite(scale) ? scale : 1)) ? option : best, 1);
+  const target = Number.isFinite(scale) ? scale : DEFAULT_SETTINGS.textScale;
+  const textScale = TEXT_SCALE_OPTIONS.reduce((best, option) => Math.abs(option - target) < Math.abs(best - target) ? option : best, DEFAULT_SETTINGS.textScale);
   return {
     notificationsEnabled: flag(value.notificationsEnabled, DEFAULT_SETTINGS.notificationsEnabled),
     daysBefore,
@@ -35,7 +37,7 @@ const persistSettings = () => {
   catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
 };
 function applyTextScale() {
-  const scale = String(settings.textScale || 1);
+  const scale = String(settings.textScale || DEFAULT_SETTINGS.textScale);
   document.documentElement.style.setProperty("--text-scale", scale);
   document.documentElement.setAttribute("data-text-scale", scale);
 }
@@ -50,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.16";
+const APP_BUILD = "2026.12.24.17";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -61,7 +63,8 @@ let editingId = null;
 let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
-let sortKey = "";
+// Açılışta varsayılan sıralama: mevcut doz bitiş tarihi (en yakın önce).
+let sortKey = "actualEnd";
 let expandedMedicineId = null;
 const PAGE_SIZE = 10;
 const todayKey = () => {
@@ -1412,6 +1415,76 @@ function photoSearchQueries(name, typed) {
   push(brand + " medicine box");
   return queries.slice(0, 4);
 }
+// Arama sonuçlarında ilaç kutusu yerine çıkan ilgisiz görselleri (eski gazete/kitap
+// sayfaları, gravürler, haritalar, logolar…) elemek için kullanılan kalıplar.
+const PHOTO_JUNK_WORDS = /(zeitung|newspaper|book|kitap|manuscript|handschrift|engraving|gravur|etching|woodcut|postcard|kartpostal|letter|mektup|map|harita|painting|drawing|cizim|stamp|pul|diagram|chart|grafik|poster|magazine|dergi|journal|archive|arsiv|document|belge|seite|blatt|illustration|portrait|portre|anatom|skeleton|structure|formula|molekul|molecule)/;
+// Kutu/ambalaj ipuçları: marka adı geçen sonuçlar arasında kutu fotoğrafını öne çıkarır.
+const PHOTO_BOX_WORDS = /(kutu|box|karton|ambalaj|package|packaging|tablet|kapsul|blister|ampul|flakon|prospektus|ilac|medicin|pharma)/;
+// Marka/ürün adından arama anahtarı üretir ("PANTPAS 40 MG ENTERIK KAPLI TABLET" → pantpas).
+function photoBrandTokens(name, typed) {
+  const words = [medicineBrand(name), typed].map(foldText).join(" ").split(" ")
+    .filter(word => word.length >= 4 && !PHOTO_NOISE_WORDS.test(word) && !/\d/.test(word));
+  return [...new Set(words)].slice(0, 4);
+}
+// Sonucun markayla ilgisi var mı, kutu fotoğrafına mı benziyor, ilgisiz mi?
+function photoRelevance(item, tokens) {
+  const hay = foldText(item.title) + " " + foldText(item.url);
+  const brand = tokens.some(token => token && hay.includes(token));
+  const junk = PHOTO_JUNK_WORDS.test(hay);
+  const box = PHOTO_BOX_WORDS.test(hay);
+  return {brand, junk, box, score: (brand ? 4 : 0) + (box ? 2 : 0) - (junk ? 8 : 0)};
+}
+// Wikipedia maddesinin baş görseli: bilinen markalarda çoğu zaman kutu fotoğrafıdır.
+async function searchWikipediaPhoto(query) {
+  const endpoint = "https://tr.wikipedia.org/w/api.php?action=query&format=json&origin=*"
+    + "&prop=pageimages&piprop=thumbnail&pithumbsize=400&redirects=1&titles=" + encodeURIComponent(query);
+  const response = await fetch(endpoint, {credentials:"omit"});
+  if (!response || !response.ok) return [];
+  const data = await response.json();
+  const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+  const items = [];
+  for (const page of pages) {
+    const url = page && page.thumbnail && page.thumbnail.source;
+    if (!url || !/^https?:/i.test(String(url))) continue;
+    if (/\.(svg|pdf|ogv|webm|ogg|tif|tiff|djvu)(\?|$)/i.test(String(url))) continue;
+    items.push({url:String(url), title:String(page.title || ""), source:"Wikipedia"});
+  }
+  return items;
+}
+// Son çare: CORS köprüsü üzerinden DuckDuckGo görselleri. Türkçe ilaç kutuları
+// Commons'ta bulunmadığı için bu kaynak, arama motorundaki kutu fotoğraflarına erişir.
+const PHOTO_PROXIES = [
+  url => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+  url => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+];
+async function fetchTextViaProxy(target) {
+  for (const build of PHOTO_PROXIES) {
+    try {
+      const response = await fetch(build(target), {credentials:"omit"});
+      if (!response || !response.ok || typeof response.text !== "function") continue;
+      const text = await response.text();
+      if (text && text.length > 40) return text;
+    } catch (error) { /* sıradaki köprü denenir */ }
+  }
+  return "";
+}
+async function searchDuckDuckGoPhotos(query, limit = 30) {
+  const page = await fetchTextViaProxy("https://duckduckgo.com/?q=" + encodeURIComponent(query) + "&iax=images&ia=images");
+  const token = (page.match(/vqd=["']?([\d-]+)["']?/) || [])[1];
+  if (!token) return [];
+  const body = await fetchTextViaProxy("https://duckduckgo.com/i.js?l=wt-wt&o=json&q=" + encodeURIComponent(query)
+    + "&vqd=" + token + "&f=,,,&p=1");
+  let data = null;
+  try { data = JSON.parse(body); } catch (error) { return []; }
+  const list = data && Array.isArray(data.results) ? data.results : [];
+  const items = [];
+  for (const item of list.slice(0, limit)) {
+    const url = item && (item.thumbnail || item.image);
+    if (!url || !/^https?:/i.test(String(url))) continue;
+    items.push({url:String(url), title:String(item.title || ""), source:"DuckDuckGo"});
+  }
+  return items;
+}
 // Wikimedia Commons (dosya ad alanı) araması.
 async function searchCommonsPhotos(query, limit = 16) {
   const endpoint = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*"
@@ -1457,48 +1530,66 @@ async function searchPhotos() {
   $("photoStatus").textContent = "Aranıyor…";
   const medicine = medicines.find(m => m.id === photoDialogMedicineId);
   const queries = photoSearchQueries(medicine ? medicine.name : "", typed);
+  const tokens = photoBrandTokens(medicine ? medicine.name : "", typed);
   const found = [];
   const seen = new Set();
-  const add = items => {
+  let usedQuery = "", filtered = 0;
+  // Yalnızca marka adı geçen ve ilgisiz sayılmayan görseller kabul edilir;
+  // böylece "PANTPAS" aramasında eski kitap/gazete sayfaları listelenmez.
+  const add = (items, query) => {
     for (const item of items) {
       const key = String(item.url).toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      found.push(item);
+      const relevance = photoRelevance(item, tokens);
+      if (!relevance.brand || relevance.junk) { filtered += 1; continue; }
+      found.push({...item, score: relevance.score});
+      if (!usedQuery) usedQuery = query;
     }
   };
-  let usedQuery = "";
   try {
     if (typeof fetch !== "function") throw new Error("Bu ortamda ağ yok.");
-    // Sorgular sırayla denenir: sonuç çoğaldıkça durur (Commons).
-    for (const query of queries) {
-      try {
-        const items = await searchCommonsPhotos(query);
-        if (items.length) { if (!usedQuery) usedQuery = query; add(items); }
-      } catch (error) {
-        console.warn("Commons araması başarısız:", query, error);
-      }
-      if (found.length >= 12) break;
+    // 1) Wikipedia madde görseli (marka adıyla).
+    for (const query of queries.slice(0, 1)) {
+      try { add(await searchWikipediaPhoto(query), query); }
+      catch (error) { console.warn("Wikipedia araması başarısız:", query, error); }
     }
-    // Commons'ta hiç sonuç yoksa açık lisanslı görsel dizini denenir.
+    // 2) Wikimedia Commons dosya aramaları (ilk sorgu marka adıdır).
+    if (found.length < 8) {
+      for (const query of queries) {
+        try { add(await searchCommonsPhotos(query, 24), query); }
+        catch (error) { console.warn("Commons araması başarısız:", query, error); }
+        if (found.length >= 8) break;
+      }
+    }
+    // 3) Commons yetersizse açık lisanslı görsel dizini (Openverse).
     if (!found.length) {
       for (const query of queries.slice(0, 2)) {
-        try {
-          const items = await searchOpenversePhotos(query);
-          if (items.length) { if (!usedQuery) usedQuery = query; add(items); }
-        } catch (error) {
-          console.warn("Openverse araması başarısız:", query, error);
-        }
+        try { add(await searchOpenversePhotos(query, 24), query); }
+        catch (error) { console.warn("Openverse araması başarısız:", query, error); }
+        if (found.length) break;
+      }
+    }
+    // 4) Hâlâ sonuç yoksa arama motoru görselleri (CORS köprüsü). Sonuçlar
+    //    yine marka/kutu süzgecinden geçer, ilgisiz görseller listelenmez.
+    if (!found.length) {
+      for (const query of queries.slice(0, 2)) {
+        try { add(await searchDuckDuckGoPhotos(query), query); }
+        catch (error) { console.warn("DuckDuckGo araması başarısız:", query, error); }
         if (found.length) break;
       }
     }
     if (!found.length) {
-      $("photoStatus").textContent = "Webde sonuç bulunamadı. Farklı bir ad deneyin ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
+      $("photoStatus").textContent = filtered
+        ? "İlaç kutusuna benzeyen görsel bulunamadı (" + filtered + " ilgisiz sonuç elendi). \u201cEkle\u201d ile kameradan, galeriden veya dosyalardan fotoğraf ekleyebilirsiniz."
+        : "Webde sonuç bulunamadı. Farklı bir ad deneyin ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
       return;
     }
+    found.sort((a, b) => b.score - a.score);
     const shown = found.slice(0, 16);
-    $("photoStatus").textContent = shown.length + " sonuç"
+    $("photoStatus").textContent = shown.length + " kutu fotoğrafı"
       + (usedQuery ? " \u00ab" + usedQuery + "\u00bb" : "")
+      + (filtered ? " (" + filtered + " ilgisiz sonuç elendi)" : "")
       + " \u2014 kullanmak istediğiniz fotoğrafa dokunun.";
     for (const item of shown) {
       const button = document.createElement("button");
@@ -1618,17 +1709,9 @@ function bindReminderNotificationAction() {
 
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
-  const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  if (sortKey) {
-    const dateForSort = m => sortKey === "actualEnd" ? actualEnd(m) : parseDateValue(m[sortKey]);
-    visible.sort((a,b) => {
-      const da=dateForSort(a), db=dateForSort(b);
-      if(!da&&!db)return 0;
-      if(!da)return 1;
-      if(!db)return -1;
-      return da.getTime()-db.getTime();
-    });
-  }
+  const sortSelect = $("sortMedicines");
+  if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
+  const visible = sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive));
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -1729,6 +1812,18 @@ $("selectAll").addEventListener("change", event => {
   else pageItems.forEach(m => selectedIds.delete(m.id));
   render();
 });
+// Listeyi ekrandaki sıralama anahtarına göre dizer (PDF çıktısı da aynı sırayı kullanır).
+function sortForDisplay(list) {
+  if (!sortKey) return [...list];
+  const dateForSort = m => sortKey === "actualEnd" ? actualEnd(m) : parseDateValue(m[sortKey]);
+  return [...list].sort((a, b) => {
+    const da = dateForSort(a), db = dateForSort(b);
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return da.getTime() - db.getTime();
+  });
+}
 $("sortMedicines").addEventListener("change", event => {
   sortKey = event.target.value;
   currentPage = 1;
@@ -2250,6 +2345,189 @@ $("fileInput").addEventListener("change",async event=>{
   else $("status").textContent="Desteklenen dosyalar: PNG, JPG, WEBP, PDF, XLSX, XLS ve CSV.";
   event.target.value="";
 });
+// ---- PDF dışa aktarma ---------------------------------------------------
+// Liste ve tarihler, A4 sayfalara çizilip JPEG olarak gömülen gerçek bir PDF'e yazılır.
+// Böylece Türkçe karakterler tarayıcının kendi fontuyla eksiksiz görünür ve
+// uygulama harici bir PDF kütüphanesine ihtiyaç duymaz.
+const PDF_COLUMNS = [
+  {width: 400, title: "İlaç Adı"},
+  {width: 118, title: "Reçete Tarihi"},
+  {width: 118, title: "Doz Bitişi"},
+  {width: 168, title: "Mevcut Doz Bitişi"},
+  {width: 96, title: "Miktar"},
+  {width: 110, title: "Günlük"}
+];
+const PDF_PAGE = {width: 1240, height: 1754, margin: 60, rowHeight: 46};
+const PDF_ROWS_PER_PAGE = 30;
+function pdfListRows() {
+  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive)).map(m => [
+    String(m.name || ""),
+    String(m.prescriptionDate || "—"),
+    String(m.prescribedEndDate || "—"),
+    fmt(actualEnd(m)),
+    String(m.stock ?? 0),
+    String(m.dailyUse ?? 0)
+  ]);
+}
+function pdfSplitRows(rows, perPage = PDF_ROWS_PER_PAGE) {
+  const pages = [];
+  for (let index = 0; index < rows.length; index += perPage) pages.push(rows.slice(index, index + perPage));
+  return pages.length ? pages : [[]];
+}
+function pdfDateLabel() {
+  const now = new Date();
+  return String(now.getDate()).padStart(2, "0") + "." + String(now.getMonth() + 1).padStart(2, "0") + "." + now.getFullYear();
+}
+function pdfFitText(ctx, text, maxWidth) {
+  let value = String(text);
+  if (ctx.measureText(value).width <= maxWidth) return value;
+  while (value.length > 1 && ctx.measureText(value + "…").width > maxWidth) value = value.slice(0, -1);
+  return value + "…";
+}
+function pdfCanvasPage(rows, meta) {
+  const canvas = document.createElement("canvas");
+  canvas.width = PDF_PAGE.width; canvas.height = PDF_PAGE.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Bu ortamda PDF çizimi desteklenmiyor.");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, PDF_PAGE.width, PDF_PAGE.height);
+  const left = PDF_PAGE.margin;
+  let y = 110;
+  ctx.fillStyle = "#111418";
+  ctx.font = "bold 34px Arial, Helvetica, sans-serif";
+  ctx.fillText(meta.title, left, y);
+  y += 42;
+  ctx.fillStyle = "#58606a";
+  ctx.font = "22px Arial, Helvetica, sans-serif";
+  ctx.fillText(meta.subtitle, left, y);
+  y += 46;
+  // Tablo başlığı
+  const tableTop = y;
+  ctx.fillStyle = "#eef1f4";
+  ctx.fillRect(left, tableTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight);
+  ctx.fillStyle = "#242a31";
+  ctx.font = "bold 20px Arial, Helvetica, sans-serif";
+  let x = left + 12;
+  for (const column of PDF_COLUMNS) {
+    ctx.fillText(pdfFitText(ctx, column.title, column.width - 16), x, tableTop + 31);
+    x += column.width;
+  }
+  y = tableTop + PDF_PAGE.rowHeight;
+  ctx.font = "21px Arial, Helvetica, sans-serif";
+  rows.forEach((row, index) => {
+    const rowTop = y + index * PDF_PAGE.rowHeight;
+    if (index % 2 === 1) { ctx.fillStyle = "#f7f8fa"; ctx.fillRect(left, rowTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight); }
+    ctx.fillStyle = "#1d2228";
+    let cellX = left + 12;
+    row.forEach((cell, cellIndex) => {
+      const column = PDF_COLUMNS[cellIndex];
+      ctx.fillText(pdfFitText(ctx, cell, column.width - 16), cellX, rowTop + 31);
+      cellX += column.width;
+    });
+  });
+  const bottom = y + rows.length * PDF_PAGE.rowHeight;
+  ctx.strokeStyle = "#cfd4d9";
+  ctx.beginPath();
+  ctx.moveTo(left, bottom);
+  ctx.lineTo(PDF_PAGE.width - left, bottom);
+  ctx.stroke();
+  ctx.fillStyle = "#7a8189";
+  ctx.font = "18px Arial, Helvetica, sans-serif";
+  ctx.fillText("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " · " + pdfDateLabel(), left, PDF_PAGE.height - 58);
+  const footer = "Sayfa " + meta.page + " / " + meta.pages;
+  ctx.fillText(footer, PDF_PAGE.width - left - ctx.measureText(footer).width, PDF_PAGE.height - 58);
+  return canvas;
+}
+function pdfDataUrlBytes(dataUrl) {
+  const base64 = String(dataUrl).split(",")[1] || "";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+// Gömülü JPEG sayfalarından PDF baytları üretir (harici kütüphane yok).
+function buildPdfDocument(images, pageWidth = 595.28, pageHeight = 841.89) {
+  const parts = [];
+  let size = 0;
+  const toBytes = text => {
+    const bytes = new Uint8Array(text.length);
+    for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
+    return bytes;
+  };
+  const write = text => { const bytes = toBytes(text); parts.push(bytes); size += bytes.length; };
+  const offsets = [];
+  const mark = number => { offsets[number] = size; };
+  write("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+  const total = 2 + images.length * 3;
+  mark(1);
+  write("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  mark(2);
+  write("2 0 obj\n<< /Type /Pages /Kids [" + images.map((_, index) => (3 + index * 3) + " 0 R").join(" ") + "] /Count " + images.length + " >>\nendobj\n");
+  images.forEach((image, index) => {
+    const pageObject = 3 + index * 3, imageObject = pageObject + 1, contentObject = pageObject + 2;
+    mark(pageObject);
+    write(pageObject + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "
+      + pageWidth.toFixed(2) + " " + pageHeight.toFixed(2)
+      + "] /Resources << /XObject << /Im0 " + imageObject + " 0 R >> >> /Contents " + contentObject + " 0 R >>\nendobj\n");
+    mark(imageObject);
+    write(imageObject + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + image.width + " /Height " + image.height
+      + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + image.bytes.length + " >>\nstream\n");
+    parts.push(image.bytes); size += image.bytes.length;
+    write("\nendstream\nendobj\n");
+    const content = "q\n" + pageWidth.toFixed(2) + " 0 0 " + pageHeight.toFixed(2) + " 0 0 cm\n/Im0 Do\nQ\n";
+    mark(contentObject);
+    write(contentObject + " 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
+  });
+  const xrefStart = size;
+  let xref = "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
+  for (let number = 1; number <= total; number++) xref += String(offsets[number] || 0).padStart(10, "0") + " 00000 n \n";
+  write(xref);
+  write("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefStart + "\n%%EOF\n");
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes;
+}
+function exportMedicinePdf() {
+  hideAddMenu();
+  const rows = pdfListRows();
+  if (!rows.length) {
+    $("status").textContent = showingArchive ? "Arşivde PDF oluşturmak için ilaç yok." : "PDF oluşturmak için listede ilaç yok.";
+    return;
+  }
+  try {
+    const pages = pdfSplitRows(rows);
+    const images = pages.map((pageRows, index) => {
+      const canvas = pdfCanvasPage(pageRows, {
+        title: "İlaç Listesi" + (showingArchive ? " (Arşiv)" : ""),
+        subtitle: pdfDateLabel() + " · " + rows.length + " ilaç · " + sortLabel() + " sırasına göre",
+        page: index + 1,
+        pages: pages.length
+      });
+      return {width: canvas.width, height: canvas.height, bytes: pdfDataUrlBytes(canvas.toDataURL("image/jpeg", 0.85))};
+    });
+    const blob = new Blob([buildPdfDocument(images)], {type: "application/pdf"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ilac-listesi-" + todayKey() + ".pdf";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    $("status").textContent = rows.length + " ilaç PDF olarak dışa aktarıldı.";
+  } catch (error) {
+    console.warn("PDF oluşturulamadı:", error);
+    $("status").textContent = "PDF oluşturulamadı: " + (error.message || error);
+  }
+}
+// PDF alt bilgisinde hangi sıralamanın kullanıldığını yazar.
+function sortLabel() {
+  const select = $("sortMedicines");
+  const option = select && select.options ? [...select.options].find(item => item.value === sortKey) : null;
+  return option ? option.textContent : "Varsayılan";
+}
+$("exportPdf").addEventListener("click", exportMedicinePdf);
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
 $("importBackupButton").addEventListener("click", () => { hideAddMenu(); $("backupFileInput").click(); });
 $("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));

@@ -135,9 +135,11 @@ const chooseFile = async (app, inputId, name = "kutu.png", type = "image/png") =
   $("photoSearch").click();
   await tick(200);
   check("ilk sorgu boş, sonraki sorgu denendi", commonsCalls >= 2, true);
-  check("Commons'a origin=* ve dosya ad alanı", /origin=\*/.test(calls[0] || "") && /gsrnamespace=6/.test(calls[0] || ""), true);
+  const commonsCall = calls.find(url => url.includes("commons.wikimedia.org")) || "";
+  check("önce Wikipedia madde görseli soruldu", calls[0].includes("tr.wikipedia.org"), true);
+  check("Commons'a origin=* ve dosya ad alanı", /origin=\*/.test(commonsCall) && /gsrnamespace=6/.test(commonsCall), true);
   check("svg elendi, tek sonuç listelendi", doc.querySelectorAll(".photo-result").length, 1);
-  check("sonuç sayısı ve sorgu gösterildi", /1 sonuç/.test($("photoStatus").textContent) && /«/.test($("photoStatus").textContent), true);
+  check("sonuç sayısı ve sorgu gösterildi", /1 kutu fotoğrafı/.test($("photoStatus").textContent) && /«/.test($("photoStatus").textContent), true);
 
   doc.querySelector(".photo-result").click();
   await tick();
@@ -148,6 +150,53 @@ const chooseFile = async (app, inputId, name = "kutu.png", type = "image/png") =
   doc.querySelector(".medicine-check").click();
   await tick();
   check("yeniden çizimde web fotoğrafı korunuyor", doc.querySelector(".medicine-thumb img")?.getAttribute("src"), "https://upload.test/prograf-kutu.jpg");
+
+  // --- 5b) İlgisiz sonuçlar (eski gazete/kitap sayfaları) elenir ----------
+  app.window.fetch = async url => {
+    const link = String(url);
+    if (link.includes("commons.wikimedia.org")) {
+      return { ok: true, status: 200, json: async () => ({ query: { pages: {
+        1: { title: "File:Brelauer Zeitung 1896 seite 4.jpg", imageinfo: [{ thumburl: "https://upload.test/zeitung-1896.jpg" }] },
+        2: { title: "File:Pantpas 40 mg kutu.jpg", imageinfo: [{ thumburl: "https://upload.test/pantpas-kutu.jpg" }] }
+      } } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ query: { pages: {} }, results: [] }) };
+  };
+  doc.querySelector(".medicine-thumb").click();
+  await tick(10);
+  $("photoQuery").value = "PANTPAS";
+  $("photoSearch").click();
+  await tick(200);
+  check("ilgisiz görsel elendi, kutu fotoğrafı listelendi", doc.querySelectorAll(".photo-result").length, 1);
+  check("kutu fotoğrafı gösterildi", doc.querySelector(".photo-result img").getAttribute("src"), "https://upload.test/pantpas-kutu.jpg");
+  check("elenen sonuç sayısı bildirildi", /ilgisiz sonuç elendi/.test($("photoStatus").textContent), true);
+
+  // --- 5c) Commons/Openverse boşsa arama motoru görselleri denenir --------
+  const ddgCalls = [];
+  app.window.fetch = async url => {
+    const link = String(url);
+    ddgCalls.push(link);
+    if (link.includes("commons.wikimedia.org")) return { ok: true, status: 200, json: async () => ({ query: { pages: {} } }) };
+    if (link.includes("api.openverse.org")) return { ok: true, status: 200, json: async () => ({ results: [] }) };
+    if (decodeURIComponent(link).includes("duckduckgo.com/i.js")) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ results: [
+        { title: "Brelauer Zeitung 1896 Seite 4", thumbnail: "https://ddg.test/zeitung-1896.jpg" },
+        { title: "PANTPAS 40 mg enterik kaplı tablet kutu", thumbnail: "https://ddg.test/pantpas-kutu.jpg" }
+      ] }) };
+    }
+    if (decodeURIComponent(link).includes("duckduckgo.com/?q=")) return { ok: true, status: 200, text: async () => '<a class="btn" vqd="4-99887766" href="#">Görseller</a>' };
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  doc.querySelector(".medicine-thumb").click();
+  await tick(10);
+  $("photoQuery").value = "PANTPAS";
+  $("photoSearch").click();
+  await tick(250);
+  check("CORS köprüsü kullanıldı", ddgCalls.some(url => /allorigins\.win|api\.codetabs\.com/.test(url)), true);
+  check("vqd ile görsel araması yapıldı", ddgCalls.some(url => decodeURIComponent(url).includes("vqd=4-99887766")), true);
+  check("arama motorundan yalnızca ilaç kutusu listelendi", doc.querySelectorAll(".photo-result").length, 1);
+  check("kutu fotoğrafı adresi", doc.querySelector(".photo-result img").getAttribute("src"), "https://ddg.test/pantpas-kutu.jpg");
+  check("kaynak etiketi", doc.querySelector(".photo-result").title.includes("DuckDuckGo"), true);
 
   // --- 6) Commons boşsa Openverse denenir --------------------------------
   const openverseCalls = [];

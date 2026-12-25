@@ -39,8 +39,8 @@ click($("openMenu"));
 check("☰ çekmeceyi açar", [hidden("sideMenu"), hidden("menuBackdrop")], [false, false]);
 check("açıkken aria", [$("openMenu").getAttribute("aria-expanded"), $("sideMenu").getAttribute("aria-hidden")], ["true", "false"]);
 const drawerItems = [...$("sideMenu").querySelectorAll("button")].map(button => button.id);
-check("çekmece sırası", drawerItems, ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "menuArchive", "archiveView", "contactSupport"]);
-check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "Arşivle", "Arşiv (0)", "İletişim"]);
+check("çekmece sırası", drawerItems, ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "menuArchive", "archiveView", "contactSupport"]);
+check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "Arşivle", "Arşiv (0)", "İletişim"]);
 check("çekmecede sürüm var", text("menuVersion"), "v" + version);
 check("seçim yokken arşivle pasif", $("menuArchive").disabled, true);
 
@@ -133,7 +133,10 @@ const sortBar = $("sortBar");
 check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section"), true);
 check("sırala etiketi", sortBar.querySelector(".sort-control span").textContent, "Sırala");
 const sortSelect = $("sortMedicines");
-check("varsayılan sıralama", [sortSelect.value, sortSelect.options[0].textContent], ["", "Varsayılan"]);
+check("açılışta varsayılan sıralama mevcut doz bitişi", [sortSelect.value, sortSelect.options[0].value], ["actualEnd", "actualEnd"]);
+check("sıralama etiketi", sortSelect.selectedOptions[0].textContent, "Mevcut doz bitiş tarihi");
+check("sıralama seçenekleri", [...sortSelect.options].map(option => option.textContent),
+  ["Mevcut doz bitiş tarihi", "Reçete tarihi", "Doz bitiş tarihi", "Eklenme sırası"]);
 sortSelect.value = "prescribedEndDate";
 sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sıralama seçimi korunuyor", $("sortMedicines").value, "prescribedEndDate");
@@ -154,6 +157,32 @@ check("beş bilgi satırı", metaLines,
   ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
 check("sırala çubuğu yapışkan", /\.sort-bar\{[^}]*position:sticky/.test(rowCss), true);
 check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:64px/.test(rowCss), true);
+
+// --- 6d) PDF dışa aktarma -----------------------------------------------
+check("PDF düğmesi çekmecede (Yedek geçmişinden sonra)",
+  [...$("sideMenu").querySelectorAll("button")].slice(0, 7).map(node => node.id),
+  ["openReminders", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "menuArchive"]);
+const pdfCalls = [];
+const canvasProto = app.window.HTMLCanvasElement.prototype;
+canvasProto.getContext = function () {
+  return {
+    fillStyle: "", strokeStyle: "", font: "",
+    fillRect() {}, fillText() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    measureText(value) { return {width: String(value).length * 9}; }
+  };
+};
+canvasProto.toDataURL = function () { return "data:image/jpeg;base64,SLBKRVA="; };
+const blobs = [];
+app.window.Blob = class { constructor(parts, options) { blobs.push({parts, type: options && options.type}); } };
+app.window.URL.createObjectURL = () => "blob:pdf";
+app.window.URL.revokeObjectURL = () => {};
+click($("exportPdf"));
+check("PDF üretildi", blobs.length, 1);
+check("MIME türü application/pdf", blobs[0].type, "application/pdf");
+const pdfText = Buffer.from(blobs[0].parts[0]).toString("latin1");
+check("PDF imzası ve sayfa sayısı", [pdfText.startsWith("%PDF-1.4"), pdfText.includes("/Count 1")], [true, true]);
+check("JPEG sayfa gömülü", pdfText.includes("/DCTDecode"), true);
+check("PDF durum metni", /2 ilaç PDF olarak dışa aktarıldı/.test(text("status")), true);
 
 // --- 7) Güvenli alan (durum çubuğu) -------------------------------------
 const mainActivity = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/java/com/ozzkkk/ilactakip/MainActivity.java"), "utf8");
