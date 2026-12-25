@@ -132,6 +132,10 @@ const rowCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8")
 const sortBar = $("sortBar");
 check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section"), true);
 check("\u201cİlaç Listesi\u201d başlığı kaldırıldı", sortBar.querySelector("h1"), null);
+const hiddenTitle = doc.querySelector("main > h1");
+check("ekran okuyucu için gizli başlık var",
+  [hiddenTitle?.classList.contains("visually-hidden"), hiddenTitle?.textContent], [true, "İlaç Takip — İlaç Listesi"]);
+check("gizli başlık görsel yerleşimi etkilemez", /\.visually-hidden\{[^}]*position:absolute!important/.test(rowCss), true);
 check("\u201cSırala\u201d etiketi kaldırıldı", sortBar.querySelector(".sort-control span"), null);
 check("önce tümünü seç, sonra sıralama", [...sortBar.children].map(node => node.className),
   ["select-all-wrap", "sort-control"]);
