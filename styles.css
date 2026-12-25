@@ -233,8 +233,9 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
   .topbar{padding-top:calc(var(--safe-top) + 6px)}
 }
 
-/* Üst çubuk: ☰ menü · logo + uygulama adı · sürüm
-   Menü çekmeceden, ilaç ekleme sağ alttaki + düğmesinden yapılır. */
+/* Üst çubuk: logo + uygulama adı (en solda) · arama · sıralama.
+   ☰ menü düğmesi bir alt satırda, filtre çiplerinin solunda durur;
+   ilaç ekleme sağ alttaki + düğmesinden yapılır. */
 .topbar{gap:10px}
 .icon-button{flex:0 0 auto;border:1px solid #d5d7da;border-radius:10px;background:#fff;color:#222;font-size:20px;line-height:1;padding:8px 11px;cursor:pointer}
 .icon-button:hover{background:#f1f3f5}
@@ -295,7 +296,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
 /* ---- Sırala çubuğu (üst çubuğun hemen altında) --------------------------- */
 .sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;
-  justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:56px;padding:8px 18px;
+  justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:42px;padding:6px 18px;
   background:#fff;border-bottom:1px solid #e3e5e8;box-shadow:0 1px 3px #0000000d}
 /* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı hizada (18px) durur. */
 .sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 auto;display:flex;
@@ -308,7 +309,14 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar .selection-bar #selectionCount{font-size:calc(12px * var(--text-scale));font-weight:700;color:#176b52}
 .sort-bar .selection-actions{gap:6px}
 .sort-bar .selection-bar button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
-/* Arama kutusu sıralama kutusunun solunda, sağa yaslı grupta. */
+/* Arama ve sıralama kutuları üst çubukta; arama sıralamanın solunda. */
+.topbar .topbar-search{flex:0 1 clamp(120px,26vw,200px);margin:0 0 0 auto}
+.topbar .topbar-search input{width:100%;padding:8px 11px;font-size:calc(13px * var(--text-scale))}
+.topbar .topbar-sort{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
+.topbar .topbar-sort select{max-width:min(215px,52vw);padding:8px 26px 8px 9px;font-size:calc(13px * var(--text-scale))}
+.chips-row{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;background:#f5f6f8}
+.chips-row .icon-button{font-size:18px;padding:7px 10px;border-radius:9px;flex:0 0 auto}
+.chips-row .filter-chips{padding:0;flex:1 1 auto;min-width:0}
 .search-wrap{display:flex;align-items:center;margin:0 0 0 auto}
 .search-wrap input{width:min(190px,42vw);padding:9px 12px;border:1px solid #d5d7da;border-radius:8px;
   background:#fff;color:#222;font-size:calc(14px * var(--text-scale));font-family:inherit}
@@ -318,6 +326,11 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar .sort-control{margin:0;gap:0;font-size:14px;color:#3d444b}
 .sort-bar .sort-control select{max-width:min(230px,60vw)}
 @media(max-width:560px){
+  /* Dar ekranda ad tek başına üst satırda kalsın, arama + sıralama altına insin. */
+  .topbar .brand{flex:1 1 100%}
+  .topbar .topbar-search{flex:1 1 120px;margin-left:0}
+  .topbar .topbar-sort select{max-width:min(168px,44vw);font-size:12.5px}
+  .chips-row{padding:6px 8px 2px;gap:6px}
   .sort-bar{padding:8px 18px;gap:6px}
   .search-wrap{flex:1 1 120px;margin-left:auto}
   .search-wrap input{width:100%;padding:8px 10px;font-size:13px}
@@ -425,6 +438,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .medicine-meta{color:#b3bcc6}
 :root[data-theme="dark"] .medicine-meta.end{color:#8d97a2}
 :root[data-theme="dark"] .medicine-meta.actual{color:#5fd0a4}
+:root[data-theme="dark"] .chips-row{background:#12161a}
 :root[data-theme="dark"] .hint,:root[data-theme="dark"] .status,
 :root[data-theme="dark"] footer,:root[data-theme="dark"] .history-card-note{color:#9aa4ae}
 :root[data-theme="dark"] .medicine-row,:root[data-theme="dark"] .section-title,
