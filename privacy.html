@@ -39,14 +39,14 @@
     <img src="./icons/icon-192.png" alt="">
     <div>
       <h1>İlaç Takip — Gizlilik Politikası</h1>
-      <p class="meta">Son güncelleme: 24.12.2026 · Uygulama sürümü: 2026.12.25.22+</p>
+      <p class="meta">Son güncelleme: 24.12.2026 · Uygulama sürümü: 2026.12.25.25+</p>
     </div>
   </header>
 
   <section>
     <h2>Kısa özet</h2>
     <p><b>Hesap yok, sunucu yok, reklam yok, izleme yok.</b> İlaç kayıtlarınız, doz geçmişiniz, notlarınız ve
-      fotoğraflarınız yalnızca kendi cihazınızda saklanır. Uygulama hiçbir kişisel veriyi toplamaz, satmaz
+      notlarınız yalnızca kendi cihazınızda saklanır. Uygulama hiçbir kişisel veriyi toplamaz, satmaz
       veya üçüncü taraflarla paylaşmaz.</p>
   </section>
 
@@ -56,7 +56,6 @@
       <li>İlaç adı, stok, doz, tarihler ve hatırlatıcı/randevu bilgileri</li>
       <li>Doz kayıtları, atlanan doz sebepleri ve notlar</li>
       <li>Ayarlar (tema, yazı boyutu, bildirim tercihleri, PIN özeti, biyometri kimliği)</li>
-      <li>Seçtiğiniz ilaç fotoğrafları (cihaz içi veritabanında)</li>
     </ul>
     <p>Bu veriler tarayıcı/uygulama deposunda (localStorage, IndexedDB) tutulur. Uygulamayı kaldırdığınızda veya
       tarayıcı verilerini temizlediğinizde silinir. Yedek dosyaları yalnızca sizin başlattığınız indirme ile
@@ -70,19 +69,17 @@
         ilaç saati hatırlatmaları ve haftalık özet. Bildirimler cihazda zamanlanır.</li>
       <li><b>Tam ekran alarm</b> (<code>USE_FULL_SCREEN_INTENT</code>, <code>FOREGROUND_SERVICE</code>,
         <code>WAKE_LOCK</code>): alarm saati geldiğinde kilit ekranı üzerinde çalan hatırlatıcı.</li>
-      <li><b>Kamera / fotoğraflar</b>: yalnızca siz “Ekle” dediğinizde ilaç fotoğrafı seçmek için.</li>
-      <li><b>İnternet</b>: yalnızca “Webde ara” ile ilaç fotoğrafı aradığınızda ve PDF/OCR kütüphaneleri
-        ilk kez indirildiğinde.</li>
+      <li><b>Kamera / galeri</b>: yalnızca bir reçeteyi <b>içe aktarırken</b> (OCR) görsel seçtiğinizde.</li>
+      <li><b>İnternet</b>: yalnızca PDF/OCR kütüphaneleri ilk kez indirilirken ve içe aktarma/karekod
+        sırasında ilaç bilgisi aranırken.</li>
     </ul>
   </section>
 
   <section>
     <h2>Üçüncü taraf hizmetler</h2>
-    <p>“Webde ara” düğmesini kullandığınızda, yazdığınız arama metni görsel arama için şu hizmetlere iletilir:
-      Wikipedia / Wikimedia Commons, Openverse, Bing ve DuckDuckGo. Bu istekler bir CORS köprüsü
-      (api.codetabs.com, api.allorigins.win, api.cors.lol, corsproxy.io) üzerinden geçebilir. Arama dışında
-      hiçbir veri gönderilmez; seçtiğiniz görselin adresi cihazınızda saklanır. İlgili hizmetlerin kendi
-      gizlilik politikaları geçerlidir.</p>
+    <p>İlaç fotoğrafı ekleme özelliği <b>kaldırıldı</b>: uygulama artık görsel arama yapmaz, hiçbir görsel
+      arama hizmetine (Wikipedia, Commons, Bing, DuckDuckGo, Openverse) istek göndermez ve CORS köprüsü
+      kullanmaz.</p>
     <p>PDF/Excel/OCR kütüphaneleri (jsDelivr, cdnjs) ilk kullanımda indirilir ve sonrasında çevrimdışı
       önbellekten yüklenir.</p>
   </section>
@@ -107,13 +104,13 @@
 
   <section class="en">
     <h2>Privacy Policy (English)</h2>
-    <p><b>No accounts, no servers, no ads, no tracking.</b> All medicine data, dose history, notes and photos stay
+    <p><b>No accounts, no servers, no ads, no tracking.</b> All medicine data, dose history and notes stay
       on your device (localStorage / IndexedDB). The app collects, sells or shares no personal data. Backups are
       created only when you start an export and are saved where you choose.</p>
     <p>Permissions: notifications and exact alarms (dose reminders), full-screen intent/foreground service
-      (alarm screen), camera/photos (only when you add a photo), internet (only for “Webde ara” image search and
-      first-time download of PDF/OCR libraries). Image search sends your query text to Wikipedia/Wikimedia
-      Commons, Openverse, Bing and DuckDuckGo, possibly through a CORS proxy; no other data is transmitted.</p>
+      (alarm screen), camera/gallery (only when you import a prescription image for OCR), internet (only for the
+      first-time download of PDF/OCR libraries and lookups while importing). The medicine-photo feature was
+      removed: the app performs no image search and sends no requests to image-search services or CORS proxies.</p>
     <p>The app is a reminder and tracking tool. <b>It does not provide medical advice, diagnosis or treatment.</b>
       Always consult your doctor or pharmacist.</p>
     <p>Contact: <a href="mailto:oelver@hotmail.com">oelver@hotmail.com</a></p>

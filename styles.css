@@ -125,26 +125,6 @@ footer{font-size:calc(12px * var(--text-scale))}
   .medicine-meta{font-size:calc(14px * var(--text-scale))}
 }
 
-/* İlaç adı + ilaç kutusunun fotoğrafı */
-.medicine-title-line{display:flex;align-items:flex-start;gap:10px}
-.medicine-title-line .medicine-title{flex:1 1 auto;min-width:0;margin:0 0 10px}
-/* Boşken dokunulabilir "＋" alanı; fotoğraf gelince aynı alanda görsel görünür. */
-.medicine-thumb{flex:0 0 auto;width:52px;height:52px;padding:0;border-radius:10px;overflow:hidden;background:#f7f8fa;border:1px dashed #c2c8ce;display:flex;align-items:center;justify-content:center;color:#8b9298;font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
-.medicine-thumb:hover{background:#eef1f4;border-color:#9aa3ab}
-.medicine-thumb:focus-visible{outline:2px solid #16845d;outline-offset:2px}
-.medicine-thumb.has-image{cursor:default;background:#fff;border:1px solid #e4e6e8}
-.medicine-thumb:disabled{cursor:default}
-.thumb-plus{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
-/* Kutu fotoğrafı kırpılmaz; kutunun tamamı görünsün. */
-.medicine-thumb img{width:100%;height:100%;object-fit:contain;display:block}
-
-/* Kutu fotoğrafı ekleme/kaldırma (satır ayrıntısında) */
-.medicine-photo{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.medicine-photo .photo-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.medicine-photo .file-button{font-size:calc(13px * var(--text-scale));padding:6px 10px;border:1px solid #d5d8dc;border-radius:8px;background:#fff;color:#2b2b2b}
-.medicine-photo .photo-remove{font-size:calc(13px * var(--text-scale));padding:6px 10px}
-.file-button{display:inline-flex;align-items:center;cursor:pointer}
-.file-button input{display:none}
 
 /* ---- Hatırlatıcılar, alarm ve kutu fotoğrafı penceresi ---- */
 .topbar{gap:10px}
@@ -160,14 +140,6 @@ footer{font-size:calc(12px * var(--text-scale))}
 /* Satır başlığı kesilmeden alt satıra sarar. */
 .medicine-title-toggle{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;overflow-wrap:anywhere;hyphens:auto}
 
-.photo-search-row{display:flex;gap:8px;align-items:center}
-.photo-search-row input{flex:1 1 auto;min-width:0;padding:10px;border:1px solid #ccd0d4;border-radius:8px;font-size:calc(15px * var(--text-scale))}
-.photo-search-row button{flex:0 0 auto}
-.photo-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:44vh;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
-.photo-result{padding:0;border:1px solid #e0e3e6;border-radius:10px;background:#fff;overflow:hidden;cursor:pointer;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center}
-.photo-result:hover{border-color:#16845d}
-.photo-result:focus-visible{outline:2px solid #16845d;outline-offset:2px}
-.photo-result img{width:100%;height:100%;object-fit:cover;display:block}
 
 .reminder-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
 .reminder-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc}
@@ -206,8 +178,6 @@ footer{font-size:calc(12px * var(--text-scale))}
 }
 
 /* İlaç Fotoğrafı penceresi: "Ekle" menüsü ve düğme satırı */
-.photo-dialog-actions{flex-wrap:wrap;gap:8px;align-items:center}
-.photo-dialog-actions .add-menu-wrap{flex:0 0 auto}
 .details{grid-template-columns:1fr}
 .details .medicine-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .medicine-meta.use-line{color:#28734e}
@@ -353,23 +323,14 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   .sort-bar .sort-control{font-size:13px}
   .sort-bar .sort-control select{max-width:min(150px,44vw);padding:8px 22px 8px 8px;font-size:13px}
 }
-/* ---- Satırlarda sağdaki fotoğraf alanı ---------------------------------- */
-.medicine-title-line{align-items:stretch;gap:12px}
-.medicine-title-line .medicine-title{margin:0;align-self:center}
-.medicine-thumb{width:64px;height:64px;border-radius:12px;font-size:26px}
-@media(min-width:700px){.medicine-thumb{width:72px;height:72px}}
 /* Yalnızca ekran okuyucular için görünür başlık (görsel yerleşimi etkilemez). */
 .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;
   overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 /* ---- Satır başlığı: onay tiki ilaç adıyla aynı hizada ------------------- */
-/* Fotoğraf alanı ve seçim kutusu aynı yüksekliği paylaşır; böylece kutu,
-   adın dikey ortasına hizalanır. */
-:root{--thumb-size:64px}
-@media(min-width:700px){:root{--thumb-size:72px}}
-.medicine-thumb{width:var(--thumb-size);height:var(--thumb-size)}
-.medicine-select{align-items:center;align-self:flex-start;height:var(--thumb-size);padding-top:0;
-  width:17px;min-width:17px;margin:0 0 0 0}
-.medicine-title-line .medicine-title{align-self:center}
+/* Tur 21: fotoğraf alanı kaldırıldı; başlık satırı yalnızca ad + rozet taşır. */
+.medicine-title-line{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px}
+.medicine-title-line .medicine-title{flex:1 1 auto;min-width:0;margin:0}
+.medicine-select{align-self:flex-start;padding-top:2px;width:17px;min-width:17px;margin:0}
 
 /* ---- Satır durum rozeti (kalan gün) ------------------------------------ */
 .medicine-badge{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;
@@ -505,9 +466,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .fab{background:#2f9c7a;color:#08120e}
 :root[data-theme="dark"] .icon-button{background:#252c34;color:#e6e9ec;border-color:#39424c}
 :root[data-theme="dark"] .icon-button:hover{background:#2e3740}
-:root[data-theme="dark"] .medicine-thumb{background:#252c34;border-color:#39424c;color:#cfd6de}
-:root[data-theme="dark"] .medicine-thumb.has-image{background:#252c34}
-:root[data-theme="dark"] .photo-result,:root[data-theme="dark"] .file-button,
 :root[data-theme="dark"] .snapshot-row,:root[data-theme="dark"] .reminder-row,
 :root[data-theme="dark"] .history-medicine-row{background:#252c34;border-color:#39424c;color:#e6e9ec}
 :root[data-theme="dark"] .pagination button{background:#252c34;color:#e6e9ec;border-color:#39424c}
@@ -649,11 +607,8 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-list-view="compact"] .medicine-row::before{top:8px;bottom:8px;width:3px}
 :root[data-list-view="compact"] .medicine-badge{display:none}
 :root[data-list-view="compact"] .days-ring{display:grid}
-:root[data-list-view="compact"]{--thumb-size:44px}
-:root[data-list-view="compact"] .medicine-thumb{width:44px;height:44px;border-radius:10px;font-size:20px}
 :root[data-list-view="compact"] .medicine-title{font-size:calc(14.5px * var(--text-scale));margin:0}
 :root[data-list-view="compact"] .medicine-title-line{gap:8px;align-items:center}
-:root[data-list-view="compact"] .medicine-select{height:44px}
 :root[data-list-view="compact"] .stock-meter{height:4px;margin:7px 0 5px;max-width:230px}
 :root[data-list-view="compact"] .medicine-metas{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:4px}
 :root[data-list-view="compact"] .medicine-meta{padding:2px 0;border-bottom:0;font-size:calc(11.5px * var(--text-scale))}
@@ -713,7 +668,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 @media(prefers-reduced-motion:no-preference){
   :root[data-list-view="compact"] .medicine-title-line{flex-wrap:nowrap}
 }
-:root[data-list-view="compact"] .medicine-thumb{order:2}
 :root[data-list-view="compact"] .days-ring{order:3;margin-left:2px}
 :root[data-list-view="compact"] .expand{order:4}
 :root[data-theme="dark"][data-list-view="compact"] .medicine-list{background:#1b2027;border-color:#2c333b}
@@ -936,24 +890,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .brand strong{font-size:var(--list-title-size);line-height:1.2}
 .medicine-title{font-size:var(--list-title-size)}
 :root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
-
-/* ---- Tur 17: fotoğraf arama — ek kaynaklar, süzgeç ve bağlantı ---------- */
-.photo-open-search{display:inline-block;margin:6px 0 0;font-size:calc(12px * var(--text-scale));
-  font-weight:600;color:#16845d;text-decoration:none}
-.photo-open-search:hover{text-decoration:underline}
-.photo-force{margin:4px 0 6px;padding:9px 12px;font-size:calc(13px * var(--text-scale))}
-.photo-url-row{display:flex;gap:8px;align-items:center;margin:10px 0 4px;padding-top:10px;
-  border-top:1px dashed #e3e7ea}
-.photo-url-row input{flex:1 1 auto;min-width:0;padding:10px;border:1px solid #ccd0d4;border-radius:8px;
-  font-family:inherit;font-size:calc(13.5px * var(--text-scale));color:#1d2329;background:#fff}
-.photo-url-row input:focus{outline:none;border-color:#16845d;box-shadow:0 0 0 3px #16845d22}
-.photo-url-row button{flex:0 0 auto}
-.photo-result.broken{cursor:default;border-style:dashed;color:#8b9298;
-  font-size:calc(11px * var(--text-scale));text-align:center;padding:6px}
-:root[data-theme="dark"] .photo-open-search{color:#4fd1a1}
-:root[data-theme="dark"] .photo-url-row{border-top-color:#2c333b}
-:root[data-theme="dark"] .photo-url-row input{background:#12161a;border-color:#3a434c;color:#e6e9ec}
-@media(prefers-reduced-motion:reduce){.photo-open-search{text-decoration:none}}
 
 /* ---- Tur 19: üst bölge, ana ekran düğmesi ve dokunma geri bildirimi ------ */
 /* ☰ düğmesinin hemen sağında duran "ana ekran" düğmesi: aynı kutu ölçüsü,

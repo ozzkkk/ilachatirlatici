@@ -144,7 +144,7 @@ Play Console → **Policy → App content**:
 8. **Sensitive permissions** (varsa sorulur):
    - `USE_FULL_SCREEN_INTENT`: alarm/hatırlatıcı gerekçesi (metin `store/content-rating.md` içinde)
    - `SCHEDULE_EXACT_ALARM`, `POST_NOTIFICATIONS`: ilaç saati hatırlatması
-   - Kamera/fotoğraf: yalnızca kullanıcı ilaç fotoğrafı eklediğinde
+   - Kamera/galeri: yalnızca kullanıcı reçete görselini OCR için içe aktardığında
 9. **News app**: No · **COVID-19 apps**: No.
 
 ---
@@ -152,7 +152,7 @@ Play Console → **Policy → App content**:
 ## 7) Test ve üretim
 
 1. **Internal testing**: kendi hesabınızla katılıp APK'yı cihaza kurun; bildirim, alarm, biyometri,
-   yedek geri yükleme ve fotoğraf aramayı deneyin.
+   yedek geri yükleme ve reçete görseli içe aktarmayı (OCR) deneyin.
 2. **Closed testing (12+ kullanıcı, 14 gün)**: kişisel hesaplarda zorunlu. Test kullanıcılarının
    e-postalarını ekleyin, katılım linkini paylaşın, 14 gün boyunca yüklü kalsın.
 3. **Apply for production** → **Production → Create new release** → aynı AAB → *Start rollout*.

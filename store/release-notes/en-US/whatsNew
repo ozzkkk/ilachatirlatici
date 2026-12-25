@@ -1,7 +1,4 @@
-• Daily stock is now deducted at each medicine's reminder time (Settings → Stock deduction)
-• The top area scrolls with the list; cards no longer peek behind it
-• Filter chips wrap to fit; the page no longer pans sideways
-• New home button next to ☰: resets search, filters and sorting
-• “Select all” now toggles: tap to select, tap again to clear
-• Removed the tap-highlight ring; checkboxes aligned
-• Contact now opens the GitHub issues page instead of e-mail
+• Removed the medicine-photo feature: no thumbnail slot, no camera/gallery buttons, no web image search, no related setting
+• The row title now shows only the medicine name and status badge; long names get the full width
+• Privacy: no image-search requests and no CORS proxy are used
+• Stock deduction, scrolling top area, home button and select-all fixes are unchanged

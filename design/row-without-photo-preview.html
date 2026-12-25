@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tur 21 · fotoğraf alanı kaldırıldı — satır düzeni</title>
+<!-- Gerçek uygulama stilleri: bu sayfa index.html'in ilaç satırlarını birebir kullanır. -->
+<link rel="stylesheet" href="../styles.css?v=preview21">
+<style>
+  body{background:#eef1f4;padding:18px;margin:0}
+  .wrap{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;max-width:1120px;margin:0 auto}
+  .pane{width:360px;background:#f5f6f8;border:1px solid #d5dae0;border-radius:16px;overflow:hidden;
+    box-shadow:0 6px 20px #0b1c2414}
+  .pane.dark{background:#12161a;border-color:#2c333b}
+  .pane-cap{font:600 12px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+    color:#5b646d;padding:10px 14px;background:#fff;border-bottom:1px solid #e3e7ea}
+  .pane.dark .pane-cap{background:#1b2027;color:#a8b3bd;border-bottom-color:#2c333b}
+  .pane iframe{display:block;width:100%;height:520px;border:0}
+  .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
+    background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
+  .notes h1{font-size:17px;margin:0 0 10px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{margin-bottom:9px}
+  .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .sticky-note{margin-top:12px;padding:10px 12px;border-left:3px solid #176b52;background:#eef7f2;border-radius:8px;font-size:13px}
+  /* iframe içinde yalnızca satır listesi gösterilir. */
+  .solo body{background:transparent;padding:0}
+  .solo .wrap{display:block;max-width:none}
+  .solo .notes,.solo .pane-cap{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="pane">
+    <div class="pane-cap">Açık tema · 360 px</div>
+    <iframe title="Açık tema satır düzeni" src="./row-without-photo-preview.html?theme=light&solo=1"></iframe>
+  </div>
+  <div class="pane dark">
+    <div class="pane-cap">Koyu tema · 360 px</div>
+    <iframe title="Koyu tema satır düzeni" src="./row-without-photo-preview.html?theme=dark&solo=1"></iframe>
+  </div>
+  <div class="notes">
+    <h1>Tur 21 · fotoğraf ekleme kaldırıldı</h1>
+    <ol>
+      <li>Satırın sağındaki <b>＋ / küçük resim</b> alanı yok: başlık satırı yalnızca <b>ilaç adı + durum rozeti + kalan gün halkası</b> taşır.</li>
+      <li>Kart artık tam genişlik kullanır; uzun ilaç adları eskisi gibi sarar, <b>beş bilgi satırı</b> yerinde durur.</li>
+      <li>Soldaki onay tiki ilk satırla hizalı (<code>padding-top:2px</code>); “Tümünü seç” kutusu aynı 30 px sütunda kalır.</li>
+      <li>Gerekçe: “İlaç Fotoğrafı” penceresi, webden görsel arama (Wikipedia · Commons · Bing · DuckDuckGo · Openverse + CORS köprüleri), IndexedDB fotoğraf deposu, görsel önbelleği ve ayarlardaki anahtar <b>kodlarıyla</b> silindi.</li>
+      <li>Reçete/görsel <b>içe aktarma (OCR)</b> ve karekod akışı etkilenmedi.</li>
+    </ol>
+    <div class="sticky-note">Yedek metni artık “Fotoğraflar yedeğe dahil değildir” demez; gizlilik metinlerinde kamera izni yalnızca OCR içe aktarma için anılır.</div>
+  </div>
+</div>
+<script>
+  // iframe içinde tema ve sade yerleşim uygulanır (özyineleme olmaz).
+  const params = new URLSearchParams(location.search);
+  const solo = params.get("solo") === "1";
+  if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  const wrap = document.getElementById("wrap");
+  if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
+
+  const row = (name, tone, badge, days, stock, daily, metin) => `
+    <article class="medicine-row" data-tone="${tone}">
+      <div class="row-head">
+        <label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="${name} seç"></label>
+        <div style="min-width:0;flex:1">
+          <div class="medicine-title-line">
+            <button type="button" class="medicine-title medicine-title-toggle" aria-expanded="false">${name}</button>
+            <span class="medicine-badge ${tone}">${badge}</span>
+            <span class="days-ring" data-tone="${tone}" style="--pct:${stock}" aria-hidden="true">
+              <span class="days-ring-inner"><b>${days}</b><small>gün</small></span>
+            </span>
+          </div>
+          <div class="stock-meter" aria-hidden="true"><span style="width:${stock}%"></span></div>
+          <div class="medicine-metas">
+            <div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">20.12.2026</span></div>
+            <div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">30.12.2026</span></div>
+            <div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">${metin}</span></div>
+            <div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">${stock}</span></div>
+            <div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">${daily}</span></div>
+          </div>
+        </div>
+        <button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="false">⌄</button>
+      </div>
+      <div class="details hidden">
+        <div class="medicine-actions">
+          <button type="button" class="edit secondary">Düzenle</button>
+          <button type="button" class="stock-add secondary">＋ Stok ekle</button>
+          <button type="button" class="stock-minus secondary">−1 doz</button>
+          <button type="button" class="delete danger">Sil</button>
+        </div>
+      </div>
+    </article>`;
+
+  wrap.insertAdjacentHTML("beforeend",
+    '<div class="pane" style="width:100%;max-width:360px">' +
+    '<div class="pane-cap">Satırlar (fotoğraf alanı yok)</div>' +
+    '<div class="medicine-list" style="border-radius:0">' +
+    row("Parol 500 mg Film Kaplı Tablet", "ok", "12 gün kaldı", 12, 86, 3, "05.01.2027") +
+    row("Majezik 100 mg", "urgent", "3 gün kaldı", 3, 10, 2, "27.12.2026") +
+    '</div></div>');
+</script>
+</body>
+</html>
