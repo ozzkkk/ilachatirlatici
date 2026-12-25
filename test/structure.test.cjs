@@ -181,8 +181,54 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("yumuşak hareket + hareket azaltma", [/:@keyframes/.test(css) || /@keyframes details-in/.test(css),
     /@media\(prefers-reduced-motion:reduce\)/.test(css)], [true, true]);
   check("boş liste çağrı ekranı CSS", [/\.empty-state\{display:grid/.test(css), /\.empty-add\{margin-top:10px\}/.test(css)], [true, true]);
+  // Tur 12: kompakt görünüm + kalan gün halkası (kart görünümünde gizli).
+  const ring = firstRow.querySelector(".days-ring");
+  check("halka var ve dekoratif", [Boolean(ring), ring.getAttribute("aria-hidden")], [true, "true"]);
+  check("halka durum tonunu taşır", ring.dataset.tone, firstRow.dataset.tone);
+  check("halka doluluk oranı 6-100 arası", (() => {
+    const pct = Number(ring.style.getPropertyValue("--pct"));
+    return pct >= 6 && pct <= 100;
+  })(), true);
+  check("beş bilgi satırı sarmalayıcı içinde", firstRow.querySelectorAll(".medicine-metas > .medicine-meta").length, 5);
+  check("halka metni rozetle aynı gün sayısı", [ring.querySelector("b").textContent.trim(),
+    ring.querySelector("small").textContent.trim(), firstRow.querySelector(".medicine-badge").textContent],
+    ["0", "gün", "Bugün bitiyor"]);
+  check("kart görünümünde halka gizli", /\.days-ring\{display:none/.test(css), true);
+  check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{display:grid\}/.test(css), true);
+  check("kompakt görünüm tek kart listesi", /:root\[data-list-view="compact"\] \.medicine-list\{display:block/.test(css), true);
+  check("kompakt görünümde rozet yerine halka", /:root\[data-list-view="compact"\] \.medicine-badge\{display:none\}/.test(css), true);
+  check("üst bölge yapışkan çipler", /\.chips-row\{position:sticky/.test(css), true);
+  check("arama odağında halka", /\.search-wrap:focus-within input\{border-color:#16845d/.test(css), true);
+  check("çekmece ve menü köşe/gölge tutarlı", [/\.add-menu\{border-radius:14px/.test(css), /\.side-menu\{width:min\(80vw,300px\);border-radius:0 16px 16px 0/.test(css)], [true, true]);
+  check("kompakt görünüm koyu tema desteği", /:root\[data-theme="dark"\] \.days-ring small\{color:#9aa4ae\}/.test(css), true);
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
+
+  // Liste görünümü ayarı: varsayılan kart, kalıcı ayarla kompakt.
+  const defaultApp = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()] });
+  await tick();
+  check("varsayılan liste görünümü kart", defaultApp.document.documentElement.dataset.listView, "card");
+  check("ayarlarda liste görünümü seçeneği", [
+    Boolean(defaultApp.document.getElementById("settingListView")),
+    [...defaultApp.document.querySelectorAll("#settingListView option")].map(option => option.value)
+  ], [true, ["card", "compact"]]);
+  check("varsayılan görünüm testi sonrası konsol hatası yok", defaultApp.errors.length, 0);
+  defaultApp.close();
+  const compactApp = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    storage: {[SETTINGS_STORE]: {listView: "compact"}}
+  });
+  await tick();
+  check("kayıtlı kompakt görünüm uygulanır", compactApp.document.documentElement.dataset.listView, "compact");
+  check("geçersiz liste görünümü karta düşer", (() => {
+    const bad = createApp({when: [2026, 12, 24, 12, 0], records: [medicine()], storage: {[SETTINGS_STORE]: {listView: "grid"}}});
+    const view = bad.document.documentElement.dataset.listView;
+    bad.close();
+    return view;
+  })(), "card");
+  check("kompakt görünüm testi sonrası konsol hatası yok", compactApp.errors.length, 0);
+  compactApp.close();
 
   // Boş liste: ikon + düğme; düğme ilaç ekleme penceresini açar.
   const emptyApp = createApp({ when: [2026, 12, 24, 12, 0], records: [] });

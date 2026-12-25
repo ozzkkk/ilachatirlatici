@@ -8,7 +8,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
 const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system",
-  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:""};
+  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:"", listView:"card"};
+const LIST_VIEW_OPTIONS = ["card", "compact"];
 const THEME_OPTIONS = ["system", "light", "dark"];
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
@@ -32,6 +33,7 @@ function normalizeSettings(raw) {
     lockPin: typeof value.lockPin === "string" ? value.lockPin.slice(0, 32) : DEFAULT_SETTINGS.lockPin,
     lockMinutes: Number.isFinite(Number(value.lockMinutes)) ? Math.min(60, Math.max(0, Math.round(Number(value.lockMinutes)))) : DEFAULT_SETTINGS.lockMinutes,
     weeklySummary: flag(value.weeklySummary, DEFAULT_SETTINGS.weeklySummary),
+    listView: LIST_VIEW_OPTIONS.includes(value.listView) ? value.listView : DEFAULT_SETTINGS.listView,
     // WebAuthn kimlik kimliği (base64url); yalnız cihazda saklanır.
     bioId: typeof value.bioId === "string" ? value.bioId.slice(0, 400) : DEFAULT_SETTINGS.bioId
   };
@@ -55,6 +57,12 @@ function resolvedTheme(theme = settings.theme) {
   if (theme === "light") return "light";
   return preferredDark() ? "dark" : "light";
 }
+// Liste görünümü: kart (geniş) ya da kompakt (kalan gün halkası).
+function applyListView() {
+  const value = LIST_VIEW_OPTIONS.includes(settings.listView) ? settings.listView : "card";
+  document.documentElement.dataset.listView = value;
+  return value;
+}
 function applyTheme() {
   const theme = resolvedTheme();
   const root = document.documentElement;
@@ -72,6 +80,7 @@ try {
   }
 } catch (error) { console.warn("Tema dinleyicisi kurulamadı:", error); }
 applyTheme();
+applyListView();
 // ---- Uygulama kilidi (PIN) --------------------------------------------
 // PIN düz metin olarak saklanmaz; cihaz içi iki turlu özet tutulur
 // (amaç: localStorage'daki değeri okuyup doğrudan kullanmayı zorlaştırmak).
@@ -255,7 +264,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.14";
+const APP_BUILD = "2026.12.25.15";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2270,7 +2279,11 @@ function render() {
     const stockLeft = Number(m.stock) || 0;
     const stockDays = dailyUse > 0 ? stockLeft / dailyUse : null;
     const meterWidth = stockDays === null ? 100 : Math.max(4, Math.min(100, Math.round(stockDays / 30 * 100)));
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')+'<button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div><div class="stock-actions"><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button></div></div>';
+    // Kompakt görünümde kalan gün halkası (kart görünümünde gizli).
+    const ringDays = rowStatus ? rowStatus.days : null;
+    const ringPct = ringDays === null ? 0 : Math.max(6, Math.min(100, Math.round(Math.abs(ringDays) / 30 * 100)));
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')
+      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'gün')+'</small></span></span>':'')+'<button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div><div class="stock-actions"><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button></div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -3667,15 +3680,21 @@ function renderHistory() {
   const percentText = stats => stats.percent === null ? "kayıt yok" : "%" + stats.percent;
   summary.innerHTML = "";
   const cards = [
-    {label: "7 günlük uyum", value: percentText(week), note: week.taken + " alındı · " + week.missed + " aksadı"},
-    {label: "30 günlük uyum", value: percentText(month), note: month.taken + " alındı · " + month.missed + " aksadı"},
+    {label: "7 günlük uyum", value: percentText(week), note: week.taken + " alındı · " + week.missed + " aksadı", percent: week.percent},
+    {label: "30 günlük uyum", value: percentText(month), note: month.taken + " alındı · " + month.missed + " aksadı", percent: month.percent},
     {label: "Geçen hafta", value: percentText(previous),
-      note: fmt(previous.from) + " – " + fmt(previous.to) + " · " + previous.taken + " alındı · " + previous.missed + " aksadı"}
+      note: fmt(previous.from) + " – " + fmt(previous.to) + " · " + previous.taken + " alındı · " + previous.missed + " aksadı",
+      percent: previous.percent}
   ];
   for (const card of cards) {
     const box = document.createElement("div");
     box.className = "history-card";
-    box.innerHTML = '<span class="history-card-label"></span><strong class="history-card-value"></strong><span class="history-card-note"></span>';
+    // Uyum yüzdesi halka olarak: renk eşiğe göre (iyi/orta/zayıf), kayıt yoksa gri.
+    const tone = card.percent === null ? "" : card.percent >= 85 ? "iyi" : card.percent >= 60 ? "orta" : "zayif";
+    box.dataset.tone = tone;
+    box.innerHTML = '<span class="history-card-label"></span>'
+      + '<span class="history-ring" style="--pct:' + (card.percent ?? 0) + '"' + (card.percent === null ? ' data-empty="1"' : '') + ' aria-hidden="true"><strong class="history-card-value"></strong></span>'
+      + '<span class="history-card-note"></span>';
     box.querySelector(".history-card-label").textContent = card.label;
     box.querySelector(".history-card-value").textContent = card.value;
     box.querySelector(".history-card-note").textContent = card.note;
@@ -4181,6 +4200,7 @@ function renderSettingsDialog() {
   if(!enabled||!days||!source||!sound||!vibrate)return;
   $("settingTextScale").value=String(settings.textScale);
   if($("settingTheme"))$("settingTheme").value=settings.theme;
+  if($("settingListView"))$("settingListView").value=settings.listView;
   if($("settingLock"))$("settingLock").checked=settings.lockEnabled;
   if($("settingLockMinutes"))$("settingLockMinutes").value=String(settings.lockMinutes);
   if($("changePin"))$("changePin").textContent=settings.lockPin?"PIN değiştir":"PIN belirle";
@@ -4284,10 +4304,12 @@ $("applySettings").addEventListener("click", () => {
     lockPin:settings.lockPin,
     lockMinutes:Number($("settingLockMinutes").value),
     weeklySummary:$("settingWeekly").checked,
+    listView:$("settingListView").value,
     bioId:settings.bioId
   });
   persistSettings();
   applyTextScale();
+  applyListView();
   renderSettingsDialog();
   $("settingsDialog").close();
   // Görsel ayarı değiştiyse satırlar yeniden çizilir; görseller yeniden yüklenir.

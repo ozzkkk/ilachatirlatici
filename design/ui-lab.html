@@ -263,12 +263,12 @@
        kesikli çizgiyle ayrıldı — taranması kolay. Boş liste artık ikon + “İlk ilacını ekle” düğmesi.</p>
   </section>
 
-  <!-- ============ C ============ -->
+  <!-- ============ C (uygulandı: Ayarlar → Liste görünümü → Kompakt) ============ -->
   <section class="card vC">
     <div class="card-head">
       <span class="tag alt2">C</span>
       <h2>Veri odaklı kompakt satır</h2>
-      <small>tek satır başlık · üç metrik · kalan gün halkası</small>
+      <small>uygulandı (2026.12.25.15) · Ayarlar → Liste görünümü = Kompakt · kalan gün halkası</small>
     </div>
     <div class="app">
       <div class="topbar"><span class="logo">İT</span><strong>İlaç Takip</strong></div>
@@ -323,18 +323,25 @@
         <div class="thumb">＋</div>
       </div>
     </div>
-    <p class="note">En çok ilacı tek ekranda gösterir (10 ilaç ≈ 10 kısa satır). Sağdaki halka “kaç gün kaldı”yı
-       renk + sayı ile verir; stok/günlük metrik olarak ince yazıda kalır — yaşlı kullanıcı için A/B daha okunaklı olabilir.</p>
+    <p class="note"><b>Uygulandı ama varsayılan değil.</b> Ayarlar → “Liste görünümü = Kompakt (halka)” seçilince
+       liste tek kart içinde birleşir, rozet yerine kalan gün halkası gelir; beş bilgi satırı iki kolonda kalır.
+       Varsayılan “Kart (geniş)” — beğenilmezse tek adımda geri alınır. Halka <code>aria-hidden</code>,
+       gün sayısı ekran okuyucuya rozet metninden ulaşır.</p>
   </section>
 
   <section class="card">
-    <div class="card-head"><span class="tag" style="background:#3d444b">+</span><h2>Varyantlardan bağımsız küçük dokunuşlar</h2></div>
+    <div class="card-head"><span class="tag" style="background:#3d444b">+</span><h2>Varyantlardan bağımsız küçük dokunuşlar</h2>
+      <small>hepsi uygulandı (2026.12.25.15)</small></div>
     <ul style="margin:0;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
-      <li><b>Sistem yazı tipi</b> (Inter/system-ui): Arial’e göre daha temiz, sayılar hizalı.</li>
-      <li><b>Boş durum</b> ekranı: liste boşken ikon + “İlk ilacını ekle” düğmesi (şu an yalnız gri metin).</li>
-      <li><b>Yumuşak hareket</b>: satır açılması, ekleme menüsü ve geri al şeridinde 150–200 ms geçiş.</li>
-      <li><b>Kontrast</b>: ikincil metinleri #5b646d’ye çekmek (WCAG AA) — şu an yer yer #858585.</li>
-      <li><b>Koyu tema</b> rötuşu: kart kenarlıkları ve rozet zeminleri (yukarıdaki 🌙 düğmesiyle bak).</li>
+      <li><b>Yazı tipi</b>: Arial korundu (sistem fontu denenmedi — kullanıcı kararı).</li>
+      <li><b>Boş durum</b> ekranı: ikon + “İlk ilacını ekle” düğmesi.</li>
+      <li><b>Yumuşak hareket</b>: satır açılması, ekleme menüsü ve geri al şeridinde 150–200 ms geçiş
+        (<code>prefers-reduced-motion</code> ile kapanır).</li>
+      <li><b>Kontrast</b>: ikincil metinler #5b646d (WCAG AA).</li>
+      <li><b>Yapışkan çip satırı</b>: kaydırırken üstte kalır; arama kutusu odaklanınca halka ve hafif yükselme.</li>
+      <li><b>＋ menüsü ve çekmece</b>: kart diliyle aynı köşe (14–16 px), gölge ve geçiş.</li>
+      <li><b>Geçmiş ekranı</b>: uyum yüzdeleri mini halka (iyi / orta / zayıf eşiği), kayıt yoksa gri halka.</li>
+      <li><b>Koyu tema</b> rötuşu: kart kenarlıkları, halka içi ve rozet zeminleri (yukarıdaki 🌙 düğmesiyle bak).</li>
     </ul>
   </section>
 </div>
