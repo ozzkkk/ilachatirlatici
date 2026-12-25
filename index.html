@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.19">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.20">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.19">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.20">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.19" defer></script>
+  <script src="./app.js?v=2026.12.25.20" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -248,8 +248,14 @@
       <input id="photoQuery" type="search" placeholder="Örn. Parol 500 mg" aria-label="Fotoğraf arama metni">
       <button id="photoSearch" type="button" class="primary">Webde ara</button>
     </div>
+    <a id="photoOpenSearch" class="photo-open-search" href="https://www.google.com/search?tbm=isch" target="_blank" rel="noopener">Bulamadınız mı? Görsellerde kendiniz arayın ↗</a>
     <p id="photoStatus" class="hint" role="status"></p>
+    <button id="photoForce" type="button" class="secondary photo-force hidden"></button>
     <div id="photoResults" class="photo-results"></div>
+    <div class="photo-url-row">
+      <input id="photoUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://… görsel bağlantısı" aria-label="Görsel bağlantısı">
+      <button id="photoUrlAdd" type="button" class="secondary">Bağlantıdan ekle</button>
+    </div>
     <div class="review-actions photo-dialog-actions">
       <div class="add-menu-wrap">
         <button id="photoAdd" type="button" class="primary" aria-expanded="false" aria-controls="photoAddMenu">Ekle <span class="menu-caret">▾</span></button>

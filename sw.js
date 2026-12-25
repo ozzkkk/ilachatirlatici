@@ -8,9 +8,9 @@ let hadPreviousWorker = false;
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=2026.12.25.19",
-  "./styles.css?v=2026.12.25.19",
-  "./app.js?v=2026.12.25.19",
+  "./manifest.webmanifest?v=2026.12.25.20",
+  "./styles.css?v=2026.12.25.20",
+  "./app.js?v=2026.12.25.20",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./assets/fonts/DejaVuSans-TR.ttf"

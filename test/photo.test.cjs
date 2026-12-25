@@ -227,6 +227,69 @@ const chooseFile = async (app, inputId, name = "kutu.png", type = "image/png") =
   check("sonuç yok mesajı", /Webde sonuç bulunamadı/.test($("photoStatus").textContent), true);
   check("sonuç yok: liste boş", doc.querySelectorAll(".photo-result").length, 0);
 
+  // --- 7b) Bing görselleri: CORS köprüsü + m="{...}" çözümlemesi ---------
+  const bingCalls = [];
+  const bingHtml = '<a class="iusc" m="{&quot;murl&quot;:&quot;https://cdn.test/pantpas-kutu.jpg&quot;,'
+    + '&quot;turl&quot;:&quot;https://tse.test/pantpas-kutu.jpg&quot;,&quot;t&quot;:&quot;PANTPAS 40 mg kutu&quot;}"></a>'
+    + '<a class="iusc" m="{&quot;murl&quot;:&quot;https://cdn.test/gazete.jpg&quot;,'
+    + '&quot;turl&quot;:&quot;https://tse.test/gazete.jpg&quot;,&quot;t&quot;:&quot;1896 gazete sayfası&quot;}"></a>';
+  app.window.fetch = async url => {
+    const link = decodeURIComponent(String(url));
+    if (link.includes("commons.wikimedia.org")) return { ok: true, status: 200, json: async () => ({ query: { pages: {} } }) };
+    if (link.includes("bing.com/images/search")) {
+      bingCalls.push(link);
+      return { ok: true, status: 200, text: async () => bingHtml };
+    }
+    return { ok: true, status: 200, json: async () => ({ results: [] }) };
+  };
+  doc.querySelector(".medicine-thumb").click();
+  await tick(10);
+  $("photoQuery").value = "PANTPAS";
+  $("photoSearch").click();
+  await tick(250);
+  check("Bing'e CORS köprüsüyle soruldu", bingCalls.length >= 1 && /^https:\/\/api\.(codetabs\.com|allorigins\.win|cors\.lol)/.test(bingCalls[0]), true);
+  check("Türkçe kutu sorgusu kullanıldı", bingCalls.some(link => /ilaç kutusu|ila%C3%A7%20kutusu/.test(link)), true);
+  check("Bing küçük görseli listelendi", doc.querySelectorAll(".photo-result").length, 1);
+  check("Bing görsel adresi", doc.querySelector(".photo-result img").getAttribute("src"), "https://tse.test/pantpas-kutu.jpg");
+  check("kaynak etiketi Bing", doc.querySelector(".photo-result").title.includes("Bing"), true);
+
+  // --- 7c) Süzgeç hiçbir şeyi beğenmezse "süzgeci atla" sunulur ----------
+  app.window.fetch = async url => {
+    const link = decodeURIComponent(String(url));
+    if (link.includes("commons.wikimedia.org")) return { ok: true, status: 200, json: async () => ({ query: { pages: {
+      1: { title: "File:Headache pills on table.jpg", imageinfo: [{ thumburl: "https://upload.test/pills.jpg" }] }
+    } } }) };
+    return { ok: true, status: 200, json: async () => ({ query: { pages: {} }, results: [] }) };
+  };
+  doc.querySelector(".medicine-thumb").click();
+  await tick(10);
+  $("photoQuery").value = "PANTPAS";
+  $("photoSearch").click();
+  await tick(250);
+  check("süzgeç sonucu eledi", doc.querySelectorAll(".photo-result").length, 0);
+  check("süzgeci atla düğmesi çıktı", [$("photoForce").classList.contains("hidden"), $("photoForce").textContent], [false, "Süzgeci atla · 1 sonucu göster"]);
+  $("photoForce").click();
+  await tick(20);
+  check("ham sonuç gösterildi", doc.querySelector(".photo-result img").getAttribute("src"), "https://upload.test/pills.jpg");
+  check("düğme tekrar gizlendi", $("photoForce").classList.contains("hidden"), true);
+
+  // --- 7d) Bağlantıdan ekleme -------------------------------------------
+  doc.querySelector(".medicine-thumb").click();
+  await tick(10);
+  check("arama bağlantısı markayı taşır", /tbm=isch&q=PROGRAF/.test($("photoOpenSearch").getAttribute("href")), true);
+  $("photoQuery").value = "PANTPAS kutu";
+  $("photoQuery").dispatchEvent(new app.window.Event("input", { bubbles: true }));
+  check("bağlantı yazarken güncellenir", /tbm=isch&q=PANTPAS%20kutu/.test($("photoOpenSearch").getAttribute("href")), true);
+  $("photoUrl").value = "kutu.png";
+  $("photoUrlAdd").click();
+  check("geçersiz bağlantı reddedildi", [/http:\/\/ veya https:\/\//.test($("photoStatus").textContent), $("photoDialog").open], [true, true]);
+  $("photoUrl").value = "https://cdn.test/dis-ticaret/pantpas.png";
+  $("photoUrlAdd").click();
+  await tick();
+  check("bağlantıdan eklenen fotoğraf kaydedildi", JSON.parse(app.window.localStorage.getItem(WEB_PHOTO_STORE) || "{}").m1, "https://cdn.test/dis-ticaret/pantpas.png");
+  check("bağlantı sonrası pencere kapandı", $("photoDialog").open, false);
+  check("bağlantı sonrası alan doldu", doc.querySelector(".medicine-thumb img")?.getAttribute("src"), "https://cdn.test/dis-ticaret/pantpas.png");
+
   // --- 8) Resim olmayan dosya reddedilir -------------------------------
   await chooseFile(app, "photoFiles", "belge.pdf", "application/pdf");
   check("resim olmayan dosya reddedildi", /Yalnızca resim dosyası/.test($("photoStatus").textContent), true);

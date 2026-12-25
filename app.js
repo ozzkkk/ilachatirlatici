@@ -264,7 +264,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.19";
+const APP_BUILD = "2026.12.25.20";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1881,6 +1881,11 @@ function openPhotoDialog(id) {
     ? "Bu ilacın fotoğrafı kayıtlı. Yeni bir fotoğraf seçebilir veya kaldırabilirsiniz."
     : "Webde arayın ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
   $("photoRemove").classList.toggle("hidden", !hasPhoto(id));
+  offerFilterSkip(0);
+  photoRejected = [];
+  updatePhotoSearchLink($("photoQuery").value);
+  const urlInput = $("photoUrl");
+  if (urlInput) urlInput.value = "";
   if (typeof dialog.showModal === "function") dialog.showModal();
 }
 // Dozaj/form/ölçü sözcükleri arama metninden atılır: "PROGRAF 1 MG 50 KAPSUL" → "PROGRAF".
@@ -1899,8 +1904,10 @@ function photoSearchQueries(name, typed) {
   const words = foldText(name).split(" ")
     .filter(word => word && !PHOTO_NOISE_WORDS.test(word) && !/^\d+([.,]\d+)?$/.test(word));
   push(words.slice(0, 3).join(" "));
+  push(brand + " ilaç kutusu");
+  push(brand + " kutu");
   push(brand + " medicine box");
-  return queries.slice(0, 4);
+  return queries.slice(0, 6);
 }
 // Arama sonuçlarında ilaç kutusu yerine çıkan ilgisiz görselleri (eski gazete/kitap
 // sayfaları, gravürler, haritalar, logolar…) elemek için kullanılan kalıplar.
@@ -1940,20 +1947,52 @@ async function searchWikipediaPhoto(query) {
 }
 // Son çare: CORS köprüsü üzerinden DuckDuckGo görselleri. Türkçe ilaç kutuları
 // Commons'ta bulunmadığı için bu kaynak, arama motorundaki kutu fotoğraflarına erişir.
+// CORS köprüleri: sırayla denenir, biri çökerse diğeri devralır.
 const PHOTO_PROXIES = [
+  url => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url),
   url => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
-  url => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+  url => "https://api.cors.lol/?url=" + encodeURIComponent(url),
+  url => "https://corsproxy.io/?url=" + encodeURIComponent(url)
 ];
+const PHOTO_PROXY_TIMEOUT = 9000;
 async function fetchTextViaProxy(target) {
   for (const build of PHOTO_PROXIES) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), PHOTO_PROXY_TIMEOUT) : 0;
     try {
-      const response = await fetch(build(target), {credentials:"omit"});
+      const response = await fetch(build(target), {credentials:"omit", signal: controller ? controller.signal : undefined});
       if (!response || !response.ok || typeof response.text !== "function") continue;
       const text = await response.text();
       if (text && text.length > 40) return text;
     } catch (error) { /* sıradaki köprü denenir */ }
+    finally { if (timer) window.clearTimeout(timer); }
   }
   return "";
+}
+// Bing görsel arama sonuç sayfası (sunucuda üretilen HTML, CORS köprüsüyle okunur).
+// Kartlardaki m="{...}" alanında murl (tam boy) ve turl (Bing küçük görseli) bulunur.
+async function searchBingPhotos(query, limit = 24) {
+  const html = await fetchTextViaProxy("https://www.bing.com/images/search?q=" + encodeURIComponent(query)
+    + "&first=1&count=35&adlt=off&qft=+filterui:photo-photo");
+  if (!html) return [];
+  const decode = value => String(value)
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const items = [], seen = new Set();
+  // Bing kartları m="..." (bazen m='...') içinde JSON taşır; iki biçim de denenir.
+  const pattern = /\bm=(?:"([^"]+)"|'([^']+)')/g;
+  let match;
+  while ((match = pattern.exec(html)) && items.length < limit) {
+    let data = null;
+    try { data = JSON.parse(decode(match[1] || match[2] || "")); } catch (error) { continue; }
+    const full = String(data && (data.murl || data.turl) || "");
+    const thumb = String(data && (data.turl || data.murl) || "");
+    if (!/^https?:/i.test(full) || !/^https?:/i.test(thumb)) continue;
+    if (seen.has(full)) continue;
+    seen.add(full);
+    items.push({url: thumb, full, title: String(data.t || ""), source: "Bing"});
+  }
+  return items;
 }
 async function searchDuckDuckGoPhotos(query, limit = 30) {
   const page = await fetchTextViaProxy("https://duckduckgo.com/?q=" + encodeURIComponent(query) + "&iax=images&ia=images");
@@ -2009,17 +2048,66 @@ async function searchOpenversePhotos(query, limit = 16) {
   }
   return items;
 }
+// Sonuç kartlarını çizer (hem süzgeçli hem "süzgeci atla" listesi için).
+function renderPhotoGrid(items) {
+  const results = $("photoResults");
+  if (!results) return;
+  results.innerHTML = "";
+  for (const item of items.slice(0, 16)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "photo-result";
+    button.title = item.title + (item.source ? " (" + item.source + ")" : "");
+    const image = document.createElement("img");
+    image.src = item.url;
+    image.alt = item.title;
+    image.loading = "lazy";
+    image.referrerPolicy = "no-referrer";
+    // Görsel açılmazsa (site sıcak bağlantıya izin vermiyor) kart sessizce boş kalmasın.
+    image.addEventListener("error", () => {
+      button.classList.add("broken");
+      button.textContent = "Görsel açılamadı";
+      button.disabled = false;
+    }, {once: true});
+    button.append(image);
+    button.addEventListener("click", () => {
+      const id = photoDialogMedicineId;
+      writeWebPhoto(id, item.url);
+      revealRowPhoto(id, rowThumbHolder(id), {url: item.url});
+      $("photoDialog").close();
+      $("status").textContent = PHOTO_LABEL + " webden seçildi ve kaydedildi.";
+    });
+    results.append(button);
+  }
+}
+// Süzgeç hiçbir sonucu beğenmediyse kullanıcı yine de ham listeyi görebilsin.
+let photoRejected = [];
+function offerFilterSkip(count) {
+  const button = $("photoForce");
+  if (!button) return;
+  button.classList.toggle("hidden", count <= 0);
+  button.textContent = count ? "Süzgeci atla · " + count + " sonucu göster" : "";
+}
+function updatePhotoSearchLink(query) {
+  const link = $("photoOpenSearch");
+  if (!link) return;
+  link.href = "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(query || "");
+}
 async function searchPhotos() {
   const typed = String($("photoQuery").value || "").trim();
   const results = $("photoResults");
   if (!typed) { $("photoStatus").textContent = "Aramak için bir ilaç adı yazın."; return; }
   results.innerHTML = "";
+  offerFilterSkip(0);
+  photoRejected = [];
+  updatePhotoSearchLink(typed);
   $("photoStatus").textContent = "Aranıyor…";
   const medicine = medicines.find(m => m.id === photoDialogMedicineId);
   const queries = photoSearchQueries(medicine ? medicine.name : "", typed);
   const tokens = photoBrandTokens(medicine ? medicine.name : "", typed);
   const found = [];
   const seen = new Set();
+  const sources = new Set();
   let usedQuery = "", filtered = 0;
   // Yalnızca marka adı geçen ve ilgisiz sayılmayan görseller kabul edilir;
   // böylece "PANTPAS" aramasında eski kitap/gazete sayfaları listelenmez.
@@ -2029,79 +2117,89 @@ async function searchPhotos() {
       if (seen.has(key)) continue;
       seen.add(key);
       const relevance = photoRelevance(item, tokens);
-      if (!relevance.brand || relevance.junk) { filtered += 1; continue; }
+      if (!relevance.brand || relevance.junk) {
+        filtered += 1;
+        if (photoRejected.length < 24) photoRejected.push({...item, score: relevance.score});
+        continue;
+      }
       found.push({...item, score: relevance.score});
+      if (item.source) sources.add(item.source);
       if (!usedQuery) usedQuery = query;
     }
+  };
+  const attempt = async (label, work) => {
+    try { return await work(); }
+    catch (error) { console.warn(label + " araması başarısız:", error); return []; }
   };
   try {
     if (typeof fetch !== "function") throw new Error("Bu ortamda ağ yok.");
     // 1) Wikipedia madde görseli (marka adıyla).
     for (const query of queries.slice(0, 1)) {
-      try { add(await searchWikipediaPhoto(query), query); }
-      catch (error) { console.warn("Wikipedia araması başarısız:", query, error); }
+      add(await attempt("Wikipedia", () => searchWikipediaPhoto(query)), query);
     }
-    // 2) Wikimedia Commons dosya aramaları (ilk sorgu marka adıdır).
+    // 2) Wikimedia Commons dosya aramaları.
     if (found.length < 8) {
       for (const query of queries) {
-        try { add(await searchCommonsPhotos(query, 24), query); }
-        catch (error) { console.warn("Commons araması başarısız:", query, error); }
+        add(await attempt("Commons", () => searchCommonsPhotos(query, 24)), query);
         if (found.length >= 8) break;
       }
     }
-    // 3) Commons yetersizse açık lisanslı görsel dizini (Openverse).
+    // 3) Bing görselleri (CORS köprüsü): Türkçe ilaç kutuları için en geniş kaynak.
+    if (found.length < 4) {
+      for (const query of queries) {
+        add(await attempt("Bing", () => searchBingPhotos(query)), query);
+        if (found.length >= 8) break;
+      }
+    }
+    // 4) Arama motoru yedeği (DuckDuckGo, CORS köprüsü).
     if (!found.length) {
-      for (const query of queries.slice(0, 2)) {
-        try { add(await searchOpenversePhotos(query, 24), query); }
-        catch (error) { console.warn("Openverse araması başarısız:", query, error); }
+      for (const query of queries.slice(0, 3)) {
+        add(await attempt("DuckDuckGo", () => searchDuckDuckGoPhotos(query)), query);
         if (found.length) break;
       }
     }
-    // 4) Hâlâ sonuç yoksa arama motoru görselleri (CORS köprüsü). Sonuçlar
-    //    yine marka/kutu süzgecinden geçer, ilgisiz görseller listelenmez.
+    // 5) Açık lisanslı görsel dizini (Openverse).
     if (!found.length) {
       for (const query of queries.slice(0, 2)) {
-        try { add(await searchDuckDuckGoPhotos(query), query); }
-        catch (error) { console.warn("DuckDuckGo araması başarısız:", query, error); }
+        add(await attempt("Openverse", () => searchOpenversePhotos(query, 24)), query);
         if (found.length) break;
       }
     }
     if (!found.length) {
-      $("photoStatus").textContent = filtered
-        ? "İlaç kutusuna benzeyen görsel bulunamadı (" + filtered + " ilgisiz sonuç elendi). \u201cEkle\u201d ile kameradan, galeriden veya dosyalardan fotoğraf ekleyebilirsiniz."
-        : "Webde sonuç bulunamadı. Farklı bir ad deneyin ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
+      offerFilterSkip(photoRejected.length);
+      $("photoStatus").textContent = photoRejected.length
+        ? "Marka/kutu süzgecine uyan görsel bulunamadı (" + filtered + " sonuç elendi). Yine de bakmak için aşağıdaki düğmeyi kullanın ya da bağlantıdan ekleyin."
+        : "Webde sonuç bulunamadı. Farklı bir ad deneyin, bilinen bir görsel bağlantısı yapıştırın ya da \u201cEkle\u201d ile kameradan, galeriden, dosyalardan fotoğraf ekleyin.";
       return;
     }
     found.sort((a, b) => b.score - a.score);
     const shown = found.slice(0, 16);
+    offerFilterSkip(0);
     $("photoStatus").textContent = shown.length + " kutu fotoğrafı"
       + (usedQuery ? " \u00ab" + usedQuery + "\u00bb" : "")
+      + (sources.size ? " · " + [...sources].join(", ") : "")
       + (filtered ? " (" + filtered + " ilgisiz sonuç elendi)" : "")
       + " \u2014 kullanmak istediğiniz fotoğrafa dokunun.";
-    for (const item of shown) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "photo-result";
-      button.title = item.title + (item.source ? " (" + item.source + ")" : "");
-      const image = document.createElement("img");
-      image.src = item.url;
-      image.alt = item.title;
-      image.loading = "lazy";
-      image.referrerPolicy = "no-referrer";
-      button.append(image);
-      button.addEventListener("click", () => {
-        const id = photoDialogMedicineId;
-        writeWebPhoto(id, item.url);
-        revealRowPhoto(id, rowThumbHolder(id), {url: item.url});
-        $("photoDialog").close();
-        $("status").textContent = PHOTO_LABEL + " webden seçildi ve kaydedildi.";
-      });
-      results.append(button);
-    }
+    renderPhotoGrid(shown);
   } catch (error) {
     console.warn("Fotoğraf araması başarısız:", error);
     $("photoStatus").textContent = "Arama yapılamadı: " + (error.message || error);
   }
+}
+// Bağlantıdan fotoğraf ekleme: kullanıcı kendi bulduğu görselin adresini yapıştırır.
+function addPhotoFromUrl() {
+  const input = $("photoUrl");
+  const value = String(input && input.value || "").trim();
+  if (!/^https?:\/\//i.test(value)) {
+    $("photoStatus").textContent = "Görsel bağlantısı http:// veya https:// ile başlamalı.";
+    return;
+  }
+  const id = photoDialogMedicineId;
+  writeWebPhoto(id, value);
+  revealRowPhoto(id, rowThumbHolder(id), {url: value});
+  if (input) input.value = "";
+  $("photoDialog").close();
+  $("status").textContent = PHOTO_LABEL + " bağlantıdan eklendi.";
 }
 async function addPhotoFromFile(file) {
   if (!file || !photoDialogMedicineId) return;
@@ -2167,6 +2265,20 @@ $("photoDialog").addEventListener("click", event => {
 $("photoSearch").addEventListener("click", searchPhotos);
 $("photoQuery").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); searchPhotos(); }
+});
+$("photoQuery").addEventListener("input", () => updatePhotoSearchLink($("photoQuery").value));
+// Süzgeç hiçbir sonucu beğenmediyse ham liste gösterilir (kullanıcı karar verir).
+$("photoForce").addEventListener("click", () => {
+  if (!photoRejected.length) return;
+  const items = [...photoRejected].sort((a, b) => b.score - a.score);
+  renderPhotoGrid(items);
+  $("photoStatus").textContent = items.length + " süzgeçsiz sonuç gösteriliyor — ilaç kutusuna uygun olanı seçin.";
+  offerFilterSkip(0);
+});
+// Bağlantıdan ekleme: yapıştırılan görsel adresi doğrudan kaydedilir.
+$("photoUrlAdd").addEventListener("click", addPhotoFromUrl);
+$("photoUrl").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); addPhotoFromUrl(); }
 });
 // "Ekle" menüsü: kameradan / galeriden / dosyalardan
 for (const [inputId, menuButtonId] of [["photoCamera","photoFromCamera"],["photoFile","photoFromGallery"],["photoFiles","photoFromFiles"]]) {
