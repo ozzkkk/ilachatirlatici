@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.6">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.7">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.6">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.7">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.6" defer></script>
+  <script src="./app.js?v=2026.12.25.7" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -114,6 +114,8 @@
     <p class="hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz.</p>
     <div id="historySummary" class="history-summary"></div>
     <div id="historyCalendar" class="history-calendar" role="img" aria-label="Son 5 haftanın kullanım takvimi"></div>
+    <h3 class="history-subtitle">İlaç bazında uyum (son 30 gün)</h3>
+    <div id="historyMedicines" class="history-medicines"></div>
     <h3 class="history-subtitle">Bugünün dozları</h3>
     <div id="historyToday" class="history-today"></div>
     <h3 class="history-subtitle">Son kayıtlar</h3>

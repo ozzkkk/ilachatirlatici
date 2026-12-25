@@ -81,7 +81,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.6";
+const APP_BUILD = "2026.12.25.7";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -318,8 +318,17 @@ function reconcileStock() {
       if(!endOfDay)return m;
       elapsed=1;
     }
+    // "Aldım" ile işaretlenen dozlar stoktan anında düşülür; günlük düşümde yalnızca
+    // eksik kalan dozlar sayılır (çift düşüm olmaz).
+    const marked = stockDosesFor(m);
+    let deduct = 0;
+    for (let offset = 0; offset < elapsed; offset += 1) {
+      const dayKey = addDaysToKey(lastKey, offset);
+      deduct += Math.max(0, daily - (Number(marked[dayKey]) || 0));
+    }
+    if (deduct <= 0) return {...m, stockDoses: pruneStockDoses(marked), stockUpdatedAt: addDaysToKey(lastKey, elapsed)};
     changed=true;
-    return {...m,stock:Math.max(0,Number((stock-elapsed*daily).toFixed(4))),stockUpdatedAt:addDaysToKey(lastKey,elapsed)};
+    return {...m,stock:Math.max(0,Number((stock-deduct).toFixed(4))),stockDoses:pruneStockDoses(marked),stockUpdatedAt:addDaysToKey(lastKey,elapsed)};
   });
   if(changed){try{localStorage.setItem(STORE,JSON.stringify(medicines));}catch(error){console.warn("Stok güncellenemedi:",error);}}
 }
@@ -327,6 +336,74 @@ function scheduleStockDeduction() {
   const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,0,0);
   if(now>=next)next.setDate(next.getDate()+1);
   window.setTimeout(()=>{reconcileStock();render();checkMedicineAlerts();scheduleStockDeduction();},Math.max(1000,next-now));
+}
+// ---- Stok hareketleri ---------------------------------------------------
+// stockDoses: {"YYYY-MM-DD": n} — o gün "Aldım" ile stoktan düşülen doz sayısı.
+const STOCK_DOSE_KEEP_DAYS = 10;
+function stockDosesFor(m) {
+  const value = m && m.stockDoses;
+  return value && typeof value === "object" && !Array.isArray(value) ? {...value} : {};
+}
+function pruneStockDoses(doses, now = new Date()) {
+  const keepFrom = dateKeyFrom(addDays(startOfDay(now), -STOCK_DOSE_KEEP_DAYS));
+  const out = {};
+  for (const [key, count] of Object.entries(doses || {})) {
+    if (key >= keepFrom) out[key] = count;
+  }
+  return out;
+}
+function stockAccountedKey(m) {
+  const parsed = parseDateValue(m && m.stockUpdatedAt);
+  return parsed ? dateKeyFrom(parsed) : "";
+}
+// "Aldım" işaretlenince stoktan bir doz düşer. O günün stoğu günlük düşümle zaten
+// sayıldıysa (geçmiş gün) tekrar düşülmez, ama doz sayacı yine de kaydedilir.
+function deductDoseFromStock(medicineId, at) {
+  const index = medicines.findIndex(item => item.id === medicineId);
+  if (index < 0) return 0;
+  const m = medicines[index];
+  const stock = Number(m.stock) || 0;
+  const dayKey = dateKeyFrom(at);
+  const doses = stockDosesFor(m);
+  const counted = stockAccountedKey(m);
+  const alreadyCounted = Boolean(counted) && dayKey < counted;
+  if (!alreadyCounted) doses[dayKey] = (Number(doses[dayKey]) || 0) + 1;
+  const nextStock = alreadyCounted || stock <= 0 ? stock : Math.max(0, Number((stock - 1).toFixed(4)));
+  medicines[index] = {
+    ...m,
+    stock: nextStock,
+    stockDoses: pruneStockDoses(doses),
+    stockUpdatedAt: m.stockUpdatedAt || todayKey()
+  };
+  try { localStorage.setItem(STORE, JSON.stringify(medicines)); }
+  catch (error) { console.warn("Stok güncellenemedi:", error); }
+  return nextStock;
+}
+// "Aldım" geri alınırsa (Atladım'a çevrilirse) düşülen doz stoğa geri eklenir.
+function refundDoseToStock(medicineId, at) {
+  const index = medicines.findIndex(item => item.id === medicineId);
+  if (index < 0) return 0;
+  const m = medicines[index];
+  const doses = stockDosesFor(m);
+  const dayKey = dateKeyFrom(at);
+  if (!doses[dayKey]) return Number(m.stock) || 0;
+  doses[dayKey] = doses[dayKey] - 1;
+  if (doses[dayKey] <= 0) delete doses[dayKey];
+  const nextStock = Number((((Number(m.stock) || 0) + 1)).toFixed(4));
+  medicines[index] = {...m, stock: nextStock, stockDoses: pruneStockDoses(doses)};
+  try { localStorage.setItem(STORE, JSON.stringify(medicines)); }
+  catch (error) { console.warn("Stok güncellenemedi:", error); }
+  return nextStock;
+}
+// Satırdan hızlı stok düzeltmesi (kutu ekleme / eksik doz düşme).
+function adjustStock(medicineId, delta) {
+  const index = medicines.findIndex(item => item.id === medicineId);
+  if (index < 0) return null;
+  const m = medicines[index];
+  const stock = Math.max(0, Number(((Number(m.stock) || 0) + Number(delta || 0)).toFixed(4)));
+  medicines[index] = {...m, stock, stockUpdatedAt: m.stockUpdatedAt || todayKey(), stockDoses: pruneStockDoses(stockDosesFor(m))};
+  save();
+  return stock;
 }
 function actualEnd(m) {
   const stock=Number(m.stock),daily=Number(m.dailyUse);
@@ -344,6 +421,10 @@ function daysUntil(date) {
   const today=new Date(); today.setHours(0,0,0,0);
   const target=new Date(date); target.setHours(0,0,0,0);
   return Math.round((target-today)/86400000);
+}
+// Stoğu biten (0) ilaçlar: listede rozet "Süresi geçti" görünür, burada da uyarı çıkar.
+function outOfStockMedicines() {
+  return medicines.filter(m => !m.archived && Number(m.dailyUse) > 0 && Number(m.stock) === 0);
 }
 function activeMedicineAlerts() {
   return medicines.filter(m=>!m.archived)
@@ -768,9 +849,14 @@ let alertCheckRunning=false;
 async function checkMedicineAlerts() {
   if(alertCheckRunning)return;alertCheckRunning=true;
   try {
-    const alerts=activeMedicineAlerts(),panel=$("medicineAlerts");
+    const alerts=activeMedicineAlerts(),panel=$("medicineAlerts"),empty=outOfStockMedicines();
     if(panel) {
-      panel.innerHTML="";panel.classList.toggle("hidden",alerts.length===0);
+      panel.innerHTML="";panel.classList.toggle("hidden",alerts.length===0&&empty.length===0);
+      empty.forEach(m=>{
+        const item=document.createElement("div");item.className="medicine-alert stock-out";
+        item.textContent=m.name+" bitti (stok 0). Eczaneden temin edip satırdan “＋ Stok ekle” ile ekleyin.";
+        panel.append(item);
+      });
       alerts.forEach(alert=>{
         const item=document.createElement("div");item.className="medicine-alert";
         const basis=alert.kind==="prescribed"?"doz bitiş tarihi":"tahmini stok bitişi";
@@ -1847,7 +1933,7 @@ function render() {
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row"; row.dataset.medicineId = m.id;
     const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')+'<button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div><div class="medicine-meta use-line">Günlük Kullanım Miktarı　'+esc(m.dailyUse??0)+'</div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')+'<button type="button" class="medicine-thumb" aria-label="İlaç fotoğrafı ekle" title="İlaç fotoğrafı ekle"><span class="thumb-plus" aria-hidden="true">＋</span></button></div><div class="medicine-meta">Reçete Tarihi　'+esc(m.prescriptionDate||"—")+'</div><div class="medicine-meta end">Doz Bitiş Tarihi　'+esc(m.prescribedEndDate||"—")+'</div><div class="medicine-meta actual">Mevcut Doz Bitiş Tarihi　'+fmt(actual)+'</div><div class="medicine-meta stock-line">Mevcut İlaç Miktarı　'+esc(m.stock??0)+'</div><div class="medicine-meta use-line">Günlük Kullanım Miktarı　'+esc(m.dailyUse??0)+'</div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div><div class="stock-actions"><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button></div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");
@@ -1866,6 +1952,21 @@ function render() {
       render();
     });
     row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
+    row.querySelector(".stock-add").addEventListener("click", event => {
+      event.stopPropagation();
+      const daily = Number(m.dailyUse) || 0;
+      const suggested = daily > 0 ? Math.round(daily * 30) : 30;
+      const input = typeof window.prompt === "function" ? window.prompt("Eklenecek miktar (doz/adet):", String(suggested)) : null;
+      const amount = Number(String(input || "").replace(",", "."));
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const stock = adjustStock(m.id, amount);
+      $("status").textContent = m.name + " stoğuna " + amount + " eklendi. Güncel: " + stock + ".";
+    });
+    row.querySelector(".stock-minus").addEventListener("click", event => {
+      event.stopPropagation();
+      const stock = adjustStock(m.id, -1);
+      $("status").textContent = m.name + " stoğundan 1 doz düşüldü. Güncel: " + stock + ".";
+    });
     if (showingArchive) {
       row.querySelector(".restore").addEventListener("click", () => {
         medicines = medicines.map(item => item.id === m.id ? {...item, archived:false} : item);
@@ -2908,6 +3009,51 @@ function adherenceFor(days, now = new Date()) {
   const total = taken + missed;
   return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
 }
+// Verilen aralıkta kayıtlı dozların uyumu (geçen hafta özeti gibi sabit pencereler için).
+function adherenceInRange(from, to) {
+  const log = readReminderLog();
+  let taken = 0, missed = 0;
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine") continue;
+    for (const at of occurrencesBetween(reminder, from, to)) {
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (!entry) continue;
+      if (entry.state === "taken") taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+    }
+  }
+  const total = taken + missed;
+  return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
+}
+// Geçen hafta (pazartesi–pazar) özeti.
+function lastWeekSummary(now = new Date()) {
+  const today = startOfDay(now);
+  const mondayThisWeek = addDays(today, -(isoWeekday(today) - 1));
+  const from = addDays(mondayThisWeek, -7);
+  const to = addDays(mondayThisWeek, -1);
+  const stats = adherenceInRange(from, to);
+  const perMedicine = adherenceByMedicineInRange(from, to);
+  const best = perMedicine.filter(row => row.total > 0).sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1))[0] || null;
+  return {from, to, ...stats, best};
+}
+function adherenceByMedicineInRange(from, to) {
+  const log = readReminderLog();
+  const rows = [];
+  for (const reminder of reminders) {
+    if (reminder.kind !== "medicine") continue;
+    let taken = 0, missed = 0;
+    for (const at of occurrencesBetween(reminder, from, to)) {
+      const entry = log[reminderLogKey(reminder.id, at)];
+      if (!entry) continue;
+      if (entry.state === "taken") taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+    }
+    const total = taken + missed;
+    if (!total) continue;
+    rows.push({name: reminderDisplayName(reminder), taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null});
+  }
+  return rows;
+}
 // Bir günün beklenen/alınan/kaçırılan dozları (bugün için yalnız saati geçenler).
 function dayAdherence(day, now = new Date()) {
   const log = readReminderLog();
@@ -2978,8 +3124,16 @@ function todayDoses(now = new Date()) {
 function markDose(reminder, at, state) {
   const log = readReminderLog();
   const key = reminderLogKey(reminder.id, at);
+  const previous = log[key] && log[key].state;
   log[key] = {...(log[key] || {}), state, due: at.toISOString(), at: Date.now()};
   writeReminderLog(log);
+  // Stok yalnızca durum değişince güncellenir: aynı dozu tekrar "Aldım" saymaz,
+  // "Aldım"dan vazgeçilirse düşülen dozu stoğa geri koyar.
+  if (reminder.kind === "medicine" && reminder.medicineId) {
+    if (state === "taken" && previous !== "taken") deductDoseFromStock(reminder.medicineId, at);
+    else if (state !== "taken" && previous === "taken") refundDoseToStock(reminder.medicineId, at);
+  }
+  render();
   renderHistory();
   renderReminderBanner();
   renderTodaySummary();
@@ -3002,12 +3156,14 @@ function snoozeDose(reminder, at, minutes = SNOOZE_ACTION_MINUTES) {
 function renderHistory() {
   const summary = $("historySummary");
   if (!summary) return;
-  const week = adherenceFor(7), month = adherenceFor(30);
+  const week = adherenceFor(7), month = adherenceFor(30), previous = lastWeekSummary();
   const percentText = stats => stats.percent === null ? "kayıt yok" : "%" + stats.percent;
   summary.innerHTML = "";
   const cards = [
     {label: "7 günlük uyum", value: percentText(week), note: week.taken + " alındı · " + week.missed + " aksadı"},
-    {label: "30 günlük uyum", value: percentText(month), note: month.taken + " alındı · " + month.missed + " aksadı"}
+    {label: "30 günlük uyum", value: percentText(month), note: month.taken + " alındı · " + month.missed + " aksadı"},
+    {label: "Geçen hafta", value: percentText(previous),
+      note: fmt(previous.from) + " – " + fmt(previous.to) + " · " + previous.taken + " alındı · " + previous.missed + " aksadı"}
   ];
   for (const card of cards) {
     const box = document.createElement("div");
@@ -3036,6 +3192,25 @@ function renderHistory() {
       : stats.expected ? " · " + stats.taken + "/" + stats.expected + " doz alındı" : " · planlı doz yok");
     if (cell.today) node.setAttribute("aria-current", "date");
     calendar.append(node);
+  }
+  // İlaç bazında uyum: son 30 günde kaydı olan ilaçlar, en düzenliden başlar.
+  const medList = $("historyMedicines");
+  medList.innerHTML = "";
+  const medRows = adherenceByMedicine(30).filter(row => row.total > 0);
+  if (!medRows.length) {
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = "Son 30 günde işaretlenmiş doz yok. Dozları “Aldım” ile işaretledikçe ilaç bazında uyum burada görünür.";
+    medList.append(hint);
+  }
+  for (const row of medRows) {
+    const item = document.createElement("div");
+    item.className = "history-medicine-row";
+    item.innerHTML = '<span class="history-medicine-name"></span><span class="history-medicine-stats"></span><span class="history-medicine-percent"></span>';
+    item.querySelector(".history-medicine-name").textContent = row.name;
+    item.querySelector(".history-medicine-stats").textContent = row.taken + "/" + row.total + " doz";
+    item.querySelector(".history-medicine-percent").textContent = row.percent === null ? "kayıt yok" : "%" + row.percent;
+    medList.append(item);
   }
   // Bugünün dozları: tek dokunuşla "Aldım" / "Atladım".
   const today = $("historyToday");

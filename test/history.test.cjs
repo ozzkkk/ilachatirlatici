@@ -57,7 +57,13 @@ const buildLog = (entries) => Object.fromEntries(entries);
     card.querySelector(".history-card-label").textContent,
     card.querySelector(".history-card-value").textContent
   ]);
-  check("uyum kartları", cards, [["7 günlük uyum", "%83"], ["30 günlük uyum", "%83"]]);
+  check("uyum kartları", cards, [["7 günlük uyum", "%83"], ["30 günlük uyum", "%83"], ["Geçen hafta", "%100"]]);
+  const medRows = [...doc.querySelectorAll("#historyMedicines .history-medicine-row")].map(row => [
+    row.querySelector(".history-medicine-name").textContent,
+    row.querySelector(".history-medicine-stats").textContent,
+    row.querySelector(".history-medicine-percent").textContent
+  ]);
+  check("ilaç bazında uyum listesi", medRows, [["Parol 500 mg", "5/6 doz", "%83"]]);
   check("uyum notu", doc.querySelector("#historySummary .history-card-note").textContent, "5 alındı · 1 aksadı");
 
   // --- 3) Takvim ısı haritası --------------------------------------------
@@ -124,7 +130,8 @@ const buildLog = (entries) => Object.fromEntries(entries);
   empty.getElementById("openHistory").click();
   check("doz yoksa yol gösterilir", /planlı ilaç dozu yok/.test(empty.getElementById("historyToday").textContent), true);
   check("kayıt yoksa yol gösterilir", /Henüz doz kaydı yok/.test(empty.getElementById("historyLog").textContent), true);
-  check("uyum kaydı yok", [...empty.querySelectorAll("#historySummary .history-card-value")].map(node => node.textContent), ["kayıt yok", "kayıt yok"]);
+  check("uyum kaydı yok", [...empty.querySelectorAll("#historySummary .history-card-value")].map(node => node.textContent), ["kayıt yok", "kayıt yok", "kayıt yok"]);
+  check("ilaç bazında kayıt yok", /işaretlenmiş doz yok/.test(empty.getElementById("historyMedicines").textContent), true);
   check("boş ekranda konsol hatası yok", app.errors.length, 0);
   app.close();
 
@@ -185,6 +192,62 @@ const buildLog = (entries) => Object.fromEntries(entries);
   check("kayıt yokken uyum raporu eklenmez", /kayıt yok/.test(
     (() => { app.document.getElementById("openMenu").click(); app.document.getElementById("openHistory").click(); return app.document.getElementById("historySummary").textContent; })()
   ), true);
+  app.close();
+
+  // --- 11) Stok: "Aldım" stoktan düşer ----------------------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
+    storage: { [REMINDER_STORE]: [reminder()] },
+    stub: quiet
+  });
+  await tick();
+  const doc11 = app.document;
+  doc11.getElementById("openMenu").click();
+  doc11.getElementById("openHistory").click();
+  doc11.querySelector("#historyToday .dose-taken").click();
+  await tick();
+  const saved11 = app.saved();
+  check("aldım → stok 1 azaldı", [saved11[0].stock, saved11[0].stockDoses["2026-12-24"]], [9, 1]);
+  check("satır rozeti güncellendi", doc11.querySelector(".medicine-row .medicine-badge").textContent, "4 gün kaldı");
+  doc11.querySelector("#historyToday .dose-taken").click();
+  await tick();
+  check("ikinci aldım sayılmaz (tek doz)", app.saved()[0].stock, 9);
+  doc11.querySelector("#historyToday .dose-skipped").click();
+  await tick();
+  check("atladım'a çevirince stok geri geldi", app.saved()[0].stock, 10);
+  check("atlandı kaydı yazıldı", doc11.querySelector("#historyToday .history-dose-state").textContent, "Atlandı");
+  check("stok akışı konsol hatası yok", app.errors.length, 0);
+  app.close();
+
+  // --- 12) Günlük düşüm, işaretlenen dozu tekrar düşmez ------------------
+  app = createApp({
+    when: [2026, 12, 24, 23, 59],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 10, dailyUse: 2, stockUpdatedAt: "2026-12-23", stockDoses: { "2026-12-23": 2 } })],
+    stub: quiet
+  });
+  await tick();
+  check("işaretlenen doz günlük düşümde sayılmaz", app.saved()[0].stock, 10);
+  check("eski doz sayaçları temizlendi", Object.keys(app.saved()[0].stockDoses || {}), ["2026-12-23"]);
+  app.close();
+
+  // --- 13) Hızlı stok ekleme ve stokta kalmayan uyarısı ------------------
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 0, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
+    stub: window => { quiet(window); window.prompt = () => "30"; }
+  });
+  await tick();
+  const doc13 = app.document;
+  check("stokta kalmayan uyarısı", /bitti \(stok 0\)/.test(doc13.getElementById("medicineAlerts").textContent), true);
+  doc13.querySelector('.medicine-row[data-medicine-id="m1"] .stock-add').click();
+  await tick();
+  check("stok ekle düğmesi çalıştı", app.saved()[0].stock, 30);
+  check("stok ekleme durum metni", /stoğuna 30 eklendi/.test(doc13.getElementById("status").textContent), true);
+  doc13.querySelector('.medicine-row[data-medicine-id="m1"] .stock-minus').click();
+  await tick();
+  check("1 doz düş düğmesi çalıştı", app.saved()[0].stock, 29);
+  check("stok düğmeleri konsol hatası yok", app.errors.length, 0);
   app.close();
 
   const failed = results.filter(ok => !ok).length;
