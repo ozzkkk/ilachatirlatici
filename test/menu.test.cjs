@@ -75,7 +75,14 @@ const arcOffsets = addItems.map(id => [$(id).style.getPropertyValue("--dx"), $(i
 check("seçenekler yay üzerinde konumlandı",
   [arcOffsets.length, arcOffsets.every(([dx, dy]) => /^-?\d+px$/.test(dx) && /^-?\d+px$/.test(dy)),
    arcOffsets.every(([dx, dy]) => Number(dx.replace("px", "")) < 0 && Number(dy.replace("px", "")) < 0)], [5, true, true]);
-check("yay sola doğru açılıyor", Number(arcOffsets[0][0].replace("px", "")) < Number(arcOffsets[4][0].replace("px", "")), true);
+const arcX = addItems.map(id => Number($(id).style.getPropertyValue("--dx").replace("px", "")));
+const arcY = addItems.map(id => Number($(id).style.getPropertyValue("--dy").replace("px", "")));
+check("yay sola doğru açılıyor", arcX[0] < arcX[4], true);
+const gapsY = arcY.slice(1).map((value, index) => arcY[index] - value);
+check("dikey boşluklar eşit", gapsY, [56, 56, 56, 56]);
+check("üst üste binme yok", Math.min(...gapsY) >= 48, true);
+const gapsX = arcX.slice(1).map((value, index) => value - arcX[index]);
+check("yatay boşluklar daralarak yay çiziyor", [gapsX.every(gap => gap > 20), gapsX[0] > gapsX[3]], [true, true]);
 check("her seçenek kendi gecikmesiyle açılıyor",
   addItems.map(id => $(id).style.getPropertyValue("--delay")), ["0ms", "45ms", "90ms", "135ms", "180ms"]);
 const fabCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
