@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.3">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.4">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.3">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.4">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.3" defer></script>
+  <script src="./app.js?v=2026.12.25.4" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -53,6 +53,16 @@
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
     <h1 class="visually-hidden">İlaç Takip — İlaç Listesi</h1>
+    <section id="todaySummary" class="today-summary hidden" aria-live="polite">
+      <span id="todaySummaryText" class="today-summary-text"></span>
+      <button id="todaySummaryOpen" type="button" class="secondary">Geçmiş</button>
+    </section>
+    <div id="filterChips" class="filter-chips" role="group" aria-label="Durum filtresi">
+      <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Tümü</button>
+      <button type="button" class="filter-chip" data-filter="urgent" aria-pressed="false">Acil (≤3 gün)</button>
+      <button type="button" class="filter-chip" data-filter="soon" aria-pressed="false">Yakın (≤7 gün)</button>
+      <button type="button" class="filter-chip" data-filter="expired" aria-pressed="false">Süresi geçen</button>
+    </div>
     <section id="sortBar" class="sort-bar">
       <label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
       <div id="selectionBar" class="selection-bar hidden">
@@ -190,6 +200,11 @@
   <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle">Ayarlar</h2>
     <div class="settings-grid">
+      <label>Tema<select id="settingTheme">
+        <option value="system">Sistem</option>
+        <option value="light">Açık</option>
+        <option value="dark">Koyu</option>
+      </select></label>
       <label>Yazı boyutu<select id="settingTextScale">
         <option value="0.9">Küçük</option>
         <option value="1">Normal</option>
@@ -251,6 +266,10 @@
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
+  <div id="undoToast" class="undo-toast hidden" role="status" aria-live="polite">
+    <span id="undoText"></span>
+    <button id="undoButton" type="button" class="primary">Geri al</button>
+  </div>
   <footer>Veriler yalnızca bu cihazda saklanır; son 10 değişiklik otomatik yedek olarak tutulur (bulut yok). Uygulama verisi silinirse yedekler de silinir; kalıcı yedek için “Yedek indir” kullanın. APK’da bildirimler kapalıyken de gelir; tarayıcıda uyarılar uygulama açıkken kontrol edilir.</footer>
 </body>
 </html>

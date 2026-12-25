@@ -176,7 +176,8 @@ $("contactDialog").close();
 // --- 6b) Sırala çubuğu ve satır yerleşimi -------------------------------
 const rowCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 const sortBar = $("sortBar");
-check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section"), true);
+check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section#sortBar"), true);
+check("özet ve çipler sırala çubuğundan önce", [sortBar.previousElementSibling.id, sortBar.previousElementSibling.previousElementSibling.id], ["filterChips", "todaySummary"]);
 check("\u201cİlaç Listesi\u201d başlığı kaldırıldı", sortBar.querySelector("h1"), null);
 const hiddenTitle = doc.querySelector("main > h1");
 check("ekran okuyucu için gizli başlık var",
