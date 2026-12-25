@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.23">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.24">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.23">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.24">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.23" defer></script>
+  <script src="./app.js?v=2026.12.25.24" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -150,7 +150,7 @@
       <div class="review-actions"><button id="cancelReview" type="button" class="secondary">Vazgeç</button><button id="saveReview" type="submit" class="primary">Onayla ve kaydet</button></div>
     </section>
     <section id="sortBar" class="sort-bar">
-      <label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
+      <label class="select-all-wrap" title="Tümünü seç / seçimi kaldır"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçların tümünü seç veya seçimi kaldır"></label>
       <div id="selectionBar" class="selection-bar hidden">
         <span id="selectionCount">0 seçili</span>
         <span class="selection-actions">
