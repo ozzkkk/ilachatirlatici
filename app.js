@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.24";
+const APP_BUILD = "2026.12.25.1";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -65,6 +65,8 @@ let selectedIds = new Set();
 let currentPage = 1;
 // Açılışta varsayılan sıralama: mevcut doz bitiş tarihi (en yakın önce).
 let sortKey = "actualEnd";
+// Arama: liste yalnızca adı eşleşen ilaçları gösterir (oturum boyunca).
+let searchQuery = "";
 let expandedMedicineId = null;
 const PAGE_SIZE = 10;
 const todayKey = () => {
@@ -1709,15 +1711,20 @@ function bindReminderNotificationAction() {
   } catch (error) { console.warn("Bildirim tıklaması dinlenemedi:", error); }
 }
 
+function matchesSearch(m) {
+  const query = foldText(searchQuery);
+  return !query || foldText(m.name).includes(query);
+}
 function render() {
   const root = $("medicineList"); root.innerHTML = "";
   const sortSelect = $("sortMedicines");
   if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
-  const visible = sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive));
+  const inView = medicines.filter(m => Boolean(m.archived) === showingArchive);
+  const visible = sortForDisplay(inView.filter(matchesSearch));
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  selectedIds = new Set([...selectedIds].filter(id => visible.some(m => m.id === id)));
+  selectedIds = new Set([...selectedIds].filter(id => inView.some(m => m.id === id)));
   $("archiveView").textContent = showingArchive ? "Aktif" : "Arşiv (" + medicines.filter(m => m.archived).length + ")";
   $("archiveView").title = showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster";
   $("archiveView").setAttribute("aria-label", showingArchive ? "Aktif ilaçlara dön" : "Arşivlenmiş ilaçları göster");
@@ -1756,7 +1763,10 @@ function render() {
     addPageButton("Sonraki", currentPage + 1, currentPage === pageCount);
   }
   if (!visible.length) {
-    root.innerHTML = '<p class="status">'+(showingArchive?'Arşivde ilaç bulunmuyor.':'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.')+'</p>';
+    const message = searchQuery
+      ? "“" + searchQuery + "” ile eşleşen ilaç yok."
+      : showingArchive ? 'Arşivde ilaç bulunmuyor.' : 'Henüz ilaç kaydı yok. “İlaç Ekle” menüsünü kullanın.';
+    root.innerHTML = '<p class="status">'+esc(message)+'</p>';
     return;
   }
   const thumbs = [];
@@ -1826,6 +1836,14 @@ function sortForDisplay(list) {
     return da.getTime() - db.getTime();
   });
 }
+$("searchInput").addEventListener("input", event => {
+  searchQuery = String(event.target.value || "");
+  currentPage = 1;
+  render();
+});
+$("searchInput").addEventListener("search", event => {
+  if (String(event.target.value || "") === "") { searchQuery = ""; currentPage = 1; render(); }
+});
 $("sortMedicines").addEventListener("change", event => {
   sortKey = event.target.value;
   currentPage = 1;
@@ -2406,7 +2424,7 @@ const PDF_COLUMNS = [
 const PDF_PAGE = {width: 1240, height: 1754, margin: 60, rowHeight: 46};
 const PDF_ROWS_PER_PAGE = 30;
 function pdfListRows() {
-  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive)).map(m => [
+  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m))).map(m => [
     String(m.name || ""),
     String(m.prescriptionDate || "—"),
     String(m.prescribedEndDate || "—"),

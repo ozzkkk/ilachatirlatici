@@ -295,19 +295,34 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
 /* ---- Sırala çubuğu (üst çubuğun hemen altında) --------------------------- */
 .sort-bar{position:sticky;top:0;z-index:15;display:flex;align-items:center;
-  justify-content:space-between;gap:12px;min-height:56px;padding:8px 18px;
+  justify-content:flex-start;flex-wrap:wrap;gap:8px;min-height:56px;padding:8px 18px;
   background:#fff;border-bottom:1px solid #e3e5e8;box-shadow:0 1px 3px #0000000d}
 /* Tümünü seç kutusu, satırlardaki seçim kutularıyla aynı hizada (18px) durur. */
 .sort-bar .select-all-wrap{position:static;transform:none;flex:0 0 auto;display:flex;
   align-items:center;margin:0;padding:0;cursor:pointer}
 .sort-bar .select-all-wrap input{width:17px;height:17px;margin:0}
+/* Seçim işlemleri tikin hemen sağında, tek satırda ve çerçevesiz. */
+.sort-bar .selection-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:0;margin:0;background:transparent;border:0;box-shadow:none}
+.sort-bar .selection-bar.hidden{display:none}
+.sort-bar .selection-bar #selectionCount{font-size:calc(12px * var(--text-scale));font-weight:700;color:#176b52}
+.sort-bar .selection-actions{gap:6px}
+.sort-bar .selection-bar button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
+/* Arama kutusu sıralama kutusunun solunda, sağa yaslı grupta. */
+.search-wrap{display:flex;align-items:center;margin:0 0 0 auto}
+.search-wrap input{width:min(190px,42vw);padding:9px 12px;border:1px solid #d5d7da;border-radius:8px;
+  background:#fff;color:#222;font-size:calc(14px * var(--text-scale));font-family:inherit}
+.search-wrap input::placeholder{color:#8b9298}
+.search-wrap input:focus-visible{outline:2px solid #16845d;outline-offset:1px}
 /* Sıralama kutusu en sağda; etiket metni yok. */
-.sort-bar .sort-control{margin:0 0 0 auto;gap:0;font-size:14px;color:#3d444b}
+.sort-bar .sort-control{margin:0;gap:0;font-size:14px;color:#3d444b}
 .sort-bar .sort-control select{max-width:min(230px,60vw)}
 @media(max-width:560px){
-  .sort-bar{padding:8px 18px}
+  .sort-bar{padding:8px 18px;gap:6px}
+  .search-wrap{flex:1 1 120px;margin-left:auto}
+  .search-wrap input{width:100%;padding:8px 10px;font-size:13px}
   .sort-bar .sort-control{font-size:13px}
-  .sort-bar .sort-control select{max-width:min(170px,58vw);padding:8px 24px 8px 10px;font-size:13px}
+  .sort-bar .sort-control select{max-width:min(150px,44vw);padding:8px 22px 8px 8px;font-size:13px}
 }
 /* ---- Satırlarda sağdaki fotoğraf alanı ---------------------------------- */
 .medicine-title-line{align-items:stretch;gap:12px}

@@ -146,6 +146,22 @@ check("tümünü seç çubuğu açar", [hidden("selectionBar"), text("selectionC
 click($("clearSelection"));
 check("Vazgeç seçimi temizler", [hidden("selectionBar"), $("selectAll").checked], [true, false]);
 
+// --- 5d) Arama kutusu ---------------------------------------------------
+const rows = () => doc.querySelectorAll(".medicine-row").length;
+const search = value => {
+  $("searchInput").value = value;
+  $("searchInput").dispatchEvent(new app.window.Event("input", { bubbles: true }));
+};
+check("arama öncesi iki ilaç", rows(), 2);
+search("majezik");
+check("arama listeyi süzer", [rows(), doc.querySelector(".medicine-title").textContent.trim()], [1, "Majezik 100 mg"]);
+search("MAJEZİK");
+check("Türkçe karakterden bağımsız arama", rows(), 1);
+search("bulunmayan");
+check("eşleşme yoksa yol gösterilir", [rows(), /ile eşleşen ilaç yok/.test($("medicineList").textContent)], [0, true]);
+search("");
+check("arama temizlenince liste geri gelir", rows(), 2);
+
 // --- 6) İletişim --------------------------------------------------------
 click($("openMenu"));
 click($("contactSupport"));
@@ -167,10 +183,13 @@ check("ekran okuyucu için gizli başlık var",
   [hiddenTitle?.classList.contains("visually-hidden"), hiddenTitle?.textContent], [true, "İlaç Takip — İlaç Listesi"]);
 check("gizli başlık görsel yerleşimi etkilemez", /\.visually-hidden\{[^}]*position:absolute!important/.test(rowCss), true);
 check("\u201cSırala\u201d etiketi kaldırıldı", sortBar.querySelector(".sort-control span"), null);
-check("önce tümünü seç, sonra sıralama", [...sortBar.children].map(node => node.className),
-  ["select-all-wrap", "sort-control"]);
+check("çubuk sırası: tik · seçim işlemleri · arama · sıralama", [...sortBar.children].map(node => node.className),
+  ["select-all-wrap", "selection-bar hidden", "search-wrap", "sort-control"]);
 check("tümünü seç en solda", sortBar.firstElementChild.classList.contains("select-all-wrap"), true);
-check("sıralama kutusu en sağda", /justify-content:space-between/.test(rowCss) && /\.sort-bar \.sort-control\{margin:0 0 0 auto/.test(rowCss), true);
+check("seçim işlemleri tikin sağında", [...sortBar.children].indexOf($("selectionBar")), 1);
+check("arama kutusu sıralamanın solunda", [...sortBar.children].indexOf($("searchInput").closest(".search-wrap")) < [...sortBar.children].indexOf($("sortMedicines").closest(".sort-control")), true);
+check("arama ve sıralama sağa yaslı", /\.search-wrap\{[^}]*margin:0 0 0 auto/.test(rowCss) && /\.sort-bar \.sort-control\{margin:0;/.test(rowCss), true);
+check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
 check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:8px 18px/.test(rowCss) && /\.sort-bar \.select-all-wrap input\{width:17px/.test(rowCss), true);
 const sortSelect = $("sortMedicines");
 check("açılışta varsayılan sıralama mevcut doz bitişi", [sortSelect.value, sortSelect.options[0].value], ["actualEnd", "actualEnd"]);
@@ -233,6 +252,10 @@ const pdfText = Buffer.from(blobs[0].parts[0]).toString("latin1");
 check("PDF imzası ve sayfa sayısı", [pdfText.startsWith("%PDF-1.4"), pdfText.includes("/Count 1")], [true, true]);
 check("JPEG sayfa gömülü", pdfText.includes("/DCTDecode"), true);
 check("PDF durum metni", /2 ilaç PDF olarak dışa aktarıldı/.test(text("status")), true);
+search("majezik");
+click($("exportPdf"));
+check("arama açıkken PDF yalnızca eşleşenleri aktarır", /1 ilaç PDF olarak dışa aktarıldı/.test(text("status")), true);
+search("");
 
 // --- 7) Güvenli alan (durum çubuğu) -------------------------------------
 const mainActivity = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/java/com/ozzkkk/ilactakip/MainActivity.java"), "utf8");
