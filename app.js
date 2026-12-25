@@ -52,7 +52,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.24.21";
+const APP_BUILD = "2026.12.24.22";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1871,13 +1871,14 @@ const TOOLBAR_MENUS = [
   {trigger: "addMedicine", menu: "addMenu", place: "arc"},
   {trigger: "photoAdd", menu: "photoAddMenu", place: "below"}
 ];
-// "+" menüsünü düğmenin çevresine yayar: seçenekler arasında her zaman eşit
-// boşluk kalır (üst üste binme yok), yukarı çıktıkça düğmeye yaklaşan bir yay oluşur.
-const ARC_BASE_OFFSET = 26;   // ilk seçeneğin alt kenarı FAB merkezinin bu kadar üstünde
-const ARC_GAP = 12;           // iki seçenek arasındaki dikey boşluk
-const ARC_TOP_LIMIT = 96;     // üst çubuk + durum çubuğu için ayrılan yer
-const ARC_NEAREST = 38;       // en üstteki seçeneğin sağ kenarı FAB merkezine bu kadar yakın
-function layoutArcMenu(menu, trigger) {
+// "+" menüsü düğmenin soluna doğru açılır: tüm seçeneklerin SAĞ kenarı en üstteki
+// seçenekle (Hatırlatıcı) aynı hizada durur, aralarındaki boşluk eşittir.
+// Böylece seçenekler Hatırlatıcı'nın altına hizalanmış bir sütun gibi yayılır.
+const MENU_BASE_OFFSET = 26;   // ilk seçeneğin alt kenarı FAB merkezinin bu kadar üstünde
+const MENU_GAP = 12;           // iki seçenek arasındaki dikey boşluk
+const MENU_TOP_LIMIT = 96;     // üst çubuk + durum çubuğu için ayrılan yer
+const MENU_RIGHT_OFFSET = 38;  // seçeneklerin sağ kenarı FAB merkezine bu kadar uzak
+function layoutAddMenu(menu, trigger) {
   const items = [...menu.querySelectorAll("button")];
   if (!items.length) return;
   const rect = trigger.getBoundingClientRect();
@@ -1892,25 +1893,22 @@ function layoutArcMenu(menu, trigger) {
   }));
   const pillHeight = Math.max(...sizes.map(size => size.height));
   const pillWidth = Math.max(...sizes.map(size => size.width));
-  const room = centerY - ARC_TOP_LIMIT - ARC_BASE_OFFSET - pillHeight;
+  const room = centerY - MENU_TOP_LIMIT - MENU_BASE_OFFSET - pillHeight;
   const step = Math.max(pillHeight + 4,
-    Math.min(pillHeight + ARC_GAP, items.length > 1 ? room / (items.length - 1) : pillHeight + ARC_GAP));
-  const leftLimit = 12;
-  const furthest = Math.max(ARC_NEAREST + 24, Math.min(centerX - pillWidth - leftLimit, 210));
+    Math.min(pillHeight + MENU_GAP, items.length > 1 ? room / (items.length - 1) : pillHeight + MENU_GAP));
+  // Dar ekranda sağ kenar, en geniş seçenek ekran dışına taşmayacak kadar içeri alınır.
+  const rightOffset = Math.max(14, Math.min(MENU_RIGHT_OFFSET, centerX - pillWidth - 12));
   items.forEach((item, index) => {
+    // Yatay: hepsi aynı sağ kenarda (Hatırlatıcı ile hizalı).
+    item.style.setProperty("--dx", -Math.round(rightOffset) + "px");
     // Dikey: her seçenek bir öncekinin tam üstünde, arada sabit boşluk.
-    const dy = -(ARC_BASE_OFFSET + index * step);
-    // Yatay: yukarı çıktıkça düğmeye yaklaşan yay (en alttaki en solda).
-    const ratio = items.length === 1 ? 0 : index / (items.length - 1);
-    const dx = -(ARC_NEAREST + (furthest - ARC_NEAREST) * Math.pow(1 - ratio, 1.35));
-    item.style.setProperty("--dx", Math.round(dx) + "px");
-    item.style.setProperty("--dy", Math.round(dy) + "px");
+    item.style.setProperty("--dy", -Math.round(MENU_BASE_OFFSET + index * step) + "px");
     item.style.setProperty("--delay", (index * 45) + "ms");
   });
 }
 function positionMenu(menu, trigger, place) {
   if (!menu || !trigger || menu.classList.contains("hidden")) return;
-  if (place === "arc") { layoutArcMenu(menu, trigger); return; }
+  if (place === "arc") { layoutAddMenu(menu, trigger); return; }
   const rect = trigger.getBoundingClientRect();
   const margin = 12;
   const width = Math.min(270, Math.max(180, window.innerWidth - margin * 2));
