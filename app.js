@@ -740,13 +740,12 @@ function activeMedicineAlerts() {
 // Satırda ilaç adının sağında ilacın kutusunun fotoğrafı gösterilir.
 // Kaynak önceliği:
 //   1) Cihazdan eklenen fotoğraf (IndexedDB) — her zaman önce gelir, internetsiz çalışır.
-//   2) Wikipedia / Wikimedia Commons araması — yalnızca kutu/ürün fotoğrafına benzeyen
-//      görseller kabul edilir; kimyasal yapı (formül) görselleri elenir.
+//   2) Wikipedia → Wikimedia Commons → Bing — marka eşleşmesi ve ilgisiz görsel filtresiyle.
 const IMAGE_CACHE_STORE = "ilac-takip-image-cache-v2";
 const LEGACY_IMAGE_CACHE_STORE = "ilac-takip-image-cache-v1";
 const IMAGE_CACHE_LIMIT = 250;
 const IMAGE_TTL = 30 * 86400000;
-const IMAGE_MISS_TTL = 7 * 86400000;
+const IMAGE_MISS_TTL = 6 * 60 * 60 * 1000; // Olumsuz sonuçlar en fazla 6 saat tutulur.
 const PHOTO_DB = "ilac-takip-foto-v1";
 const PHOTO_STORE = "foto";
 const PHOTO_LIMIT = 8 * 1024 * 1024;
@@ -863,16 +862,83 @@ async function fetchCommonsBoxPhoto(brand) {
 async function requestMedicineImage(name) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const brand = medicineBrand(name);
-  if (!brand) return null;
-  for (const lang of ["tr", "en"]) {
-    const term = brand + (lang === "tr" ? " ilaç" : " medicine");
-    const url = await fetchWikipediaBoxPhoto(lang, term, brand);
-    if (url) return url;
+  if (!brand || typeof fetch !== "function") return null;
+
+  // Otomatik arama, fotoğraf penceresindeki kaynak zincirini kullanır.
+  // Sonuçlar marka adıyla eşleşmeli; kimyasal yapı ve ilgisiz görseller elenir.
+  const queries = photoSearchQueries(name, brand);
+  const tokens = photoBrandTokens(name, brand);
+  const candidates = [];
+  const seen = new Set();
+  const add = items => {
+    for (const item of Array.isArray(items) ? items : []) {
+      const url = String(item && item.url || "");
+      if (!/^https?:\/\//i.test(url) || seen.has(url.toLowerCase())) continue;
+      seen.add(url.toLowerCase());
+      const relevance = photoRelevance(item, tokens);
+      if (!relevance.brand || relevance.junk || !relevance.box) continue;
+      candidates.push({...item, score: relevance.score});
+    }
+  };
+  const attempt = async (work, timeoutMs = 8000) => {
+    let timer = 0;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(work),
+        new Promise(resolve => { timer = window.setTimeout(() => resolve([]), timeoutMs); })
+      ]);
+    } catch (error) {
+      console.warn("Otomatik ilaç fotoğrafı araması başarısız:", error);
+      return [];
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  };
+
+  // 1) Wikipedia madde görseli: marka başlığıyla, kimyasal/ilgisiz sonuç filtresiyle.
+  add(await attempt(() => searchWikipediaPhoto(brand)));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
   }
-  return fetchCommonsBoxPhoto(brand);
+
+  // 2) Commons: marka + ambalaj sorguları. Dosya adı zorunlu marka eşleşmesine tabi.
+  for (const query of queries.slice(0, 3)) {
+    add(await attempt(() => searchCommonsPhotos(query, 16)));
+    if (candidates.length) break;
+  }
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
+
+  // 3) Bing: Wikimedia'da bulunmayan yerel ilaç kutuları için yedek kaynak.
+  const bingQuery = brand + " ilaç kutusu";
+  add(await attempt(() => searchBingPhotos(bingQuery, 20), 12000));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
+
+  // 4) DuckDuckGo: Bing köprüsü sonuç vermediğinde alternatif arama motoru.
+  add(await attempt(() => searchDuckDuckGoPhotos(bingQuery, 20), 12000));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
+
+  // 5) Openverse: son yedek; yalnızca marka ve ambalaj ipuçları eşleşirse kabul edilir.
+  add(await attempt(() => searchOpenversePhotos(brand + " medicine box", 16)));
+  if (candidates.length) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].url;
+  }
+  return null;
 }
 async function lookupMedicineImage(name) {
   if (!settings.webImages) return null;
+  // Çevrimdışıyken oluşan "bulunamadı" sonucu önbelleğe yazılmaz.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
   const key = normalizeMedicineName(name);
   if (!key) return null;
   const cache = readImageCache();
