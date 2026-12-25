@@ -542,3 +542,66 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Biyometri düğmesi koyu temada daha yumuşak mavi; durum metni okunur gri. */
 :root[data-theme="dark"] #lockBiometric{background:#2f6fd0;border-color:#2f6fd0;color:#f2f6ff}
 :root[data-theme="dark"] #biometricState{color:#9aa4ae}
+
+/* ---- Görsel dil: yumuşak kart listesi (Tur 11) -------------------------- */
+/* Liste kart ızgarasına döner: satırlar arasında boşluk, yuvarlak köşe, hafif
+   gölge ve duruma göre renklenen sol şerit. Bilgi satırları korunur. */
+.medicine-list{display:grid;gap:10px;padding:10px 12px 14px;background:transparent}
+.medicine-row{background:#fff;border:1px solid #e3e6e9;border-radius:14px;
+  padding:14px 16px 12px 18px;box-shadow:0 1px 2px #0b1c2410}
+.medicine-row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;
+  border-radius:0 4px 4px 0;background:#cfd6dc}
+.medicine-row[data-tone="urgent"]::before{background:#b3261e}
+.medicine-row[data-tone="warn"]::before{background:#d1791a}
+.medicine-row[data-tone="soon"]::before{background:#d9b300}
+.medicine-row[data-tone="ok"]::before{background:#16845d}
+/* Kalan stok oranı: 30 günlük ihtiyaca göre ince çubuk (sayılar satırlarda yazılı). */
+.stock-meter{height:6px;border-radius:999px;background:#eceff2;margin:8px 0 6px;overflow:hidden}
+.stock-meter span{display:block;height:100%;border-radius:999px;background:#16845d;
+  transition:width .35s ease}
+.medicine-row[data-tone="urgent"] .stock-meter span{background:#c0392b}
+.medicine-row[data-tone="warn"] .stock-meter span{background:#dd8a1f}
+.medicine-row[data-tone="soon"] .stock-meter span{background:#d9b300}
+/* Etiket solda sönük, değer sağda kalın: beş bilgi satırı tek bakışta taranır. */
+.medicine-meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  margin:0;padding:5px 0;border-bottom:1px dashed #eceff2}
+.medicine-meta:last-child{border-bottom:0}
+.medicine-meta-label{color:#5b646d;font-weight:600}
+.medicine-meta-value{color:#1d2329;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.meta-sep{display:none}
+/* Boş liste: çağrı ekranı (ikon + kısa metin + tek dokunuşla ekleme). */
+.empty-state{display:grid;justify-items:center;gap:6px;text-align:center;
+  padding:34px 18px 30px;background:#fff;border:1px dashed #d7dde2;border-radius:14px}
+.empty-icon{font-size:34px;line-height:1}
+.empty-title{margin:2px 0 0;font-weight:700;font-size:calc(15px * var(--text-scale))}
+.empty-hint{margin:0;color:#5b646d;font-size:calc(13px * var(--text-scale))}
+.empty-add{margin-top:10px}
+/* Yumuşak hareket: yalnız açılma anında, düzeni kaydırmadan. */
+.details:not(.hidden){animation:details-in .18s ease-out}
+@keyframes details-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.fab-menu:not(.hidden){animation:menu-in .18s ease-out}
+@keyframes menu-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.undo-toast:not(.hidden){animation:toast-in .2s ease-out}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important}
+}
+/* İkincil metinlerde okunabilir kontrast (WCAG AA). */
+.status{color:#5b646d}
+.hint{color:#59626b}
+/* Koyu tema: kart yüzeyi, şerit ve çubuk ayrı tonlarda. */
+:root[data-theme="dark"] .medicine-list{background:transparent}
+:root[data-theme="dark"] .medicine-row{background:#1b2027;border-color:#2c333b;box-shadow:none}
+:root[data-theme="dark"] .medicine-row::before{background:#3a444e}
+:root[data-theme="dark"] .medicine-row[data-tone="urgent"]::before{background:#ff6b5e}
+:root[data-theme="dark"] .medicine-row[data-tone="warn"]::before{background:#f0a94b}
+:root[data-theme="dark"] .medicine-row[data-tone="soon"]::before{background:#e5c94a}
+:root[data-theme="dark"] .medicine-row[data-tone="ok"]::before{background:#4fd1a1}
+:root[data-theme="dark"] .stock-meter{background:#2c333b}
+:root[data-theme="dark"] .medicine-meta{border-bottom-color:#262d35}
+:root[data-theme="dark"] .medicine-meta-label{color:#9aa4ae}
+:root[data-theme="dark"] .medicine-meta-value{color:#e6e9ec}
+:root[data-theme="dark"] .empty-state{background:#1b2027;border-color:#39424c}
+:root[data-theme="dark"] .empty-hint{color:#9aa4ae}
+:root[data-theme="dark"] .status{color:#9aa4ae}

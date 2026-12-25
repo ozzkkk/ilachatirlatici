@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İlaç Takip · Tasarım Laboratuvarı</title>
+<style>
+  :root{
+    --brand:#176b52; --brand-2:#16845d; --ink:#1d2329; --ink-2:#5b646d; --ink-3:#8b939b;
+    --line:#e3e6e9; --surface:#ffffff; --bg:#f3f5f7;
+    --acil:#b3261e; --acil-bg:#fdeceb; --yakin:#a9620b; --yakin-bg:#fff4e3;
+    --iyi:#0f7a54; --iyi-bg:#e8f6ef;
+  }
+  [data-night="1"]{
+    --ink:#e8ecef; --ink-2:#a7b0b8; --ink-3:#7d868e; --line:#2c333b;
+    --surface:#1b2128; --bg:#12171c; --acil-bg:#3a1f1e; --yakin-bg:#3a2c17; --iyi-bg:#15302a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;line-height:1.35;padding:24px 16px 60px}
+  .wrap{max-width:960px;margin:0 auto}
+  .page-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .page-head h1{font-size:22px;margin:0}
+  .page-head p{margin:4px 0 0;color:var(--ink-2);font-size:13.5px;max-width:60ch}
+  .spacer{flex:1}
+  .night{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;
+    padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;margin:18px 0 26px}
+  .card-head{display:flex;align-items:center;gap:10px;margin:0 2px 12px;flex-wrap:wrap}
+  .tag{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;
+    background:var(--brand);border-radius:999px;padding:4px 9px}
+  .tag.alt{background:#2b4a8b}
+  .tag.alt2{background:#8a3f7d}
+  .card-head h2{font-size:16px;margin:0}
+  .card-head small{color:var(--ink-3);font-size:12.5px}
+  .note{color:var(--ink-2);font-size:13px;margin:10px 2px 0}
+
+  /* ---- ortak iskelet ---- */
+  .app{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#1c8c66,#0f5c46);
+    display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
+  .topbar strong{font-size:16px;letter-spacing:-.01em}
+  .chips-row{display:flex;align-items:center;gap:7px;padding:9px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .menu-btn{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font-size:15px}
+  .chip{border:1px solid var(--line);background:transparent;color:var(--ink-2);border-radius:999px;
+    padding:6px 11px;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .search{margin-left:auto;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;
+    padding:7px 10px;color:var(--ink-3);font-size:12.5px;background:var(--bg)}
+  .sort{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12.5px;color:var(--ink-2);background:var(--surface)}
+  .tick-row{display:flex;align-items:center;gap:8px;padding:6px 18px;color:var(--ink-3);font-size:12.5px}
+  .box{width:16px;height:16px;border:1.5px solid #b9c0c7;border-radius:4px;background:var(--surface)}
+  .summary{margin:6px 12px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    display:flex;align-items:center;gap:10px;background:var(--surface);font-size:13.5px}
+  .summary b{color:var(--brand-2)}
+  .summary button{margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+    border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .med{background:var(--surface)}
+  .title{font-size:16.5px;font-weight:700;letter-spacing:-.01em;margin:0}
+  .meta{color:var(--ink-2);font-size:13px;margin:3px 0 0}
+  .meta.strong{color:var(--brand-2);font-weight:600}
+  .badge{border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;border:1px solid transparent}
+  .badge.acil{background:var(--acil-bg);color:var(--acil);border-color:#f2c9c6}
+  .badge.yakin{background:var(--yakin-bg);color:var(--yakin);border-color:#f0d9ba}
+  .badge.iyi{background:var(--iyi-bg);color:var(--iyi);border-color:#c7e7d8}
+  .thumb{width:52px;height:52px;border-radius:12px;border:1px dashed #c9d0d6;display:grid;place-items:center;
+    color:#aab2ba;font-size:19px;background:var(--bg);flex:0 0 auto}
+
+  /* ---- A: mevcut ---- */
+  .vA .med{padding:14px 16px;border-top:1px solid var(--line)}
+  .vA .row{display:flex;gap:10px;align-items:flex-start}
+  .vA .col{min-width:0;flex:1}
+  .vA .head{display:flex;align-items:center;gap:8px}
+  .vA .meta{font-size:12.8px}
+  .vA .metas{margin-top:6px;display:grid;gap:2px}
+  .vA .metas .meta{margin:0}
+
+  /* ---- B: yumuşak kart ---- */
+  .vB .list{padding:10px 12px 4px;display:grid;gap:10px}
+  .vB .med{border:1px solid var(--line);border-radius:14px;padding:13px 14px 12px 16px;position:relative;
+    box-shadow:0 1px 2px #0b1c2410}
+  .vB .med::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:4px;background:#cfd6dc}
+  .vB .med.acil::before{background:var(--acil)}
+  .vB .med.yakin::before{background:#dd8a1f}
+  .vB .med.iyi::before{background:var(--brand-2)}
+  .vB .row{display:flex;gap:10px;align-items:flex-start}
+  .vB .col{min-width:0;flex:1}
+  .vB .head{display:flex;align-items:center;gap:8px}
+  .vB .stockline{display:flex;align-items:center;gap:8px;margin:8px 0 4px}
+  .vB .kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+    padding:5px 0;border-bottom:1px dashed var(--line);font-size:12.8px}
+  .vB .kv:last-child{border-bottom:0}
+  .vB .kv span{color:var(--ink-3);font-weight:600}
+  .vB .kv b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+  .vB .kv b.brand{color:var(--brand-2)}
+  .vB .bar{flex:1;height:7px;border-radius:999px;background:#e8ecef;overflow:hidden}
+  .vB .bar i{display:block;height:100%;border-radius:999px;background:var(--brand-2)}
+  .vB .med.acil .bar i{background:var(--acil)}
+  .vB .med.yakin .bar i{background:#dd8a1f}
+  .vB .stocktext{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+
+  /* ---- C: veri odaklı ---- */
+  .vC .med{padding:11px 14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  .vC .med:first-child{border-top:0}
+  .vC .col{min-width:0;flex:1}
+  .vC .head{display:flex;align-items:center;gap:8px}
+  .vC .title{font-size:15px}
+  .vC .facts{display:flex;gap:14px;margin-top:5px;flex-wrap:wrap}
+  .vC .fact{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+  .vC .fact b{display:block;font-size:13px;color:var(--ink);font-weight:700}
+  .vC .dial{width:50px;height:50px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;position:relative}
+  .vC .dial::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--surface)}
+  .vC .dial span{position:relative;z-index:1;font-size:11px;font-weight:800;line-height:1.05;text-align:center}
+  .vC .dial.acil{background:conic-gradient(var(--acil) 0 12%, #eee 12% 100%);color:var(--acil)}
+  .vC .dial.yakin{background:conic-gradient(#dd8a1f 0 45%, #eee 45% 100%);color:#a9620b}
+  .vC .dial.iyi{background:conic-gradient(var(--brand-2) 0 80%, #eee 80% 100%);color:var(--brand-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head">
+    <div>
+      <h1>İlaç Takip · görsel tasarım laboratuvarı</h1>
+      <p>Aynı içerik (uyarı bandı, “Bugün” özeti, tik satırı ve üç ilaç) üç farklı görsel dilde.
+         Beğendiğin harfi söyle, gerçek uygulamaya uygularım. Hiçbiri veri/özellik değiştirmez — yalnızca görünüm.</p>
+    </div>
+    <div class="spacer"></div>
+    <button class="night" id="nightBtn" type="button">🌙 Koyu temayı göster</button>
+  </div>
+
+  <!-- ============ A ============ -->
+  <section class="card vA">
+    <div class="card-head">
+      <span class="tag">A</span>
+      <h2>Mevcut görünüm (referans)</h2>
+      <small>düz satırlar · ince ayırıcılar · renkli rozet</small>
+    </div>
+    <div class="app">
+      <div class="topbar"><span class="logo">İT</span><strong>İlaç Takip</strong></div>
+      <div class="chips-row">
+        <button class="menu-btn" type="button">☰</button>
+        <button class="chip on" type="button">Tümü</button>
+        <button class="chip" type="button">Acil (≤3 gün)</button>
+        <button class="chip" type="button">Yakın (≤7 gün)</button>
+        <button class="chip" type="button">Süresi geçen</button>
+        <span class="search">🔍 İlaç ara</span>
+        <span class="sort">Mevcut doz bitiş tarihi ▾</span>
+      </div>
+      <div class="summary">Bugün <b>2/3 doz</b> alındı · sırada 18:00 Parol 500 mg <button type="button">Geçmiş</button></div>
+      <div class="tick-row"><span class="box"></span><span>Bu sayfadaki ilaçları seç</span></div>
+      <div class="med">
+        <div class="row">
+          <div class="col">
+            <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 gün kaldı</span></div>
+            <div class="metas">
+              <p class="meta">Reçete Tarihi 20.12.2026</p>
+              <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">27.12.2026</span></p>
+              <p class="meta">Mevcut İlaç Miktarı 2 · Günlük Kullanım 2</p>
+            </div>
+          </div>
+          <div class="thumb">＋</div>
+        </div>
+      </div>
+      <div class="med">
+        <div class="row">
+          <div class="col">
+            <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 gün kaldı</span></div>
+            <div class="metas">
+              <p class="meta">Reçete Tarihi 12.12.2026</p>
+              <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">31.12.2026</span></p>
+              <p class="meta">Mevcut İlaç Miktarı 10 · Günlük Kullanım 2</p>
+            </div>
+          </div>
+          <div class="thumb">＋</div>
+        </div>
+      </div>
+      <div class="med">
+        <div class="row">
+          <div class="col">
+            <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 gün kaldı</span></div>
+            <div class="metas">
+              <p class="meta">Reçete Tarihi 01.12.2026</p>
+              <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">17.01.2027</span></p>
+              <p class="meta">Mevcut İlaç Miktarı 44 · Günlük Kullanım 2</p>
+            </div>
+          </div>
+          <div class="thumb">＋</div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Bugünkü hâl. Bilgi yoğun ama sıkışık; satır içi renk yalnızca rozette.</p>
+  </section>
+
+  <!-- ============ B ============ -->
+  <section class="card vB">
+    <div class="card-head">
+      <span class="tag alt">B</span>
+      <h2>Yumuşak kart + stok çubuğu <span aria-hidden="true">✅</span></h2>
+      <small>uygulandı (2026.12.25.14) · kart aralığı · sol renk şeridi · stok oranı</small>
+    </div>
+    <div class="app">
+      <div class="topbar"><span class="logo">İT</span><strong>İlaç Takip</strong></div>
+      <div class="chips-row">
+        <button class="menu-btn" type="button">☰</button>
+        <button class="chip on" type="button">Tümü</button>
+        <button class="chip" type="button">Acil (≤3 gün)</button>
+        <button class="chip" type="button">Yakın (≤7 gün)</button>
+        <button class="chip" type="button">Süresi geçen</button>
+        <span class="search">🔍 İlaç ara</span>
+        <span class="sort">Mevcut doz bitiş tarihi ▾</span>
+      </div>
+      <div class="summary">Bugün <b>2/3 doz</b> alındı · sırada 18:00 Parol 500 mg <button type="button">Geçmiş</button></div>
+      <div class="tick-row"><span class="box"></span><span>Bu sayfadaki ilaçları seç</span></div>
+      <div class="list">
+        <div class="med acil">
+          <div class="row">
+            <div class="col">
+              <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 gün kaldı</span></div>
+              <div class="stockline"><span class="bar"><i style="width:4%"></i></span></div>
+              <div class="kv"><span>Reçete Tarihi</span><b>20.12.2026</b></div>
+              <div class="kv"><span>Doz Bitiş Tarihi</span><b>30.12.2026</b></div>
+              <div class="kv"><span>Mevcut Doz Bitiş Tarihi</span><b class="brand">27.12.2026</b></div>
+              <div class="kv"><span>Mevcut İlaç Miktarı</span><b>2</b></div>
+              <div class="kv"><span>Günlük Kullanım Miktarı</span><b>2</b></div>
+            </div>
+            <div class="thumb">＋</div>
+          </div>
+        </div>
+        <div class="med yakin">
+          <div class="row">
+            <div class="col">
+              <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 gün kaldı</span></div>
+              <div class="stockline"><span class="bar"><i style="width:17%"></i></span></div>
+              <div class="kv"><span>Reçete Tarihi</span><b>12.12.2026</b></div>
+              <div class="kv"><span>Doz Bitiş Tarihi</span><b>31.12.2026</b></div>
+              <div class="kv"><span>Mevcut Doz Bitiş Tarihi</span><b class="brand">31.12.2026</b></div>
+              <div class="kv"><span>Mevcut İlaç Miktarı</span><b>10</b></div>
+              <div class="kv"><span>Günlük Kullanım Miktarı</span><b>2</b></div>
+            </div>
+            <div class="thumb">＋</div>
+          </div>
+        </div>
+        <div class="med iyi">
+          <div class="row">
+            <div class="col">
+              <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 gün kaldı</span></div>
+              <div class="stockline"><span class="bar"><i style="width:73%"></i></span></div>
+              <div class="kv"><span>Reçete Tarihi</span><b>01.12.2026</b></div>
+              <div class="kv"><span>Doz Bitiş Tarihi</span><b>20.01.2027</b></div>
+              <div class="kv"><span>Mevcut Doz Bitiş Tarihi</span><b class="brand">17.01.2027</b></div>
+              <div class="kv"><span>Mevcut İlaç Miktarı</span><b>44</b></div>
+              <div class="kv"><span>Günlük Kullanım Miktarı</span><b>2</b></div>
+            </div>
+            <div class="thumb">＋</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><b>Uygulandı.</b> Satırlar kart oldu, aralarında nefes payı var; soldaki renk şeridi ve ince stok çubuğu
+       durumu <em>bakmadan</em> okutuyor. Beş bilgi satırı korunur, ama etiket solda sönük / değer sağda kalın ve
+       kesikli çizgiyle ayrıldı — taranması kolay. Boş liste artık ikon + “İlk ilacını ekle” düğmesi.</p>
+  </section>
+
+  <!-- ============ C ============ -->
+  <section class="card vC">
+    <div class="card-head">
+      <span class="tag alt2">C</span>
+      <h2>Veri odaklı kompakt satır</h2>
+      <small>tek satır başlık · üç metrik · kalan gün halkası</small>
+    </div>
+    <div class="app">
+      <div class="topbar"><span class="logo">İT</span><strong>İlaç Takip</strong></div>
+      <div class="chips-row">
+        <button class="menu-btn" type="button">☰</button>
+        <button class="chip on" type="button">Tümü</button>
+        <button class="chip" type="button">Acil (≤3 gün)</button>
+        <button class="chip" type="button">Yakın (≤7 gün)</button>
+        <button class="chip" type="button">Süresi geçen</button>
+        <span class="search">🔍 İlaç ara</span>
+        <span class="sort">Mevcut doz bitiş tarihi ▾</span>
+      </div>
+      <div class="summary">Bugün <b>2/3 doz</b> alındı · sırada 18:00 Parol 500 mg <button type="button">Geçmiş</button></div>
+      <div class="tick-row"><span class="box"></span><span>Bu sayfadaki ilaçları seç</span></div>
+      <div class="med">
+        <div class="col">
+          <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p></div>
+          <div class="facts">
+            <span class="fact">Bitiş<b>27.12.2026</b></span>
+            <span class="fact">Stok<b>2</b></span>
+            <span class="fact">Günlük<b>2</b></span>
+            <span class="fact">Reçete<b>20.12.2026</b></span>
+          </div>
+        </div>
+        <div class="dial acil"><span>1<br>gün</span></div>
+        <div class="thumb">＋</div>
+      </div>
+      <div class="med">
+        <div class="col">
+          <div class="head"><p class="title">Majezik 100 mg</p></div>
+          <div class="facts">
+            <span class="fact">Bitiş<b>31.12.2026</b></span>
+            <span class="fact">Stok<b>10</b></span>
+            <span class="fact">Günlük<b>2</b></span>
+            <span class="fact">Reçete<b>12.12.2026</b></span>
+          </div>
+        </div>
+        <div class="dial yakin"><span>5<br>gün</span></div>
+        <div class="thumb">＋</div>
+      </div>
+      <div class="med">
+        <div class="col">
+          <div class="head"><p class="title">Parol 500 mg</p></div>
+          <div class="facts">
+            <span class="fact">Bitiş<b>17.01.2027</b></span>
+            <span class="fact">Stok<b>44</b></span>
+            <span class="fact">Günlük<b>2</b></span>
+            <span class="fact">Reçete<b>01.12.2026</b></span>
+          </div>
+        </div>
+        <div class="dial iyi"><span>22<br>gün</span></div>
+        <div class="thumb">＋</div>
+      </div>
+    </div>
+    <p class="note">En çok ilacı tek ekranda gösterir (10 ilaç ≈ 10 kısa satır). Sağdaki halka “kaç gün kaldı”yı
+       renk + sayı ile verir; stok/günlük metrik olarak ince yazıda kalır — yaşlı kullanıcı için A/B daha okunaklı olabilir.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#3d444b">+</span><h2>Varyantlardan bağımsız küçük dokunuşlar</h2></div>
+    <ul style="margin:0;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Sistem yazı tipi</b> (Inter/system-ui): Arial’e göre daha temiz, sayılar hizalı.</li>
+      <li><b>Boş durum</b> ekranı: liste boşken ikon + “İlk ilacını ekle” düğmesi (şu an yalnız gri metin).</li>
+      <li><b>Yumuşak hareket</b>: satır açılması, ekleme menüsü ve geri al şeridinde 150–200 ms geçiş.</li>
+      <li><b>Kontrast</b>: ikincil metinleri #5b646d’ye çekmek (WCAG AA) — şu an yer yer #858585.</li>
+      <li><b>Koyu tema</b> rötuşu: kart kenarlıkları ve rozet zeminleri (yukarıdaki 🌙 düğmesiyle bak).</li>
+    </ul>
+  </section>
+</div>
+<script>
+  const btn = document.getElementById("nightBtn");
+  btn.addEventListener("click", () => {
+    const on = document.documentElement.dataset.night === "1";
+    document.documentElement.dataset.night = on ? "0" : "1";
+    btn.textContent = on ? "🌙 Koyu temayı göster" : "☀️ Açık temayı göster";
+  });
+</script>
+</body>
+</html>
