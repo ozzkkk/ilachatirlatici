@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menü çekmecesi · görsel kontrol</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body{max-width:none;margin:0;padding:0;background:#eef1f4;box-shadow:none}
+  .pv-wrap{display:flex;align-items:flex-start;gap:18px;padding:18px;min-height:100vh}
+  /* Önizleme: çekmece sabit değil, sayfa akışında durur. */
+  #sideMenu{position:static;height:auto;max-height:calc(100vh - 36px);border-radius:20px;display:flex}
+  .pv-side{max-width:340px;flex:1 1 320px}
+  .pv-note{background:#fff;border:1px solid #e3e7ea;border-radius:14px;padding:14px 16px;max-width:420px;
+    font-size:13px;line-height:1.55;color:#4d565e}
+  .pv-note h1{font-size:16px;margin:0 0 8px;color:#1d2329}
+  .pv-note code{background:#f1f3f5;border-radius:5px;padding:1px 5px}
+  .pv-note button{margin-top:10px;border:1px solid #cfd6dc;border-radius:9px;background:#fff;padding:9px 12px;
+    font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  :root.pv-dark body{background:#0f1418}
+  :root.pv-dark .pv-note{background:#1b2027;border-color:#2c333b;color:#b9c2ca}
+  :root.pv-dark .pv-note h1{color:#e6e9ec}
+</style>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3l-2 3h14l-2-3V8a5 5 0 0 0-5-5Z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 20v-6M11 20V7M16 20v-9M21 20V4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 21h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7.5 13.5 12 9l4.5 4.5"/><path d="M4 3h16"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M8.5 16.5h7"/></symbol>
+    <symbol id="i-csv" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9.5h18M9 9.5v10M15 9.5v10"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 6h18v3.5H3z"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 13.5h5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16V8Z"/><path d="M3 8l9 4.5L21 8"/><path d="M12 12.5V20.5"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7 12 13l8.5-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </svg>
+<div class="pv-wrap">
+  <div class="pv-side">
+  <nav id="sideMenu" class="side-menu" aria-label="Uygulama menüsü">
+    <div class="side-menu-head">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="34" height="34">
+      <span class="side-menu-brand">
+        <strong>İlaç Takip</strong>
+        <small id="menuVersion" class="app-version"></small>
+      </span>
+      <button id="closeMenu" type="button" class="side-menu-close" aria-label="Menüyü kapat" title="Menüyü kapat">
+        <svg class="menu-ico-svg" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+
+    <p class="menu-summary" id="menuSummary" data-tone="ok">—</p>
+
+    <p class="menu-section-title">Kısayollar</p>
+    <div class="menu-tiles">
+      <button id="openReminders" type="button" class="menu-tile">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-bell"/></svg></span>
+        <span class="menu-text"><strong>Hatırlatıcı</strong><small>Alarm, tekrar ve saatler</small></span>
+      </button>
+      <button id="openHistory" type="button" class="menu-tile">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-chart"/></svg></span>
+        <span class="menu-text"><strong>Kullanım geçmişi</strong><small>Uyum yüzdesi ve doz kayıtları</small></span>
+      </button>
+      <button id="openSettings" type="button" class="menu-tile">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-gear"/></svg></span>
+        <span class="menu-text"><strong>Ayarlar</strong><small>Tema, kilit, bildirimler</small></span>
+      </button>
+    </div>
+
+    <p class="menu-section-title">Yedekleme</p>
+    <div class="menu-group">
+      <button id="exportBackup" type="button">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-download"/></svg></span>
+        <span class="menu-text"><strong>Yedek indir</strong><small>Tüm veriler tek dosyada</small></span>
+      </button>
+      <button id="importBackupButton" type="button">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-upload"/></svg></span>
+        <span class="menu-text"><strong>Yedekten geri yükle</strong></span>
+      </button>
+      <button id="openSnapshots" type="button">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-clock"/></svg></span>
+        <span class="menu-text"><strong>Yedek geçmişi</strong></span>
+      </button>
+    </div>
+
+    <p class="menu-section-title">Dışa aktarma</p>
+    <div class="menu-group">
+      <button id="exportPdf" type="button" title="İlaç listesini ve tarihlerini PDF olarak indir">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-pdf"/></svg></span>
+        <span class="menu-text"><strong>PDF olarak dışa aktar</strong></span>
+      </button>
+      <button id="exportCsv" type="button" title="İlaç listesini CSV olarak indir">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-csv"/></svg></span>
+        <span class="menu-text"><strong>CSV olarak dışa aktar</strong></span>
+      </button>
+    </div>
+
+    <p class="menu-section-title">Arşiv</p>
+    <div class="menu-group">
+      <button id="menuArchive" type="button" disabled title="Seçili ilaçları arşive kaldır">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-archive"/></svg></span>
+        <span class="menu-text"><strong id="menuArchiveLabel">Arşivle</strong><small id="menuArchiveHint">Önce satırlardan ilaç seçin</small></span>
+      </button>
+      <button id="archiveView" type="button" title="Arşivlenmiş ilaçları göster" aria-label="Arşivlenmiş ilaçları göster">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-box"/></svg></span>
+        <span class="menu-text"><strong id="archiveViewLabel">Arşiv</strong></span>
+        <span id="archiveCount" class="menu-count" aria-hidden="true">0</span>
+      </button>
+    </div>
+
+    <div class="menu-foot">
+      <button id="contactSupport" type="button">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-mail"/></svg></span>
+        <span class="menu-text"><strong>İletişim</strong></span>
+      </button>
+      <p class="menu-foot-note">Veriler yalnızca bu cihazda saklanır.</p>
+    </div>
+  </nav>
+  </div>
+  <div class="pv-note">
+    <h1>Menü çekmecesi · Tur 14</h1>
+    <p>Düz metin listesi yerine: başlıklı bölümler (<b>Kısayollar · Yedekleme · Dışa aktarma · Arşiv</b>),
+      ilk üç eylem simgeli kart, diğerleri simgeli satır; arşiv sayısı yeşil sayaç, üstte
+      “2 ilaç takipte · acil yok” özeti, sağ üstte kapat düğmesi.</p>
+    <p>Bu sayfa gerçek <code>styles.css</code> dosyasını yükler; işaretleme <code>index.html</code> içindeki
+      <code>#sideMenu</code> bloğunun kopyasıdır.</p>
+    <button id="pvTheme" type="button">🌙 Koyu temayı göster</button>
+  </div>
+</div>
+<script>
+  const btn = document.getElementById("pvTheme");
+  btn.addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("pv-dark");
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    btn.textContent = dark ? "☀️ Açık temayı göster" : "🌙 Koyu temayı göster";
+  });
+</script>
+</body>
+</html>

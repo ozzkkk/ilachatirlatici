@@ -204,6 +204,23 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
 
+  // --- 5b) Menü çekmecesi: bölümler, simge sprite'ı, sayaç ---------------
+  const navHtml = html.slice(html.indexOf('id="sideMenu"'), html.indexOf('</nav>', html.indexOf('id="sideMenu"')));
+  check("çekmece bölümleri", [...navHtml.matchAll(/class="menu-section-title">([^<]+)</g)].map(m => m[1]),
+    ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
+  check("çekmecede kapat düğmesi", /id="closeMenu"[^>]*aria-label="Menüyü kapat"/.test(navHtml), true);
+  check("çekmece simgeleri sprite'tan", [(html.match(/<symbol id="i-[a-z]+"/g) || []).length,
+    (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 11], [12, true]);
+  check("çekmece özeti ve alt not", [/id="menuSummary"/.test(navHtml), /menu-foot-note/.test(navHtml)], [true, true]);
+  check("çekmece arşiv sayacı", [/id="archiveViewLabel"/.test(navHtml), /id="archiveCount" class="menu-count"/.test(navHtml)], [true, true]);
+  check("çekmece kart ve satır CSS", [/\.side-menu\{width:min\(86vw,330px\)/.test(css),
+    /\.side-menu \.menu-tile\{display:flex/.test(css), /\.side-menu \.menu-group button\{display:flex/.test(css)], [true, true, true]);
+  check("çekmece simge ve sayaç CSS", [/\.menu-ico-svg\{width:20px;height:20px/.test(css),
+    /\.menu-count\{flex:0 0 auto;min-width:24px/.test(css)], [true, true]);
+  check("çekmecede klavye odak halkası", /\.side-menu \.menu-tile:focus-visible/.test(css), true);
+  check("çekmece özeti CSS", [/\.menu-summary\{margin:8px 6px 0/.test(css),
+    /\.menu-summary\[data-tone="urgent"\]\{background:#fdf0ef/.test(css)], [true, true]);
+
   // --- 5c) Hatırlatıcı formu: bölümlü düzen + canlı özet ------------------
   const formHtml = html.slice(html.indexOf('id="reminderFormDialog"'), html.indexOf('id="pinDialog"'));
   check("hatırlatıcı formu üç bölüm", (formHtml.match(/class="rf-group-title"/g) || []).length, 3);

@@ -136,11 +136,11 @@ const daysOf = app => JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)
   // --- 8) Toolbar etiketleri tek satıra uygun ------------------------------
   app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ archived: true })] });
   await tick();
-  check("arşiv sayacı", app.document.getElementById("archiveView").textContent, "Arşiv (1)");
+  check("arşiv sayacı", [app.document.getElementById("archiveViewLabel").textContent, app.document.getElementById("archiveCount").textContent], ["Arşiv", "1"]);
   check("toplu arşiv etiketi", app.document.getElementById("bulkArchive").textContent, "Arşivle");
   check("tam metin title'da", app.document.getElementById("bulkArchive").title, "Seçili ilaçları arşive kaldır");
   app.document.getElementById("archiveView").click();
-  check("arşiv görünümünde geri dönüş etiketi", app.document.getElementById("archiveView").textContent, "Aktif");
+  check("arşiv görünümünde geri dönüş etiketi", app.document.getElementById("archiveViewLabel").textContent, "Aktif ilaçlar");
   check("arşiv görünümünde toplu etiket", app.document.getElementById("bulkArchive").textContent, "Geri al");
   app.close();
 

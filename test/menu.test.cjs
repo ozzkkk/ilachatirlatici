@@ -51,9 +51,21 @@ check("çekmece başta kapalı", [hidden("sideMenu"), hidden("menuBackdrop")], [
 click($("openMenu"));
 check("☰ çekmeceyi açar", [hidden("sideMenu"), hidden("menuBackdrop")], [false, false]);
 check("açıkken aria", [$("openMenu").getAttribute("aria-expanded"), $("sideMenu").getAttribute("aria-hidden")], ["true", "false"]);
-const drawerItems = [...$("sideMenu").querySelectorAll("button")].map(button => button.id);
+const drawerButtons = [...$("sideMenu").querySelectorAll("button")];
+check("çekmecede kapat düğmesi ilk sırada", drawerButtons[0].id, "closeMenu");
+const drawerItems = drawerButtons.filter(button => button.id !== "closeMenu").map(button => button.id);
+const menuLabel = id => $(id).querySelector(".menu-text strong").textContent.trim();
 check("çekmece sırası", drawerItems, ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive", "archiveView", "contactSupport"]);
-check("çekmece etiketleri", drawerItems.map(text), ["🔔 Hatırlatıcı", "📊 Kullanım geçmişi", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "CSV olarak dışa aktar", "Arşivle", "Arşiv (0)", "İletişim"]);
+check("çekmece etiketleri", drawerItems.map(menuLabel), ["Hatırlatıcı", "Kullanım geçmişi", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "CSV olarak dışa aktar", "Arşivle", "Arşiv", "İletişim"]);
+check("kısayol açıklamaları", [...$("sideMenu").querySelectorAll(".menu-tile .menu-text small")].map(node => node.textContent),
+  ["Alarm, tekrar ve saatler", "Uyum yüzdesi ve doz kayıtları", "Tema, kilit, bildirimler"]);
+check("menü bölüm başlıkları", [...$("sideMenu").querySelectorAll(".menu-section-title")].map(node => node.textContent),
+  ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
+check("simge sprite'ı satır içinde", [$("sideMenu").querySelectorAll("svg use").length > 0, doc.querySelectorAll("svg.icon-sprite symbol").length], [true, 12]);
+check("menü altı bilgi notu", /Veriler yalnızca bu cihazda saklanır/.test($("sideMenu").querySelector(".menu-foot-note").textContent), true);
+check("arşiv sayacı boşken gizli", [text("archiveCount"), $("archiveCount").classList.contains("hidden")], ["", true]);
+check("çekmece özeti: ilaç sayısı ve acil durumu", [text("menuSummary"), $("menuSummary").dataset.tone], ["2 ilaç takipte · acil yok", "ok"]);
+check("çekmece özeti düğme değil", [$("menuSummary").tagName.toLowerCase(), $("menuSummary").getAttribute("role")], ["p", null]);
 check("çekmecede sürüm var", text("menuVersion"), "v" + version);
 check("seçim yokken arşivle pasif", $("menuArchive").disabled, true);
 
@@ -143,16 +155,16 @@ for (const box of [...doc.querySelectorAll(".medicine-check")]) {
   box.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 }
 check("seçim çubuğu göründü", [hidden("selectionBar"), text("selectionCount")], [false, "2 seçili"]);
-check("seçimle menüde arşivle etkin", $("menuArchive").disabled, false);
+check("seçimle menüde arşivle etkin", [$("menuArchive").disabled, text("menuArchiveHint")], [false, "2 ilaç seçili"]);
 click($("bulkArchive"));
 check("arşivleme durumu", /2 ilaç arşive kaldırıldı/.test(app.statusText()), true);
-check("arşiv sonrası çubuk kapandı", [hidden("selectionBar"), text("archiveView")], [true, "Arşiv (2)"]);
+check("arşiv sonrası çubuk kapandı", [hidden("selectionBar"), text("archiveViewLabel"), text("archiveCount")], [true, "Arşiv", "2"]);
 
 // Arşiv görünümüne geçip arşivdeki ilaçları seçelim.
 click($("openMenu"));
 click($("archiveView"));
-check("arşiv görünümü", text("archiveView"), "Aktif");
-check("arşiv görünümünde menüde Geri al", text("menuArchive"), "Geri al");
+check("arşiv görünümü", [text("archiveViewLabel"), text("archiveCount")], ["Aktif ilaçlar", ""]);
+check("arşiv görünümünde menüde Geri al", [text("menuArchiveLabel"), text("menuArchiveHint")], ["Geri al", "Seçili ilaçları arşivden çıkar"]);
 $("selectAll").checked = true;
 $("selectAll").dispatchEvent(new app.window.Event("change"));
 check("tümünü seç çubuğu açar", [hidden("selectionBar"), text("selectionCount")], [false, "2 seçili"]);
@@ -274,7 +286,7 @@ check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:6
 
 // --- 6d) PDF dışa aktarma -----------------------------------------------
 check("PDF/CSV düğmeleri çekmecede (Yedek geçmişinden sonra)",
-  [...$("sideMenu").querySelectorAll("button")].slice(0, 9).map(node => node.id),
+  [...$("sideMenu").querySelectorAll("button")].filter(node => node.id !== "closeMenu").slice(0, 9).map(node => node.id),
   ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive"]);
 // PDF artık metin tabanlı: gömülü TTF fetch ile gelir, canvas kullanılmaz.
 const fontBytes = fs.readFileSync(path.join(__dirname, "..", "assets", "fonts", "DejaVuSans-TR.ttf"));
