@@ -70,10 +70,17 @@ jobs:
           const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
           const missing = [...new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]).filter(id => !ids.has(id)))];
           if (missing.length) throw new Error('Missing HTML IDs: ' + missing.join(', '));
+          // Yedek/PDF/CSV düğmeleri çekmecede, ekleme seçenekleri ＋ menüsünde olmalı.
+          const sideMenuStart = html.indexOf('<nav id="sideMenu"');
+          const sideMenuEnd = html.indexOf('</nav>', sideMenuStart);
+          const sideMenu = sideMenuStart >= 0 && sideMenuEnd > sideMenuStart ? html.slice(sideMenuStart, sideMenuEnd) : '';
+          for (const id of ['exportBackup', 'importBackupButton', 'exportPdf', 'exportCsv', 'openHistory']) {
+            if (!new RegExp('id="' + id + '"').test(sideMenu)) throw new Error(id + ' must be inside the side menu');
+          }
           const addMenuStart = html.indexOf('<div id="addMenu"');
           const addMenuEnd = html.indexOf('</div>', addMenuStart);
           const addMenu = addMenuStart >= 0 && addMenuEnd > addMenuStart ? html.slice(addMenuStart, addMenuEnd) : '';
-          for (const id of ['exportBackup', 'importBackupButton']) {
+          for (const id of ['manualAdd', 'importDocument', 'importImage', 'scanBarcode', 'addReminder']) {
             if (!new RegExp('id="' + id + '"').test(addMenu)) throw new Error(id + ' must be inside the İlaç Ekle menu');
           }
           // Cache adı elle yazılmamalı; servis çalışanı kendi ?v= parametresinden türetmeli.
