@@ -32,6 +32,7 @@ jobs:
           npm run build:web
           test -f www/index.html
           test -f www/app.js
+          test -f www/assets/fonts/DejaVuSans-TR.ttf
           npx cap sync android
       - name: Validate manifest, PNG files, assets and DOM references
         run: |
@@ -100,8 +101,17 @@ jobs:
           if (!/tesseract\.js@5\.\d+\.\d+\//.test(html)) throw new Error('Tesseract.js must be pinned to an exact v5 release');
           for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'version.json', 'package.json',
                               'capacitor.config.json', 'scripts/build-web.mjs', 'tools/set-version.mjs',
+                              'assets/fonts/DejaVuSans-TR.ttf',
                               'android/app/src/main/AndroidManifest.xml']) {
             if (!fs.existsSync(path)) throw new Error('Missing required file: ' + path);
+          }
+          // PDF gömülü yazı tipi: geçerli bir TTF olmalı ve Türkçe glifleri içermeli.
+          {
+            const font = fs.readFileSync('assets/fonts/DejaVuSans-TR.ttf');
+            if (font.length < 5000) throw new Error('Embedded PDF font is too small');
+            const version = font.readUInt32BE(0);
+            if (version !== 0x00010000 && font.toString('ascii', 0, 4) !== 'true') throw new Error('Embedded PDF font is not a TrueType file');
+            if (!/DejaVuSans-TR\.ttf/.test(app) || !/DejaVuSans-TR\.ttf/.test(sw)) throw new Error('PDF font must be referenced by app.js and sw.js');
           }
           // Capacitor yapılandırması ve Android bildirim izinleri
           const capacitor = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));

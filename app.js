@@ -8,7 +8,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
 const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, webImages:true, theme:"system",
-  lockEnabled:false, lockPin:"", lockMinutes:5};
+  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:""};
 const THEME_OPTIONS = ["system", "light", "dark"];
 const TEXT_SCALE_OPTIONS = [0.9, 1, 1.15, 1.3];
 function normalizeSettings(raw) {
@@ -30,7 +30,10 @@ function normalizeSettings(raw) {
     theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
     lockEnabled: flag(value.lockEnabled, DEFAULT_SETTINGS.lockEnabled),
     lockPin: typeof value.lockPin === "string" ? value.lockPin.slice(0, 32) : DEFAULT_SETTINGS.lockPin,
-    lockMinutes: Number.isFinite(Number(value.lockMinutes)) ? Math.min(60, Math.max(0, Math.round(Number(value.lockMinutes)))) : DEFAULT_SETTINGS.lockMinutes
+    lockMinutes: Number.isFinite(Number(value.lockMinutes)) ? Math.min(60, Math.max(0, Math.round(Number(value.lockMinutes)))) : DEFAULT_SETTINGS.lockMinutes,
+    weeklySummary: flag(value.weeklySummary, DEFAULT_SETTINGS.weeklySummary),
+    // WebAuthn kimlik kimliği (base64url); yalnız cihazda saklanır.
+    bioId: typeof value.bioId === "string" ? value.bioId.slice(0, 400) : DEFAULT_SETTINGS.bioId
   };
 }
 function readSettings() {
@@ -92,6 +95,7 @@ function showLockScreen() {
   const node = $("lockScreen");
   if (!node) return false;
   node.classList.remove("hidden");
+  updateBiometricUi();
   $("lockInput").value = "";
   $("lockError").textContent = "";
   try { $("lockInput").focus(); } catch (error) { /* odak zorunlu değil */ }
@@ -137,6 +141,103 @@ function disableLock() {
   hideLockScreen();
   $("status").textContent = "Uygulama kilidi kapatıldı.";
 }
+// ---- Biyometrik kilit (WebAuthn platform doğrulayıcı) -------------------
+// PIN her zaman yedek yoldur; biyometri yalnızca ek kolaylık sağlar.
+function base64UrlFromBytes(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function bytesFromBase64Url(value) {
+  const text = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = text + "=".repeat((4 - text.length % 4) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
+function bioSupported() {
+  return Boolean(window.PublicKeyCredential && navigator.credentials
+    && typeof navigator.credentials.create === "function" && typeof navigator.credentials.get === "function"
+    && window.crypto && typeof window.crypto.getRandomValues === "function");
+}
+function bioEnabled() { return Boolean(settings.bioId && bioSupported()); }
+function updateBiometricUi() {
+  const state = $("biometricState");
+  const lockButton = $("lockBiometric");
+  if (lockButton) lockButton.classList.toggle("hidden", !bioEnabled());
+  if (!state) return;
+  if (!bioSupported()) state.textContent = "Bu cihaz/tarayıcı biyometrik doğrulamayı desteklemiyor.";
+  else if (!settings.bioId) state.textContent = "Parmak izi/yüz ile açma kapalı. PIN zorunlu kalır.";
+  else state.textContent = "Parmak izi/yüz ile açma açık; PIN yedek olarak çalışır.";
+  if ($("setupBiometric")) $("setupBiometric").disabled = !bioSupported();
+  if ($("clearBiometric")) $("clearBiometric").disabled = !settings.bioId;
+}
+async function setupBiometric() {
+  if (!bioSupported()) { $("status").textContent = "Bu cihaz biyometrik doğrulamayı desteklemiyor."; return false; }
+  if (!lockIsSet()) {
+    $("status").textContent = "Önce uygulama kilidi için bir PIN belirleyin.";
+    return false;
+  }
+  try {
+    const credential = await navigator.credentials.create({publicKey: {
+      challenge: window.crypto.getRandomValues(new Uint8Array(32)),
+      rp: {name: "İlaç Takip", id: location.hostname || "localhost"},
+      user: {
+        id: window.crypto.getRandomValues(new Uint8Array(16)),
+        name: "ilac-takip",
+        displayName: "İlaç Takip"
+      },
+      pubKeyCredParams: [{type: "public-key", alg: -7}, {type: "public-key", alg: -257}],
+      authenticatorSelection: {authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred"},
+      timeout: 60000,
+      attestation: "none"
+    }});
+    if (!credential || !credential.rawId) throw new Error("Doğrulayıcı yanıt vermedi.");
+    settings = {...settings, bioId: base64UrlFromBytes(new Uint8Array(credential.rawId))};
+    persistSettings();
+    updateBiometricUi();
+    $("status").textContent = "Parmak izi / yüz ile açma etkinleştirildi.";
+    return true;
+  } catch (error) {
+    console.warn("Biyometrik kayıt yapılamadı:", error);
+    $("status").textContent = "Biyometrik kayıt yapılamadı: " + describeBioError(error);
+    return false;
+  }
+}
+function clearBiometric() {
+  settings = {...settings, bioId: ""};
+  persistSettings();
+  updateBiometricUi();
+  $("status").textContent = "Parmak izi / yüz ile açma kaldırıldı.";
+}
+function describeBioError(error) {
+  const name = error && error.name ? String(error.name) : "";
+  if (name === "NotAllowedError") return "izin verilmedi veya zaman aşımı.";
+  if (name === "SecurityError") return "güvenli bağlantı (https) gerekir.";
+  if (name === "InvalidStateError") return "bu cihazda zaten tanımlı.";
+  return (error && error.message) || "bilinmeyen hata.";
+}
+async function unlockWithBiometric() {
+  if (!bioEnabled()) return false;
+  const errorNode = $("lockError");
+  try {
+    const assertion = await navigator.credentials.get({publicKey: {
+      challenge: window.crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{type: "public-key", id: bytesFromBase64Url(settings.bioId)}],
+      userVerification: "required",
+      timeout: 60000
+    }});
+    if (!assertion) throw new Error("Doğrulama yanıtı alınamadı.");
+    hideLockScreen();
+    $("status").textContent = "Kilit parmak izi / yüz ile açıldı.";
+    return true;
+  } catch (error) {
+    console.warn("Biyometrik doğrulama başarısız:", error);
+    if (errorNode) errorNode.textContent = "Biyometrik doğrulama yapılamadı; PIN ile açın.";
+    return false;
+  }
+}
 function applyTextScale() {
   const scale = String(settings.textScale || DEFAULT_SETTINGS.textScale);
   document.documentElement.style.setProperty("--text-scale", scale);
@@ -153,7 +254,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.9";
+const APP_BUILD = "2026.12.25.10";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -796,6 +897,12 @@ function nativeNotificationsPlugin() {
   const plugin = capacitor.Plugins && capacitor.Plugins.LocalNotifications;
   return plugin && typeof plugin.schedule === "function" ? plugin : null;
 }
+// Bildirim gövdesi: geçen haftanın uyum özeti (veri yoksa nazik bir davet).
+function weeklySummaryBody(now = new Date()) {
+  const stats = typeof lastWeekSummary === "function" ? lastWeekSummary(now) : null;
+  if (!stats || !stats.total) return "Geçen hafta işaretlenen doz yok. Bu hafta dozlarınızı işaretlemeyi unutmayın.";
+  return "Geçen hafta " + stats.taken + "/" + stats.total + " doz alındı (%" + stats.percent + "). Ayrıntılar için dokunun.";
+}
 function notificationIdFor(key) {
   let hash = 7;
   for (let index = 0; index < key.length; index++) hash = (hash * 31 + key.charCodeAt(index)) % 2147483647;
@@ -839,6 +946,18 @@ async function syncNativeNotifications(force = false) {
           });
         }
       }
+    }
+    // Haftalık özet: her pazartesi 09:00'da geçen haftanın uyum özeti hatırlatılır.
+    if (settings.notificationsEnabled && settings.weeklySummary !== false) {
+      notifications.push({
+        id: notificationIdFor("weekly-summary"),
+        title: "Haftalık uyum özeti",
+        body: weeklySummaryBody(),
+        // Capacitor'de haftanın günleri 1 = pazar … 7 = cumartesi; pazartesi = 2.
+        schedule: {on: {weekday: 2, hour: 9, minute: 0}, repeats: true, allowWhileIdle: true},
+        silent: !settings.sound,
+        extra: {kind: "weekly-summary"}
+      });
     }
     // Kilit ekranı alarmı varsa hatırlatıcılar orada çalar; burada ikinci kez planlanmaz.
     if (settings.notificationsEnabled && !fullScreenAlarmPlugin()) {
@@ -2689,15 +2808,18 @@ $("fileInput").addEventListener("change",async event=>{
 // Böylece Türkçe karakterler tarayıcının kendi fontuyla eksiksiz görünür ve
 // uygulama harici bir PDF kütüphanesine ihtiyaç duymaz.
 const PDF_COLUMNS = [
-  {width: 400, title: "İlaç Adı"},
-  {width: 118, title: "Reçete Tarihi"},
-  {width: 118, title: "Doz Bitişi"},
-  {width: 168, title: "Mevcut Doz Bitişi"},
-  {width: 96, title: "Miktar"},
-  {width: 110, title: "Günlük"}
+  {width: 207, title: "İlaç Adı"},
+  {width: 61, title: "Reçete"},
+  {width: 61, title: "Doz Bitişi"},
+  {width: 87, title: "Mevcut Bitiş"},
+  {width: 50, title: "Miktar"},
+  {width: 57, title: "Günlük"}
 ];
-const PDF_PAGE = {width: 1240, height: 1754, margin: 60, rowHeight: 46};
+// A4 (pt) — PDF sayfaları artık metin tabanlı: harici kütüphane yok, gömülü TTF var.
+const PDF_A4 = {width: 595.28, height: 841.89, margin: 36};
+const PDF_ROW_HEIGHT = 18;
 const PDF_ROWS_PER_PAGE = 30;
+const PDF_FONT_URL = "./assets/fonts/DejaVuSans-TR.ttf";
 function pdfListRows() {
   return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m) && matchesStatusFilter(m))).map(m => [
     String(m.name || ""),
@@ -2717,126 +2839,121 @@ function pdfDateLabel() {
   const now = new Date();
   return String(now.getDate()).padStart(2, "0") + "." + String(now.getMonth() + 1).padStart(2, "0") + "." + now.getFullYear();
 }
-function pdfFitText(ctx, text, maxWidth) {
-  let value = String(text);
-  if (ctx.measureText(value).width <= maxWidth) return value;
-  while (value.length > 1 && ctx.measureText(value + "…").width > maxWidth) value = value.slice(0, -1);
-  return value + "…";
+
+// ---- TTF ayrıştırma (gömülü yazı tipi) ---------------------------------
+// Yalnızca ihtiyacımız olan tablolar okunur: head, hhea, maxp, hmtx, cmap(4).
+function ttfTag(bytes, offset) {
+  return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
-function pdfCanvasPage(rows, meta) {
-  const canvas = document.createElement("canvas");
-  canvas.width = PDF_PAGE.width; canvas.height = PDF_PAGE.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Bu ortamda PDF çizimi desteklenmiyor.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, PDF_PAGE.width, PDF_PAGE.height);
-  const left = PDF_PAGE.margin;
-  let y = 110;
-  ctx.fillStyle = "#111418";
-  ctx.font = "bold 34px Arial, Helvetica, sans-serif";
-  ctx.fillText(meta.title, left, y);
-  y += 42;
-  ctx.fillStyle = "#58606a";
-  ctx.font = "22px Arial, Helvetica, sans-serif";
-  ctx.fillText(meta.subtitle, left, y);
-  y += 46;
-  // Tablo başlığı
-  const tableTop = y;
-  ctx.fillStyle = "#eef1f4";
-  ctx.fillRect(left, tableTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight);
-  ctx.fillStyle = "#242a31";
-  ctx.font = "bold 20px Arial, Helvetica, sans-serif";
-  let x = left + 12;
-  for (const column of PDF_COLUMNS) {
-    ctx.fillText(pdfFitText(ctx, column.title, column.width - 16), x, tableTop + 31);
-    x += column.width;
+function parseTtfFont(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0) !== 0x00010000 && ttfTag(bytes, 0) !== "true" && ttfTag(bytes, 0) !== "OTTO") {
+    throw new Error("PDF yazı tipi desteklenmiyor.");
   }
-  y = tableTop + PDF_PAGE.rowHeight;
-  ctx.font = "21px Arial, Helvetica, sans-serif";
-  rows.forEach((row, index) => {
-    const rowTop = y + index * PDF_PAGE.rowHeight;
-    if (index % 2 === 1) { ctx.fillStyle = "#f7f8fa"; ctx.fillRect(left, rowTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight); }
-    ctx.fillStyle = "#1d2228";
-    let cellX = left + 12;
-    row.forEach((cell, cellIndex) => {
-      const column = PDF_COLUMNS[cellIndex];
-      ctx.fillText(pdfFitText(ctx, cell, column.width - 16), cellX, rowTop + 31);
-      cellX += column.width;
-    });
-  });
-  const bottom = y + rows.length * PDF_PAGE.rowHeight;
-  ctx.strokeStyle = "#cfd4d9";
-  ctx.beginPath();
-  ctx.moveTo(left, bottom);
-  ctx.lineTo(PDF_PAGE.width - left, bottom);
-  ctx.stroke();
-  ctx.fillStyle = "#7a8189";
-  ctx.font = "18px Arial, Helvetica, sans-serif";
-  ctx.fillText("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " · " + pdfDateLabel(), left, PDF_PAGE.height - 58);
-  const footer = "Sayfa " + meta.page + " / " + meta.pages;
-  ctx.fillText(footer, PDF_PAGE.width - left - ctx.measureText(footer).width, PDF_PAGE.height - 58);
-  return canvas;
-}
-function pdfDataUrlBytes(dataUrl) {
-  const base64 = String(dataUrl).split(",")[1] || "";
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-// Gömülü JPEG sayfalarından PDF baytları üretir (harici kütüphane yok).
-function buildPdfDocument(images, pageWidth = 595.28, pageHeight = 841.89) {
-  const parts = [];
-  let size = 0;
-  const toBytes = text => {
-    const bytes = new Uint8Array(text.length);
-    for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
-    return bytes;
+  const numTables = view.getUint16(4);
+  const tables = {};
+  for (let index = 0; index < numTables; index += 1) {
+    const record = 12 + index * 16;
+    tables[ttfTag(bytes, record)] = {offset: view.getUint32(record + 8), length: view.getUint32(record + 12)};
+  }
+  for (const required of ["head", "hhea", "hmtx", "maxp", "cmap"]) {
+    if (!tables[required]) throw new Error("PDF yazı tipinde " + required + " tablosu yok.");
+  }
+  const head = tables.head.offset, hhea = tables.hhea.offset, hmtx = tables.hmtx.offset, maxp = tables.maxp.offset;
+  const unitsPerEm = view.getUint16(head + 18) || 2048;
+  const bbox = [view.getInt16(head + 36), view.getInt16(head + 38), view.getInt16(head + 40), view.getInt16(head + 42)];
+  const ascent = view.getInt16(hhea + 4);
+  const descent = view.getInt16(hhea + 6);
+  const numberOfHMetrics = view.getUint16(hhea + 34);
+  const numGlyphs = view.getUint16(maxp + 4);
+  const advance = glyph => {
+    const index = Math.min(Math.max(glyph, 0), Math.max(0, numberOfHMetrics - 1));
+    return view.getUint16(hmtx + index * 4);
   };
-  const write = text => { const bytes = toBytes(text); parts.push(bytes); size += bytes.length; };
-  const offsets = [];
-  const mark = number => { offsets[number] = size; };
-  write("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
-  const total = 2 + images.length * 3;
-  mark(1);
-  write("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  mark(2);
-  write("2 0 obj\n<< /Type /Pages /Kids [" + images.map((_, index) => (3 + index * 3) + " 0 R").join(" ") + "] /Count " + images.length + " >>\nendobj\n");
-  images.forEach((image, index) => {
-    const pageObject = 3 + index * 3, imageObject = pageObject + 1, contentObject = pageObject + 2;
-    mark(pageObject);
-    write(pageObject + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "
-      + pageWidth.toFixed(2) + " " + pageHeight.toFixed(2)
-      + "] /Resources << /XObject << /Im0 " + imageObject + " 0 R >> >> /Contents " + contentObject + " 0 R >>\nendobj\n");
-    mark(imageObject);
-    write(imageObject + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + image.width + " /Height " + image.height
-      + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + image.bytes.length + " >>\nstream\n");
-    parts.push(image.bytes); size += image.bytes.length;
-    write("\nendstream\nendobj\n");
-    const content = "q\n" + pageWidth.toFixed(2) + " 0 0 " + pageHeight.toFixed(2) + " 0 0 cm\n/Im0 Do\nQ\n";
-    mark(contentObject);
-    write(contentObject + " 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
-  });
-  const xrefStart = size;
-  let xref = "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
-  for (let number = 1; number <= total; number++) xref += String(offsets[number] || 0).padStart(10, "0") + " 00000 n \n";
-  write(xref);
-  write("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefStart + "\n%%EOF\n");
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) { bytes.set(part, at); at += part.length; }
-  return bytes;
+  // cmap: Unicode (platform 3/1 ya da platform 0) format 4 alt tablosu.
+  const cmapBase = tables.cmap.offset;
+  const cmapCount = view.getUint16(cmapBase + 2);
+  let format4 = -1;
+  for (let index = 0; index < cmapCount; index += 1) {
+    const record = cmapBase + 4 + index * 8;
+    const platform = view.getUint16(record), encoding = view.getUint16(record + 2);
+    const subtable = cmapBase + view.getUint32(record + 4);
+    if (view.getUint16(subtable) !== 4) continue;
+    if (platform === 3 && encoding === 1) { format4 = subtable; break; }
+    if (platform === 0 && format4 < 0) format4 = subtable;
+  }
+  if (format4 < 0) throw new Error("PDF yazı tipinde Unicode eşlemesi bulunamadı.");
+  const segCountX2 = view.getUint16(format4 + 6);
+  const segCount = segCountX2 / 2;
+  const endCodes = format4 + 14;
+  const startCodes = endCodes + segCountX2 + 2;
+  const idDeltas = startCodes + segCountX2;
+  const idRangeOffsets = idDeltas + segCountX2;
+  const glyphFor = codePoint => {
+    if (codePoint > 0xffff) return 0;
+    for (let segment = 0; segment < segCount; segment += 1) {
+      const end = view.getUint16(endCodes + segment * 2);
+      if (codePoint > end) continue;
+      const start = view.getUint16(startCodes + segment * 2);
+      if (codePoint < start) return 0;
+      const delta = view.getInt16(idDeltas + segment * 2);
+      const rangeOffset = view.getUint16(idRangeOffsets + segment * 2);
+      if (!rangeOffset) return (codePoint + delta) & 0xffff;
+      const address = idRangeOffsets + segment * 2 + rangeOffset + (codePoint - start) * 2;
+      const glyph = view.getUint16(address);
+      return glyph ? (glyph + delta) & 0xffff : 0;
+    }
+    return 0;
+  };
+  return {bytes, unitsPerEm, bbox, ascent, descent, numGlyphs, advance, glyphFor};
 }
-// ---- Uyum raporu (PDF eki, doktor için) ---------------------------------
-// Yalnızca uygulamada işaretlenmiş dozlar sayılır: uyum = alınan / (alınan + kaçırılan).
+let pdfFontCache = null;
+async function loadPdfFont() {
+  if (pdfFontCache) return pdfFontCache;
+  const response = await fetch(PDF_FONT_URL);
+  if (!response || !response.ok) throw new Error("PDF yazı tipi yüklenemedi.");
+  const buffer = await response.arrayBuffer();
+  pdfFontCache = parseTtfFont(new Uint8Array(buffer));
+  return pdfFontCache;
+}
+
+// ---- Sayfa çizimi (pt) --------------------------------------------------
+function pdfTextWidth(font, text, size) {
+  let units = 0;
+  for (const char of String(text)) units += font.advance(font.glyphFor(char.codePointAt(0)));
+  return (units / font.unitsPerEm) * size;
+}
+function pdfFitFont(font, text, size, maxWidth) {
+  const value = String(text);
+  if (pdfTextWidth(font, value, size) <= maxWidth) return value;
+  let cut = value;
+  while (cut.length > 1 && pdfTextWidth(font, cut + "…", size) > maxWidth) cut = cut.slice(0, -1);
+  return cut + "…";
+}
+function pdfNumber(value) {
+  return (Math.round(value * 100) / 100).toString();
+}
+function pdfGray(value) {
+  const tone = pdfNumber(Math.min(1, Math.max(0, value)));
+  return tone + " " + tone + " " + tone;
+}
+function pdfText(ops, x, y, size, text, gray = 0.1) {
+  ops.push({type: "text", x, y, size, text: String(text), gray});
+}
+function pdfRect(ops, x, y, width, height, gray) {
+  ops.push({type: "rect", x, y, width, height, gray});
+}
+function pdfLine(ops, x1, y1, x2, y2, gray = 0.75) {
+  ops.push({type: "line", x1, y1, x2, y2, gray});
+}
+// ---- Uyum raporu verisi ------------------------------------------------
 const PDF_ADHERENCE_COLUMNS = [
-  {width: 520, title: "İlaç Adı"},
-  {width: 150, title: "Beklenen"},
-  {width: 130, title: "Alınan"},
-  {width: 150, title: "Kaçırılan"},
-  {width: 150, title: "Uyum"}
+  {width: 240, title: "İlaç Adı"},
+  {width: 70, title: "Beklenen"},
+  {width: 60, title: "Alınan"},
+  {width: 75, title: "Kaçırılan"},
+  {width: 75, title: "Uyum"}
 ];
-const PDF_ADHERENCE_ROWS_PER_PAGE = 22;
 const ADHERENCE_REPORT_DAYS = 30;
 function adherenceByMedicine(days = ADHERENCE_REPORT_DAYS, now = new Date()) {
   const log = readReminderLog();
@@ -2866,7 +2983,6 @@ function adherenceByMedicine(days = ADHERENCE_REPORT_DAYS, now = new Date()) {
 function adherenceDateRange(days, now = new Date()) {
   return fmt(addDays(startOfDay(now), -(days - 1))) + " – " + fmt(now);
 }
-// "alınan 5 / 6 · %83" ya da "kayıt yok"
 function adherenceSummaryText(stats) {
   return stats.total ? "alınan " + stats.taken + " / " + stats.total + " · %" + stats.percent : "kayıt yok";
 }
@@ -2896,80 +3012,175 @@ function pdfAdherencePages(now = new Date()) {
   }
   return pages.length ? pages : [[]];
 }
-function pdfAdherenceCanvas(rows, meta) {
-  const canvas = document.createElement("canvas");
-  canvas.width = PDF_PAGE.width; canvas.height = PDF_PAGE.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Bu ortamda PDF çizimi desteklenmiyor.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, PDF_PAGE.width, PDF_PAGE.height);
-  const left = PDF_PAGE.margin;
-  let y = 110;
-  ctx.fillStyle = "#111418";
-  ctx.font = "bold 34px Arial, Helvetica, sans-serif";
-  ctx.fillText("Uyum Raporu", left, y);
-  y += 42;
-  ctx.fillStyle = "#58606a";
-  ctx.font = "22px Arial, Helvetica, sans-serif";
-  ctx.fillText(meta.subtitle, left, y);
-  y += 44;
-  // Özet satırları: kalın etiket + değer
-  for (const line of meta.summary) {
-    ctx.fillStyle = "#242a31";
-    ctx.font = "bold 22px Arial, Helvetica, sans-serif";
-    ctx.fillText(line[0], left, y);
-    const offset = ctx.measureText(line[0] + "  ").width;
-    ctx.fillStyle = "#1d2228";
-    ctx.font = "22px Arial, Helvetica, sans-serif";
-    ctx.fillText(pdfFitText(ctx, line[1], PDF_PAGE.width - left * 2 - offset), left + offset, y);
-    y += 34;
-  }
-  y += 26;
-  // Tablo başlığı
-  const tableTop = y;
-  ctx.fillStyle = "#eef1f4";
-  ctx.fillRect(left, tableTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight);
-  ctx.fillStyle = "#242a31";
-  ctx.font = "bold 20px Arial, Helvetica, sans-serif";
-  let x = left + 12;
-  for (const column of PDF_ADHERENCE_COLUMNS) {
-    ctx.fillText(pdfFitText(ctx, column.title, column.width - 16), x, tableTop + 31);
+const PDF_ADHERENCE_ROWS_PER_PAGE = 22;
+function pdfTable(ops, font, columns, rows, startY, options = {}) {
+  const left = PDF_A4.margin;
+  const rowHeight = options.rowHeight || PDF_ROW_HEIGHT;
+  const headerSize = options.headerSize || 8.4;
+  pdfRect(ops, left, startY, columns.reduce((sum, column) => sum + column.width, 0), rowHeight, 0.92);
+  let x = left + 5;
+  for (const column of columns) {
+    pdfText(ops, x, startY + rowHeight - 5.5, headerSize, pdfFitFont(font, column.title, headerSize, column.width - 8), 0.15);
     x += column.width;
   }
-  y = tableTop + PDF_PAGE.rowHeight;
-  ctx.font = "21px Arial, Helvetica, sans-serif";
+  let y = startY + rowHeight;
   rows.forEach((row, index) => {
-    const rowTop = y + index * PDF_PAGE.rowHeight;
-    if (index % 2 === 1) { ctx.fillStyle = "#f7f8fa"; ctx.fillRect(left, rowTop, PDF_PAGE.width - left * 2, PDF_PAGE.rowHeight); }
-    ctx.fillStyle = "#1d2228";
-    let cellX = left + 12;
+    if (index % 2 === 1) pdfRect(ops, left, y, columns.reduce((sum, column) => sum + column.width, 0), rowHeight, 0.965);
+    let cellX = left + 5;
     row.forEach((cell, cellIndex) => {
-      const column = PDF_ADHERENCE_COLUMNS[cellIndex];
+      const column = columns[cellIndex];
       if (!column) return;
-      ctx.fillText(pdfFitText(ctx, cell, column.width - 16), cellX, rowTop + 31);
+      pdfText(ops, cellX, y + rowHeight - 5.5, options.cellSize || 8.2, pdfFitFont(font, cell, options.cellSize || 8.2, column.width - 8), 0.15);
       cellX += column.width;
     });
+    y += rowHeight;
   });
-  const bottom = y + rows.length * PDF_PAGE.rowHeight;
-  ctx.strokeStyle = "#cfd4d9";
-  ctx.beginPath();
-  ctx.moveTo(left, bottom);
-  ctx.lineTo(PDF_PAGE.width - left, bottom);
-  ctx.stroke();
-  ctx.fillStyle = "#6b7570";
-  ctx.font = "20px Arial, Helvetica, sans-serif";
-  ctx.fillText("Uyum yüzdesi = alınan doz ÷ (alınan + kaçırılan doz). Yalnızca uygulamada işaretlenen dozlar sayılır.", left, bottom + 46);
-  ctx.fillStyle = "#7a8189";
-  ctx.font = "18px Arial, Helvetica, sans-serif";
-  ctx.fillText("İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " · " + pdfDateLabel(), left, PDF_PAGE.height - 58);
-  const footer = "Sayfa " + meta.page + " / " + meta.pages;
-  ctx.fillText(footer, PDF_PAGE.width - left - ctx.measureText(footer).width, PDF_PAGE.height - 58);
-  return canvas;
+  pdfLine(ops, left, y, left + columns.reduce((sum, column) => sum + column.width, 0), y);
+  return y;
 }
-function pdfCanvasImage(canvas) {
-  return {width: canvas.width, height: canvas.height, bytes: pdfDataUrlBytes(canvas.toDataURL("image/jpeg", 0.85))};
+function pdfFooter(ops, font, page, pages) {
+  pdfText(ops, PDF_A4.margin, PDF_A4.height - 26, 8, "İlaç Takip " + (APP_VERSION ? "v" + APP_VERSION : "") + " · " + pdfDateLabel(), 0.55);
+  const label = "Sayfa " + page + " / " + pages;
+  const width = pdfTextWidth(font, label, 8);
+  pdfText(ops, PDF_A4.width - PDF_A4.margin - width, PDF_A4.height - 26, 8, label, 0.55);
 }
-function exportMedicinePdf() {
+function pdfListPageOps(font, rows, meta) {
+  const ops = [];
+  pdfText(ops, PDF_A4.margin, 62, 18, meta.title, 0.05);
+  pdfText(ops, PDF_A4.margin, 80, 9.5, meta.subtitle, 0.4);
+  pdfTable(ops, font, PDF_COLUMNS, rows, 96);
+  pdfFooter(ops, font, meta.page, meta.pages);
+  return ops;
+}
+function pdfAdherencePageOps(font, rows, meta) {
+  const ops = [];
+  pdfText(ops, PDF_A4.margin, 62, 18, "Uyum Raporu", 0.05);
+  pdfText(ops, PDF_A4.margin, 80, 9.5, meta.subtitle, 0.4);
+  let y = 100;
+  for (const [label, value] of meta.summary) {
+    pdfText(ops, PDF_A4.margin, y, 9.5, label, 0.15);
+    const offset = pdfTextWidth(font, label, 9.5) + 8;
+    pdfText(ops, PDF_A4.margin + offset, y, 9.5, pdfFitFont(font, value, 9.5, PDF_A4.width - PDF_A4.margin * 2 - offset), 0.3);
+    y += 15;
+  }
+  y += 10;
+  const bottom = pdfTable(ops, font, PDF_ADHERENCE_COLUMNS, rows, y, {cellSize: 8.4, headerSize: 8.6});
+  pdfText(ops, PDF_A4.margin, bottom + 16, 8,
+    "Uyum yüzdesi = alınan doz ÷ (alınan + kaçırılan doz). Yalnızca uygulamada işaretlenen dozlar sayılır.", 0.45);
+  pdfFooter(ops, font, meta.page, meta.pages);
+  return ops;
+}
+
+// ---- PDF dosyası (metin akışları) --------------------------------------
+function pdfHexText(font, text, used) {
+  let hex = "";
+  for (const char of String(text)) {
+    const glyph = font.glyphFor(char.codePointAt(0));
+    used.set(glyph, char.codePointAt(0));
+    hex += glyph.toString(16).toUpperCase().padStart(4, "0");
+  }
+  return "<" + hex + ">";
+}
+function pdfContentStream(ops, font, used) {
+  const out = [];
+  for (const op of ops) {
+    if (op.type === "rect") {
+      out.push(pdfGray(op.gray) + " rg");
+      out.push(pdfNumber(op.x) + " " + pdfNumber(PDF_A4.height - op.y - op.height) + " "
+        + pdfNumber(op.width) + " " + pdfNumber(op.height) + " re f");
+    } else if (op.type === "line") {
+      out.push(pdfGray(op.gray) + " RG 0.6 w");
+      out.push(pdfNumber(op.x1) + " " + pdfNumber(PDF_A4.height - op.y1) + " m "
+        + pdfNumber(op.x2) + " " + pdfNumber(PDF_A4.height - op.y2) + " l S");
+    } else if (op.type === "text") {
+      out.push("BT /F1 " + pdfNumber(op.size) + " Tf " + pdfGray(op.gray) + " rg "
+        + pdfNumber(op.x) + " " + pdfNumber(PDF_A4.height - op.y) + " Td " + pdfHexText(font, op.text, used) + " Tj ET");
+    }
+  }
+  return out.join("\n") + "\n";
+}
+function pdfToUnicodeCMap(used) {
+  const entries = [...used.entries()].sort((a, b) => a[0] - b[0])
+    .map(([glyph, codePoint]) => "<" + glyph.toString(16).toUpperCase().padStart(4, "0") + "> <"
+      + codePoint.toString(16).toUpperCase().padStart(4, "0") + ">")
+    .join("\n");
+  return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+    + "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+    + "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+    + "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+    + (entries ? entries.split("\n").length : 0) + " beginbfchar\n" + entries + "\nendbfchar\n"
+    + "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+}
+// PDF yapısı tamamen ASCII'dir (metin akışları hex glif kodlarıyla yazılır).
+function pdfAsciiBytes(text) {
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index) & 0xff;
+  return bytes;
+}
+function buildTextPdf(pageOpsList, font, used) {
+  const chunks = [];
+  let size = 0;
+  const offsets = [];
+  const push = data => {
+    const bytes = typeof data === "string" ? pdfAsciiBytes(data) : data;
+    chunks.push(bytes);
+    size += bytes.length;
+  };
+  const pushObject = (number, body) => { offsets[number] = size; push(number + " 0 obj\n" + body + "\nendobj\n"); };
+  const streamObject = (number, dictionary, content) => {
+    offsets[number] = size;
+    const body = typeof content === "string" ? pdfAsciiBytes(content) : content;
+    push(number + " 0 obj\n<< " + dictionary + " /Length " + body.length + " >>\nstream\n");
+    push(body);
+    push("\nendstream\nendobj\n");
+  };
+  push("%PDF-1.4\n");
+  push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  const pageCount = pageOpsList.length;
+  const firstPageObject = 8;
+  const kids = pageOpsList.map((_, index) => (firstPageObject + index * 2) + " 0 R").join(" ");
+  pushObject(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  pushObject(2, "<< /Type /Pages /Kids [" + kids + "] /Count " + pageCount + " >>");
+  pushObject(3, "<< /Type /Font /Subtype /Type0 /BaseFont /DejaVuSans-TR /Encoding /Identity-H"
+    + " /DescendantFonts [4 0 R] /ToUnicode 6 0 R >>");
+  const usedGlyphs = [...used.keys()].sort((a, b) => a - b);
+  const widths = usedGlyphs.map(glyph => "[" + glyph + " [" + Math.round(font.advance(glyph) * 1000 / font.unitsPerEm) + "]]").join(" ");
+  pushObject(4, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /DejaVuSans-TR"
+    + " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
+    + " /FontDescriptor 5 0 R /DW 1000 /W [" + widths + "] >>");
+  pushObject(5, "<< /Type /FontDescriptor /FontName /DejaVuSans-TR /Flags 4"
+    + " /FontBBox [" + font.bbox.map(value => Math.round(value * 1000 / font.unitsPerEm)).join(" ") + "]"
+    + " /ItalicAngle 0 /Ascent " + Math.round(font.ascent * 1000 / font.unitsPerEm)
+    + " /Descent " + Math.round(font.descent * 1000 / font.unitsPerEm)
+    + " /CapHeight " + Math.round(font.ascent * 0.7 * 1000 / font.unitsPerEm)
+    + " /StemV 80 /FontFile2 7 0 R >>");
+  streamObject(6, "", pdfToUnicodeCMap(used));
+  offsets[7] = size;
+  push("7 0 obj\n<< /Length " + font.bytes.length + " /Length1 " + font.bytes.length + " >>\nstream\n");
+  push(font.bytes);
+  push("\nendstream\nendobj\n");
+  pageOpsList.forEach((ops, index) => {
+    const pageObject = firstPageObject + index * 2;
+    const contentObject = pageObject + 1;
+    pushObject(pageObject, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "
+      + pdfNumber(PDF_A4.width) + " " + pdfNumber(PDF_A4.height) + "]"
+      + " /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObject + " 0 R >>");
+    streamObject(contentObject, "", pdfContentStream(ops, font, used));
+  });
+  const total = 7 + pageCount * 2;
+  const xrefStart = size;
+  let xref = "xref\n0 " + (total + 1) + "\n0000000000 65535 f \n";
+  for (let number = 1; number <= total; number += 1) {
+    xref += String(offsets[number] || 0).padStart(10, "0") + " 00000 n \n";
+  }
+  push(xref);
+  push("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefStart + "\n%%EOF\n");
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+  return bytes;
+}
+async function exportMedicinePdf() {
   hideAddMenu();
   const rows = pdfListRows();
   const now = new Date();
@@ -2978,31 +3189,42 @@ function exportMedicinePdf() {
     $("status").textContent = showingArchive ? "Arşivde PDF oluşturmak için ilaç yok." : "PDF oluşturmak için listede ilaç yok.";
     return;
   }
+  $("status").textContent = "PDF hazırlanıyor…";
   try {
-    const pages = rows.length ? pdfSplitRows(rows) : [];
+    const font = await loadPdfFont();
+    const listPages = rows.length ? pdfSplitRows(rows) : [];
     const reportPages = withReport ? pdfAdherencePages(now) : [];
-    const total = pages.length + reportPages.length;
-    const images = [];
-    pages.forEach((pageRows, index) => {
-      images.push(pdfCanvasImage(pdfCanvasPage(pageRows, {
+    const total = listPages.length + reportPages.length;
+    const allOps = [];
+    listPages.forEach((pageRows, index) => {
+      allOps.push(pdfListPageOps(font, pageRows, {
         title: "İlaç Listesi" + (showingArchive ? " (Arşiv)" : ""),
         subtitle: pdfDateLabel() + " · " + rows.length + " ilaç · " + sortLabel() + " sırasına göre",
         page: index + 1,
         pages: total
-      })));
+      }));
     });
     const summary = adherenceSummaryLines(now);
     const reasons = doseReasonSummaryText(ADHERENCE_REPORT_DAYS, now);
     if (reasons) summary.push(["Atlanan doz sebepleri (son " + ADHERENCE_REPORT_DAYS + " gün)", reasons]);
     reportPages.forEach((pageRows, index) => {
-      images.push(pdfCanvasImage(pdfAdherenceCanvas(pageRows, {
+      allOps.push(pdfAdherencePageOps(font, pageRows, {
         subtitle: pdfDateLabel() + " · son " + ADHERENCE_REPORT_DAYS + " gün · doktor için doz uyumu özeti",
         summary: index === 0 ? summary : [],
-        page: pages.length + index + 1,
+        page: listPages.length + index + 1,
         pages: total
-      })));
+      }));
     });
-    const blob = new Blob([buildPdfDocument(images)], {type: "application/pdf"});
+    // Önce kullanılan glifler toplanır (ToUnicode ve genişlik tablosu için), sonra dosya paketlenir.
+    const used = new Map();
+    for (const ops of allOps) {
+      for (const op of ops) {
+        if (op.type !== "text") continue;
+        for (const char of String(op.text)) used.set(font.glyphFor(char.codePointAt(0)), char.codePointAt(0));
+      }
+    }
+    const bytes = buildTextPdf(allOps, font, used);
+    const blob = new Blob([bytes], {type: "application/pdf"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -3012,7 +3234,8 @@ function exportMedicinePdf() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     $("status").textContent = (rows.length ? rows.length + " ilaç" : "Uyum raporu")
-      + (withReport && rows.length ? " ve uyum raporu" : "") + " PDF olarak dışa aktarıldı.";
+      + (withReport && rows.length ? " ve uyum raporu" : "") + " PDF olarak dışa aktarıldı (metin tabanlı, "
+      + Math.round(bytes.length / 1024) + " KB).";
   } catch (error) {
     console.warn("PDF oluşturulamadı:", error);
     $("status").textContent = "PDF oluşturulamadı: " + (error.message || error);
@@ -3644,6 +3867,9 @@ $("changePin").addEventListener("click", () => {
   const dialog = $("pinDialog");
   if (dialog && typeof dialog.showModal === "function") dialog.showModal();
 });
+$("lockBiometric").addEventListener("click", unlockWithBiometric);
+$("setupBiometric").addEventListener("click", setupBiometric);
+$("clearBiometric").addEventListener("click", clearBiometric);
 $("pinSave").addEventListener("click", saveLockPin);
 $("pinClose").addEventListener("click", () => $("pinDialog").close());
 $("settingLock").addEventListener("change", event => {
@@ -3689,6 +3915,8 @@ function renderSettingsDialog() {
   if($("settingLock"))$("settingLock").checked=settings.lockEnabled;
   if($("settingLockMinutes"))$("settingLockMinutes").value=String(settings.lockMinutes);
   if($("changePin"))$("changePin").textContent=settings.lockPin?"PIN değiştir":"PIN belirle";
+  if($("settingWeekly"))$("settingWeekly").checked=settings.weeklySummary;
+  updateBiometricUi();
   $("settingImages").checked=settings.webImages;
   enabled.checked=settings.notificationsEnabled;
   days.value=String(settings.daysBefore);
@@ -3785,7 +4013,9 @@ $("applySettings").addEventListener("click", () => {
     theme:settings.theme,
     lockEnabled:$("settingLock").checked,
     lockPin:settings.lockPin,
-    lockMinutes:Number($("settingLockMinutes").value)
+    lockMinutes:Number($("settingLockMinutes").value),
+    weeklySummary:$("settingWeekly").checked,
+    bioId:settings.bioId
   });
   persistSettings();
   applyTextScale();

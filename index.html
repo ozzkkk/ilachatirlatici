@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.9">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.10">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.9">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.10">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.9" defer></script>
+  <script src="./app.js?v=2026.12.25.10" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,7 +48,7 @@
     <hr class="menu-separator" role="separator">
     <button id="contactSupport" type="button">İletişim</button>
   </nav>
-  <input id="backupFileInput" type="file" accept="application/json,.json" hidden>
+  <input id="backupFileInput" type="file" accept="application/json,.json" aria-label="Yedek dosyası seç" hidden>
   <div id="reminderBanner" class="reminder-banner hidden" role="alert" aria-live="assertive"></div>
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
@@ -66,6 +66,14 @@
         <button type="button" class="filter-chip" data-filter="expired" aria-pressed="false">Süresi geçen</button>
       </div>
     </div>
+    <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
+    <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
+    <section id="review" class="review hidden">
+      <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
+      <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>
+      <div id="reviewRows"></div>
+      <div class="review-actions"><button id="cancelReview" type="button" class="secondary">Vazgeç</button><button id="saveReview" type="submit" class="primary">Onayla ve kaydet</button></div>
+    </section>
     <section id="sortBar" class="sort-bar">
       <label class="select-all-wrap" title="Bu sayfadaki ilaçları seç"><input id="selectAll" type="checkbox" aria-label="Bu sayfadaki ilaçları seç"></label>
       <div id="selectionBar" class="selection-bar hidden">
@@ -76,14 +84,6 @@
           <button id="clearSelection" type="button" class="secondary">Vazgeç</button>
         </span>
       </div>
-    </section>
-    <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
-    <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
-    <section id="review" class="review hidden">
-      <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
-      <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>
-      <div id="reviewRows"></div>
-      <div class="review-actions"><button id="cancelReview" class="secondary">Vazgeç</button><button id="saveReview" class="primary">Onayla ve kaydet</button></div>
     </section>
     <section id="medicineList" class="medicine-list"></section>
     <nav id="pagination" class="pagination hidden" aria-label="İlaç listesi sayfaları"></nav>
@@ -97,7 +97,7 @@
       <button id="addReminder" type="button" role="menuitem">Hatırlatıcı</button>
     </div>
     <button id="addMedicine" type="button" class="fab" aria-expanded="false" aria-controls="addMenu" aria-label="İlaç ekle" title="İlaç ekle">＋</button>
-    <input id="fileInput" type="file" accept="image/*" hidden>
+    <input id="fileInput" type="file" accept="image/*" aria-label="İlaç görseli seç" hidden>
   </div>
   <dialog id="scanDialog" aria-labelledby="scanTitle">
     <h2 id="scanTitle">Karekod okut</h2>
@@ -189,9 +189,9 @@
       <button id="photoRemove" type="button" class="danger hidden">Fotoğrafı kaldır</button>
       <button id="closePhoto" type="button" class="secondary">Kapat</button>
     </div>
-    <input id="photoCamera" type="file" accept="image/*" capture="environment" hidden>
-    <input id="photoFile" type="file" accept="image/*" hidden>
-    <input id="photoFiles" type="file" hidden>
+    <input id="photoCamera" type="file" accept="image/*" capture="environment" aria-label="Kamerayla fotoğraf çek" hidden>
+    <input id="photoFile" type="file" accept="image/*" aria-label="Galeriden fotoğraf seç" hidden>
+    <input id="photoFiles" type="file" aria-label="Birden fazla fotoğraf seç" hidden>
   </dialog>
   <dialog id="reminderDialog" aria-labelledby="reminderDialogTitle">
     <h2 id="reminderDialogTitle">Hatırlatıcılar ve alarmlar</h2>
@@ -217,7 +217,7 @@
       <label class="switch-row"><input name="enabled" type="checkbox" checked> Etkin</label>
       <div class="review-actions">
         <button id="cancelReminder" type="button" class="secondary">İptal</button>
-        <button id="saveReminder" class="primary">Kaydet</button>
+        <button id="saveReminder" type="submit" class="primary">Kaydet</button>
       </div>
     </form>
   </dialog>
@@ -239,6 +239,7 @@
       <p class="hint">Devam etmek için PIN’inizi girin.</p>
       <label class="lock-pin-wrap">PIN<input id="lockInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"></label>
       <p id="lockError" class="hint" role="alert"></p>
+      <button id="lockBiometric" type="button" class="primary wide hidden">Parmak izi / yüz ile aç</button>
       <div class="review-actions">
         <button id="lockUnlock" type="button" class="primary">Aç</button>
         <button id="lockForgot" type="button" class="secondary">PIN’i sıfırla</button>
@@ -292,6 +293,12 @@
       <label>Kilit süresi (dakika)<input id="settingLockMinutes" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
       <button id="changePin" type="button" class="secondary">PIN belirle / değiştir</button>
     </div>
+    <div class="settings-grid">
+      <button id="setupBiometric" type="button" class="secondary">Parmak izi / yüz ile aç</button>
+      <button id="clearBiometric" type="button" class="secondary">Biyometriyi kaldır</button>
+    </div>
+    <p id="biometricState" class="hint"></p>
+    <label class="switch-row"><input id="settingWeekly" type="checkbox"> Pazartesi haftalık uyum özeti bildirimi</label>
     <p id="settingsSummary" class="hint"></p>
     <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
     <div class="review-actions">
@@ -329,7 +336,7 @@
       <label>Mevcut ilaç miktarı (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
       <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
       <p class="hint">Mevcut doz bitiş tarihi, mevcut ilaç miktarı ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
-      <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" value="save" class="primary">Kaydet</button></div>
+      <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" type="submit" value="save" class="primary">Kaydet</button></div>
     </form>
   </dialog>
   <div id="undoToast" class="undo-toast hidden" role="status" aria-live="polite">

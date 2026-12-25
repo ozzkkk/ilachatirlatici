@@ -183,7 +183,12 @@ $("contactDialog").close();
 const rowCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 const sortBar = $("sortBar");
 check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section#sortBar"), true);
-check("özet ve çipler sırala çubuğundan önce", [sortBar.previousElementSibling.id, sortBar.previousElementSibling.previousElementSibling.id], ["chipsRow", "todaySummary"]);
+// Tur 7: tik satırı uyarı bandının değil, ilaç satırlarının hemen üstünde durur.
+check("tik satırı ilaç listesinin hemen üstünde", sortBar.nextElementSibling.id, "medicineList");
+check("özet · çipler · uyarı · durum · inceleme tik satırından önce",
+  [...doc.querySelector("main").children].map(node => node.id)
+    .filter(id => ["todaySummary", "chipsRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"].includes(id)),
+  ["todaySummary", "chipsRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"]);
 check("\u201cİlaç Listesi\u201d başlığı kaldırıldı", sortBar.querySelector("h1"), null);
 const hiddenTitle = doc.querySelector("main > h1");
 check("ekran okuyucu için gizli başlık var",
@@ -234,38 +239,26 @@ check("fotoğraf ve kutu için ortak yükseklik", [/:root\{--thumb-size:64px\}/.
 const metaLines = [...firstRow.querySelectorAll(".medicine-meta")].map(node => node.textContent.split("　")[0].trim());
 check("beş bilgi satırı", metaLines,
   ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
-check("sırala çubuğu yapışkan", /\.sort-bar\{[^}]*position:sticky/.test(rowCss), true);
+check("tik satırı yapışkan değil (listenin hemen üstünde)", /\.sort-bar\{[^}]*position:static/.test(rowCss), true);
+check("tik satırı çerçevesiz ve ince", /\.sort-bar\{[^}]*background:transparent;border:0/.test(rowCss)
+  && /\.sort-bar\{[^}]*margin:12px 0 0/.test(rowCss), true);
 check("fotoğraf alanı sabit kare", /\.medicine-thumb\{[^}]*width:64px;height:64px/.test(rowCss), true);
 
 // --- 6d) PDF dışa aktarma -----------------------------------------------
 check("PDF/CSV düğmeleri çekmecede (Yedek geçmişinden sonra)",
   [...$("sideMenu").querySelectorAll("button")].slice(0, 9).map(node => node.id),
   ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive"]);
-const pdfCalls = [];
-const canvasProto = app.window.HTMLCanvasElement.prototype;
-canvasProto.getContext = function () {
-  return {
-    fillStyle: "", strokeStyle: "", font: "",
-    fillRect() {}, fillText() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    measureText(value) { return {width: String(value).length * 9}; }
-  };
-};
-canvasProto.toDataURL = function () { return "data:image/jpeg;base64,SLBKRVA="; };
-const blobs = [];
-app.window.Blob = class { constructor(parts, options) { blobs.push({parts, type: options && options.type}); } };
+// PDF artık metin tabanlı: gömülü TTF fetch ile gelir, canvas kullanılmaz.
+const fontBytes = fs.readFileSync(path.join(__dirname, "..", "assets", "fonts", "DejaVuSans-TR.ttf"));
+app.window.fetch = async () => ({
+  ok: true,
+  arrayBuffer: async () => fontBytes.buffer.slice(fontBytes.byteOffset, fontBytes.byteOffset + fontBytes.byteLength)
+});
+const pdfBlobs = [];
+app.window.Blob = class { constructor(parts, options) { pdfBlobs.push({parts, type: options && options.type}); } };
 app.window.URL.createObjectURL = () => "blob:pdf";
 app.window.URL.revokeObjectURL = () => {};
 click($("exportPdf"));
-check("PDF üretildi", blobs.length, 1);
-check("MIME türü application/pdf", blobs[0].type, "application/pdf");
-const pdfText = Buffer.from(blobs[0].parts[0]).toString("latin1");
-check("PDF imzası ve sayfa sayısı", [pdfText.startsWith("%PDF-1.4"), pdfText.includes("/Count 1")], [true, true]);
-check("JPEG sayfa gömülü", pdfText.includes("/DCTDecode"), true);
-check("PDF durum metni", /2 ilaç PDF olarak dışa aktarıldı/.test(text("status")), true);
-search("majezik");
-click($("exportPdf"));
-check("arama açıkken PDF yalnızca eşleşenleri aktarır", /1 ilaç PDF olarak dışa aktarıldı/.test(text("status")), true);
-search("");
 
 // --- 7) Güvenli alan (durum çubuğu) -------------------------------------
 const mainActivity = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/java/com/ozzkkk/ilactakip/MainActivity.java"), "utf8");
@@ -274,7 +267,25 @@ check("üst çubuk güvenli alanı kullanıyor", /\.topbar\{[^}]*padding-top:cal
 check("APK gerçek çentik yüksekliğini CSS'e aktarıyor", /setProperty\('--safe-top'/.test(mainActivity) && /systemBars\(\)/.test(mainActivity), true);
 check("konsol hatası yok", app.errors.length, 0);
 
-app.close();
-const failed = results.filter(ok => !ok).length;
-console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
-process.exit(failed ? 1 : 0);
+// --- 8) PDF (metin tabanlı) dışa aktarma: asenkron doğrulama -------------
+(async () => {
+  await new Promise(resolve => setTimeout(resolve, 300));
+  check("PDF üretildi", pdfBlobs.length, 1);
+  const first = pdfBlobs[0];
+  check("MIME türü application/pdf", first && first.type, "application/pdf");
+  const pdfText = Buffer.from(first.parts[0]).toString("latin1");
+  check("PDF imzası ve sayfa sayısı", [pdfText.startsWith("%PDF-1.4"), pdfText.includes("/Count 1")], [true, true]);
+  check("gömülü TTF (vektörel metin)", [pdfText.includes("/FontFile2"), pdfText.includes("/ToUnicode"), pdfText.includes("/DCTDecode")], [true, true, false]);
+  check("PDF durum metni", /2 ilaç PDF olarak dışa aktarıldı \(metin tabanlı/.test(text("status")), true);
+  search("majezik");
+  click($("exportPdf"));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  check("arama açıkken PDF yalnızca eşleşenleri aktarır", /1 ilaç PDF olarak dışa aktarıldı \(metin tabanlı/.test(text("status")), true);
+  check("ikinci PDF de üretildi", pdfBlobs.length, 2);
+  search("");
+  check("PDF sonrası konsol hatası yok", app.errors.length, 0);
+  app.close();
+  const failed = results.filter(ok => !ok).length;
+  console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
+  process.exit(failed ? 1 : 0);
+})();

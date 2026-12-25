@@ -202,6 +202,96 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("kilit sonrası konsol hatası yok", app.errors.length, 0);
   app.close();
 
+  // --- 9) Biyometrik kilit (WebAuthn platform doğrulayıcı) --------------
+  // jsdom'da PublicKeyCredential yok: düğmeler devre dışı olmalı.
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), stub: quiet });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  $("openMenu").click();
+  $("openSettings").click();
+  check("biyometri desteklenmiyorken düğme kapalı", $("setupBiometric").disabled, true);
+  check("biyometri durumu açıklanır", /desteklemiyor/.test($("biometricState").textContent), true);
+  check("kilit ekranı biyometri düğmesi gizli", $("lockBiometric").classList.contains("hidden"), true);
+  $("closeSettings").click();
+  app.close();
+
+  // Destekleniyormuş gibi davran: kayıt → kilit ekranı → biyometri ile açma.
+  const bioStub = (behavior = "ok") => window => {
+    quiet(window);
+    window.PublicKeyCredential = function PublicKeyCredential() {};
+    Object.defineProperty(window.navigator, "credentials", {
+      configurable: true,
+      value: {
+        create: async () => ({rawId: new Uint8Array([1, 2, 3, 4]).buffer, id: "AQIDBA"}),
+        get: async () => {
+          if (behavior === "fail") {
+            const error = new Error("iptal");
+            error.name = "NotAllowedError";
+            throw error;
+          }
+          return {id: "AQIDBA"};
+        }
+      }
+    });
+  };
+  const pinSettings = {lockEnabled: true, lockPin: "e135dcd0c630d21a", lockMinutes: 5}; // PIN 1234
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: {[SETTINGS_STORE]: {...pinSettings, bioId: ""}}, stub: bioStub() });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  check("kilit açılışta kapalı (PIN)", $("lockScreen").classList.contains("hidden"), false);
+  check("biyometri kayıtlı değilken düğme gizli", $("lockBiometric").classList.contains("hidden"), true);
+  $("lockInput").value = "1234";
+  $("lockUnlock").click();
+  await tick();
+  check("PIN ile açıldı", $("lockScreen").classList.contains("hidden"), true);
+  $("openMenu").click();
+  $("openSettings").click();
+  check("biyometri düğmesi etkin", $("setupBiometric").disabled, false);
+  $("setupBiometric").click();
+  await tick(80);
+  const bioSaved = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+  check("kimlik base64url saklandı", bioSaved.bioId, "AQIDBA");
+  check("biyometri kayıt metni", /etkinleştirildi/.test($("status").textContent), true);
+  check("biyometri durumu açık", /açık/.test($("biometricState").textContent), true);
+  check("kaldır düğmesi etkin", $("clearBiometric").disabled, false);
+  $("closeSettings").click();
+  app.close();
+
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: {[SETTINGS_STORE]: {...pinSettings, bioId: "AQIDBA"}}, stub: bioStub() });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  check("biyometri düğmesi kilit ekranında görünür", $("lockBiometric").classList.contains("hidden"), false);
+  $("lockBiometric").click();
+  await tick(80);
+  check("biyometri kilidi açar", $("lockScreen").classList.contains("hidden"), true);
+  check("biyometri açma metni", $("status").textContent, "Kilit parmak izi / yüz ile açıldı.");
+  app.close();
+
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: {[SETTINGS_STORE]: {...pinSettings, bioId: "AQIDBA"}}, stub: bioStub("fail") });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  $("lockBiometric").click();
+  await tick(80);
+  check("başarısız biyometri kilidi açmaz", $("lockScreen").classList.contains("hidden"), false);
+  check("biyometri hatası PIN'e yönlendirir", /PIN ile açın/.test($("lockError").textContent), true);
+  $("lockInput").value = "1234";
+  $("lockUnlock").click();
+  check("PIN yedek yol çalışır", $("lockScreen").classList.contains("hidden"), true);
+  app.close();
+
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: {[SETTINGS_STORE]: {...pinSettings, bioId: "AQIDBA"}}, stub: bioStub() });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  $("lockInput").value = "1234";
+  $("lockUnlock").click();
+  $("openMenu").click();
+  $("openSettings").click();
+  $("clearBiometric").click();
+  await tick();
+  check("biyometri kaldırıldı", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).bioId, "");
+  check("kaldırma metni", /kaldırıldı/.test($("status").textContent), true);
+  app.close();
+
   // --- 9) CDN kütüphaneleri önbelleğe alınır ----------------------------
   const swJs = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
   check("CDN betikleri önbelleklenir", /CDN_HOSTS = \["cdn\.jsdelivr\.net", "cdnjs\.cloudflare\.com"\]/.test(swJs)

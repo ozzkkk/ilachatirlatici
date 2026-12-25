@@ -14,7 +14,8 @@ const ENTRIES = [
   "styles.css",
   "sw.js",
   "manifest.webmanifest",
-  "icons"
+  "icons",
+  "assets"
 ];
 
 async function exists(target) {
