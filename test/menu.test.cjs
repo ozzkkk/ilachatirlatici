@@ -131,7 +131,13 @@ $("contactDialog").close();
 const rowCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 const sortBar = $("sortBar");
 check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section"), true);
-check("sırala etiketi", sortBar.querySelector(".sort-control span").textContent, "Sırala");
+check("\u201cİlaç Listesi\u201d başlığı kaldırıldı", sortBar.querySelector("h1"), null);
+check("\u201cSırala\u201d etiketi kaldırıldı", sortBar.querySelector(".sort-control span"), null);
+check("önce tümünü seç, sonra sıralama", [...sortBar.children].map(node => node.className),
+  ["select-all-wrap", "sort-control"]);
+check("tümünü seç en solda", sortBar.firstElementChild.classList.contains("select-all-wrap"), true);
+check("sıralama kutusu en sağda", /justify-content:space-between/.test(rowCss) && /\.sort-bar \.sort-control\{margin:0 0 0 auto/.test(rowCss), true);
+check("tümünü seç satır hizasında (18px)", /\.sort-bar\{[^}]*padding:8px 18px/.test(rowCss) && /\.sort-bar \.select-all-wrap input\{width:17px/.test(rowCss), true);
 const sortSelect = $("sortMedicines");
 check("açılışta varsayılan sıralama mevcut doz bitişi", [sortSelect.value, sortSelect.options[0].value], ["actualEnd", "actualEnd"]);
 check("sıralama etiketi", sortSelect.selectedOptions[0].textContent, "Mevcut doz bitiş tarihi");
