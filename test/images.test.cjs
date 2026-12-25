@@ -299,6 +299,34 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   check("çevrimdışı sonuç önbelleğe yazılmadı", offlineCache["parol 500 mg"], undefined);
   app.close();
 
+  // --- 16) Arama motorları da sonuç vermezse Openverse yedeği kullanılır ---
+  const openverseAutoCalls = [];
+  app = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [medicine()],
+    stub: window => {
+      quiet(window);
+      window.fetch = async url => {
+        const link = String(url);
+        if (link.includes("api.openverse.org")) {
+          openverseAutoCalls.push(link);
+          return { ok: true, json: async () => ({ results: [
+            { title: "Parol medicine box", thumbnail: "https://openverse.test/parol-box.jpg" }
+          ] }) };
+        }
+        if (/api\\.(codetabs\\.com|allorigins\\.win|cors\\.lol|corsproxy\\.io)/.test(link)) {
+          return { ok: true, text: async () => "" };
+        }
+        if (link.includes("commons.wikimedia.org")) return { ok: true, json: async () => ({ query: { pages: {} } }) };
+        return { ok: true, json: async () => ({ query: { pages: {} } }) };
+      };
+    }
+  });
+  await tick(150);
+  check("Openverse otomatik yedek kaynak olarak çağrıldı", openverseAutoCalls.length, 1);
+  check("Openverse marka ve ambalaj eşleşmeli görseli gösterdi", imageOf(app)?.getAttribute("src"), "https://openverse.test/parol-box.jpg");
+  app.close();
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);
