@@ -199,9 +199,9 @@ const COMMONS_PAGE = { title: "File:Parol 500 mg tablet box.jpg", imageinfo: [{ 
   // --- 9) Punto ayarı -----------------------------------------------------
   app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], storage: { [SETTINGS_STORE]: { webImages: false } }, stub: quiet });
   await tick();
-  check("varsayılan punto", app.document.documentElement.style.getPropertyValue("--text-scale"), "1");
+  check("varsayılan punto (Küçük)", app.document.documentElement.style.getPropertyValue("--text-scale"), "0.9");
   app.document.getElementById("openSettings").click();
-  check("ayar ekranı punto seçimini gösteriyor", app.document.getElementById("settingTextScale").value, "1");
+  check("ayar ekranı punto seçimini gösteriyor", app.document.getElementById("settingTextScale").value, "0.9");
   check("ayar ekranında prospektüs anahtarı yok", app.document.getElementById("settingProspectus"), null);
   app.document.getElementById("settingTextScale").value = "1.3";
   app.document.getElementById("settingTextScale").dispatchEvent(new app.window.Event("change"));
