@@ -222,6 +222,26 @@ check("sıralama seçenekleri", [...sortSelect.options].map(option => option.tex
 sortSelect.value = "prescribedEndDate";
 sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sıralama seçimi korunuyor", $("sortMedicines").value, "prescribedEndDate");
+// Tur 9: seçim cihazda saklanır, yeniden açılışta geri gelir.
+check("sıralama tercihi saklandı", app.window.localStorage.getItem("ilac-takip-sort-v1"), "prescribedEndDate");
+doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').click();
+check("filtre tercihi saklandı", app.window.localStorage.getItem("ilac-takip-filter-v1"), "urgent");
+check("etkin çip acil", [doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').classList.contains("active"),
+  doc.querySelector('#filterChips .filter-chip[data-filter="all"]').getAttribute("aria-pressed")], [true, "false"]);
+const restoredPrefs = createApp({
+  when: [2026, 12, 24, 12, 0],
+  records: [medicine(), medicine({ id: "m2", name: "Majezik 100 mg", stock: 3, dailyUse: 1 })],
+  storage: {"ilac-takip-sort-v1": "prescribedEndDate", "ilac-takip-filter-v1": "urgent"}
+});
+check("yeniden açılışta sıralama korunur", restoredPrefs.document.getElementById("sortMedicines").value, "prescribedEndDate");
+check("yeniden açılışta filtre korunur",
+  [restoredPrefs.document.querySelector('#filterChips .filter-chip[data-filter="urgent"]').classList.contains("active"),
+   restoredPrefs.document.querySelector('#filterChips .filter-chip[data-filter="urgent"]').getAttribute("aria-pressed")], [true, "true"]);
+restoredPrefs.close();
+// Filtreyi eski hâline getir (sonraki kontroller "Tümü" varsayımıyla çalışır).
+doc.querySelector('#filterChips .filter-chip[data-filter="all"]').click();
+sortSelect.value = "";
+sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 sortSelect.value = "";
 sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sırala çubuğunda tümünü seç", Boolean(sortBar.querySelector("#selectAll")), true);

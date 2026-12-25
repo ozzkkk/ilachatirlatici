@@ -290,7 +290,31 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   await tick();
   check("biyometri kaldırıldı", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).bioId, "");
   check("kaldırma metni", /kaldırıldı/.test($("status").textContent), true);
+  check("kaldırınca kilit ekranı düğmesi gizlenir", $("lockBiometric").classList.contains("hidden"), true);
+  // Kilit kapatılınca cihaza bağlı biyometri kimliği de silinir.
+  $("settingLock").checked = true;
+  $("settingLock").dispatchEvent(new app.window.Event("change", {bubbles: true}));
+  check("yeniden açılan kilit PIN korur", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).lockEnabled, true);
+  $("settingLock").checked = false;
+  $("settingLock").dispatchEvent(new app.window.Event("change", {bubbles: true}));
+  check("kilit kapanınca biyometri kimliği silinir", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).bioId, "");
+  $("closeSettings").click();
   app.close();
+
+  // PIN sıfırlama (kilit kapatma) da biyometriyi temizler.
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: {[SETTINGS_STORE]: {...pinSettings, bioId: "AQIDBA"}}, stub: bioStub() });
+  await tick();
+  doc = app.document; $ = id => doc.getElementById(id);
+  $("lockForgot").click();
+  await tick();
+  check("PIN sıfırlama biyometriyi de siler", JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).bioId, "");
+  check("PIN sıfırlama kilidi kapatır", $("lockScreen").classList.contains("hidden"), true);
+  app.close();
+
+  // Koyu tema: biyometri düğmesi ve durum metni ayrı kurallarla gelir.
+  check("biyometri düğmesi temel stil", /#lockBiometric\{[^}]*background:#1f6feb/.test(css), true);
+  check("biyometri düğmesi koyu tema", /:root\[data-theme="dark"\] #lockBiometric\{[^}]*background:#2f6fd0/.test(css), true);
+  check("biyometri durumu koyu tema", /:root\[data-theme="dark"\] #biometricState\{[^}]*color:#9aa4ae/.test(css), true);
 
   // --- 9) CDN kütüphaneleri önbelleğe alınır ----------------------------
   const swJs = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
