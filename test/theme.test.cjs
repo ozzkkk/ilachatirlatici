@@ -316,6 +316,15 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("biyometri düğmesi koyu tema", /:root\[data-theme="dark"\] #lockBiometric\{[^}]*background:#2f6fd0/.test(css), true);
   check("biyometri durumu koyu tema", /:root\[data-theme="dark"\] #biometricState\{[^}]*color:#9aa4ae/.test(css), true);
 
+  // --- 8b) Kart görünümünün koyu tema karşılığı -------------------------
+  check("koyu temada kart yüzeyi", /:root\[data-theme="dark"\] \.medicine-row\{background:#1b2027;border-color:#2c333b/.test(css), true);
+  check("koyu temada durum şeritleri", [/:root\[data-theme="dark"\] \.medicine-row\[data-tone="urgent"\]::before\{background:#ff6b5e\}/.test(css),
+    /:root\[data-theme="dark"\] \.medicine-row\[data-tone="ok"\]::before\{background:#4fd1a1\}/.test(css)], [true, true]);
+  check("koyu temada stok çubuğu ve etiketler", [/:root\[data-theme="dark"\] \.stock-meter\{background:#2c333b\}/.test(css),
+    /:root\[data-theme="dark"\] \.medicine-meta-label\{color:#9aa4ae\}/.test(css),
+    /:root\[data-theme="dark"\] \.medicine-meta-value\{color:#e6e9ec\}/.test(css)], [true, true, true]);
+  check("koyu temada boş durum kartı", /:root\[data-theme="dark"\] \.empty-state\{background:#1b2027;border-color:#39424c\}/.test(css), true);
+
   // --- 9) CDN kütüphaneleri önbelleğe alınır ----------------------------
   const swJs = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
   check("CDN betikleri önbelleklenir", /CDN_HOSTS = \["cdn\.jsdelivr\.net", "cdnjs\.cloudflare\.com"\]/.test(swJs)

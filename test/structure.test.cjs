@@ -150,6 +150,59 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("yapı testi sonrası konsol hatası yok", app.errors.length, 0);
   app.close();
 
+  // --- 5b) Görsel dil: kart listesi, durum şeridi, stok çubuğu ------------
+  const visualApp = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [
+      medicine({ id: "v1", name: "MYFORTIC 360 MG.120 TABLET", stock: 2, dailyUse: 2 }),
+      medicine({ id: "v2", name: "Majezik 100 mg", stock: 10, dailyUse: 2 })
+    ]
+  });
+  await tick();
+  const vdoc = visualApp.document;
+  const firstRow = vdoc.querySelector("#medicineList .medicine-row");
+  check("liste kart ızgarası", /\.medicine-list\{display:grid;gap:10px/.test(css), true);
+  check("satır kart görünümü", /\.medicine-row\{background:#fff;border:1px solid #e3e6e9;border-radius:14px/.test(css), true);
+  check("durum şeridi renkleri", [/\.medicine-row\[data-tone="urgent"\]::before\{background:#b3261e\}/.test(css),
+    /\.medicine-row\[data-tone="ok"\]::before\{background:#16845d\}/.test(css)], [true, true]);
+  check("satırda durum tonu işaretli", ["urgent", "warn", "soon", "ok", "none"].includes(firstRow.dataset.tone), true);
+  check("stok çubuğu var", Boolean(firstRow.querySelector(".stock-meter")), true);
+  check("stok çubuğu ekran okuyucudan gizli", firstRow.querySelector(".stock-meter").getAttribute("aria-hidden"), "true");
+  check("stok çubuğu oranı ölçekli", (() => {
+    const width = firstRow.querySelector(".stock-meter span").style.width;
+    return /^\d+%$/.test(width) && Number(width.replace("%", "")) >= 4;
+  })(), true);
+  check("ayırıcı boşluk gizli ama metinde duruyor", [/\.meta-sep\{display:none\}/.test(css),
+    firstRow.querySelector(".medicine-meta").textContent.includes("　")], [true, true]);
+  check("etiket ve değer ayrı", [firstRow.querySelectorAll(".medicine-meta-label").length,
+    firstRow.querySelectorAll(".medicine-meta-value").length], [5, 5]);
+  check("etiket soluk, değer kalın", [/\.medicine-meta-label\{color:#5b646d;font-weight:600\}/.test(css),
+    /\.medicine-meta-value\{color:#1d2329;font-weight:700/.test(css)], [true, true]);
+  check("yumuşak hareket + hareket azaltma", [/:@keyframes/.test(css) || /@keyframes details-in/.test(css),
+    /@media\(prefers-reduced-motion:reduce\)/.test(css)], [true, true]);
+  check("boş liste çağrı ekranı CSS", [/\.empty-state\{display:grid/.test(css), /\.empty-add\{margin-top:10px\}/.test(css)], [true, true]);
+  check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
+  visualApp.close();
+
+  // Boş liste: ikon + düğme; düğme ilaç ekleme penceresini açar.
+  const emptyApp = createApp({ when: [2026, 12, 24, 12, 0], records: [] });
+  await tick();
+  const edoc = emptyApp.document;
+  const emptyAdd = edoc.querySelector("#medicineList .empty-add");
+  check("boş durumda ekle düğmesi", [Boolean(emptyAdd), emptyAdd.textContent], [true, "İlk ilacını ekle"]);
+  check("boş durum metni", edoc.querySelector("#medicineList .empty-title").textContent, "Henüz ilaç kaydı yok.");
+  emptyAdd.click();
+  check("boş durum düğmesi pencereyi açar", edoc.getElementById("medicineDialog").open, true);
+  edoc.getElementById("cancelMedicine").click();
+  // Arama sırasında düğme yerine yol gösterilir.
+  const searchInput = edoc.getElementById("searchInput");
+  searchInput.value = "zzz";
+  searchInput.dispatchEvent(new emptyApp.window.Event("input", {bubbles: true}));
+  check("arama boş sonucunda ekle düğmesi yok", Boolean(edoc.querySelector("#medicineList .empty-add")), false);
+  check("arama boş sonucunda açıklama var", /eşleşen ilaç yok/.test(edoc.querySelector("#medicineList .empty-title").textContent), true);
+  check("boş durum testleri sonrası konsol hatası yok", emptyApp.errors.length, 0);
+  emptyApp.close();
+
   // --- 6) Modal odak yönetimi: tuzak, ESC, odağı geri verme --------------
   const modalApp = createApp({
     when: [2026, 12, 24, 12, 0],
