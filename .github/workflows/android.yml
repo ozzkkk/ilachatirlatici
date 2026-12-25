@@ -4,9 +4,14 @@ name: Build Android APK
 # Debug APK üretir ve artifact olarak yükler (imzalama anahtarı gerekmez).
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "APK'yı GitHub Releases'e ekle (cihaza kurulabilir test sürümü)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -91,6 +96,28 @@ jobs:
             grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Releases'e yükle (kurulabilir APK)
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./version.json').version")
+          TAG="apk-$VERSION"
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          NOTES_FILE="$RUNNER_TEMP/apk-notes.md"
+          {
+            echo "İlaç Takip **$VERSION** — cihaza kurulabilir test APK'sı (debug imzalı)."
+            echo
+            echo "- Play Console'a yükleme için **release AAB** gerekir (Android Release iş akışı, kendi keystore'unuzla)."
+            echo "- Bu APK'yı telefona indirip \"Bilinmeyen kaynaklara izin ver\" diyerek kurabilirsiniz."
+          } > "$NOTES_FILE"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "APK $VERSION (test)" --notes-file "$NOTES_FILE"
+          fi
+          echo "Yayın: $(gh release view "$TAG" --json url --jq .url)"
+
       - name: Hata günlüğünü yükle
         if: failure()
         uses: actions/upload-artifact@v7

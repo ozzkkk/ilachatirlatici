@@ -116,6 +116,11 @@ check("etiketle de tetikleniyor", release.includes('"v*"') || release.includes("
 check("Play eklentisi sürüm notu klasörünü okuyor", release.includes("whatsNewDirectory: store/release-notes"), true);
 check("debug iş akışı duruyor", exists(".github/workflows/android.yml"), true);
 
+const debugWorkflow = read(".github/workflows/android.yml");
+check("debug iş akışı APK'yı Releases'e ekleyebiliyor", debugWorkflow.includes("gh release create") && debugWorkflow.includes("publish_release"), true);
+check("debug iş akışı yayın için yazma izni istiyor", /permissions:\s*\n\s*contents:\s*write/.test(debugWorkflow), true);
+check("APK etiketi sürümden türetiliyor", debugWorkflow.includes('TAG="apk-$VERSION"'), true);
+
 // --- 6) Gizlilik politikası -----------------------------------------------
 const privacy = read("privacy.html");
 check("gizlilik sayfası var", exists("privacy.html"), true);
