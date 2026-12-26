@@ -1,5 +1,4 @@
-• Hatırlatıcılar sadeleşti: satır kapalıyken tek satır, dokununca sıradaki saat + doz + işlemler
-• Liste Bugün · Yaklaşan · Kapalı bölümlerine ayrıldı ("Kapalı" varsayılan katlı)
-• "Kullanılmadı" uyarısı tek satırda kalıyor, "Tümü" ile açılıyor
-• Karta dokununca ilaç detayı: stok, kalan gün, hatırlatıcı saatleri, son kullanımlar
-• Doz miktarı ("1 tablet") hatırlatıcı, alarm ve bildirimde görünüyor
+• "Alındı · Bekliyor · Alınmadı" kartlarına dokununca o gruptaki ilaçlar listeleniyor (saat · ad · doz)
+• Görselden ilaç ekleme (OCR) ve barkod/karekod okuyucu kaldırıldı; ilgili kod ve izinler temizlendi
+• PDF'ten ilaç ekleme duruyor: artık metin katmanından okunuyor, daha hızlı ve çevrimdışı
+• Excel/CSV ile içe aktarma ve elle ekleme değişmedi

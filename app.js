@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.38";
+const APP_BUILD = "2026.12.25.39";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2136,7 +2136,6 @@ function renderMedicineDetail(id) {
     ["Doz bitiş tarihi", esc(medicine.prescribedEndDate || "—")],
     ["Mevcut doz bitişi", fmt(actualEnd(medicine))]
   ];
-  if (String(medicine.barcode || "").trim()) cells.push(["Barkod", esc(medicine.barcode)]);
   const linked = reminders
     .filter(item => item.medicineId === medicine.id)
     .sort((a, b) => Number(b.enabled) - Number(a.enabled) || String(a.time).localeCompare(String(b.time)));
@@ -2480,8 +2479,6 @@ function openMedicine(id = null) {
   const form=$("medicineForm");
   form.elements.name.value=m.name;form.elements.prescriptionDate.value=m.prescriptionDate;
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
-  // Tur 33: barkod kaydın parçası; yeni kayıtta boş gelir (okutunca dolar).
-  if(form.elements.barcode)form.elements.barcode.value=m.barcode||"";
   // Tur 34 (#69): doz miktarı/birimi. Eski kayıtta alan yok → boş gelir, varsayılan gösterilmez.
   if(form.elements.doseAmount)form.elements.doseAmount.value=m.doseAmount?String(m.doseAmount):"";
   if(form.elements.doseUnit)form.elements.doseUnit.value=DOSE_UNITS.includes(m.doseUnit)?m.doseUnit:DEFAULT_DOSE_UNIT;
@@ -2661,145 +2658,6 @@ function importFile(accept) {
 $("importDocument").addEventListener("click", () => importFile(
   ".pdf,application/pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
 ));
-$("importImage").addEventListener("click", () => importFile("image/*"));
-// ---- Barkod / karekod okuma ---------------------------------------------
-// Tur 33 (issue #70): APK'da okuma yapılmıyordu. Sebep: `BarcodeDetector` API'si Android
-// WebView'da yok ve manifestte CAMERA izni tanımlı değildi. Artık sıra şu:
-//   1) APK → Google Code Scanner köprüsü (kamerayı Play Hizmetleri yönetir, izin gerekmez)
-//   2) Masaüstü Chrome → BarcodeDetector + getUserMedia
-//   3) Hiçbiri yoksa → "Manuel ekle" (elle giriş her zaman çalışır)
-let scanStream = null, scanTimer = 0, scanDetector = null;
-// Yerel barkod köprüsü (yalnız APK'da dolu).
-function barcodeScannerPlugin() {
-  const capacitor = window.Capacitor;
-  if (!capacitor || typeof capacitor.isNativePlatform !== "function" || !capacitor.isNativePlatform()) return null;
-  const plugin = capacitor.Plugins && capacitor.Plugins.BarcodeScanner;
-  return plugin && typeof plugin.scan === "function" ? plugin : null;
-}
-function scanSupported() {
-  return typeof window.BarcodeDetector === "function"
-    && Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
-}
-function stopScanner() {
-  if (scanTimer) { window.clearInterval(scanTimer); scanTimer = 0; }
-  if (scanStream) {
-    try { scanStream.getTracks().forEach(track => track.stop()); } catch (error) { /* yok sayılır */ }
-    scanStream = null;
-  }
-  const video = $("scanVideo");
-  if (video && video.srcObject) {
-    try { video.pause(); } catch (error) { /* yok sayılır */ }
-    video.srcObject = null;
-  }
-}
-// Okunan barkod kayıtlı bir ilaca aitse o kayıt açılır (kopya oluşmaz); değilse
-// yeni ilaç formu barkod alanı dolu olarak açılır.
-function applyScannedBarcode(value) {
-  const barcode = String(value || "").trim();
-  if (!barcode) return;
-  const match = medicines.find(item => String(item.barcode || "").trim() === barcode);
-  if (match) {
-    openMedicine(match.id);
-    $("status").textContent = "Barkod okundu: " + barcode + " · " + match.name + (match.archived ? " (arşivde)" : "");
-    return;
-  }
-  openMedicine();
-  const form = $("medicineForm");
-  if (!form) return;
-  if (form.elements.barcode) form.elements.barcode.value = barcode;
-  $("status").textContent = "Yeni barkod: " + barcode + " · ilaç bilgilerini doldurun.";
-}
-// Tarayıcı (Chrome) yolunun son adımı: okunan değeri forma aktarır.
-function finishScan(value) {
-  stopScanner();
-  $("scanDialog").close();
-  applyScannedBarcode(value);
-}
-async function openScanner() {
-  hideAddMenu();
-  const dialog = $("scanDialog");
-  if (!dialog) return;
-  $("scanStatus").textContent = "";
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  // 1) APK: Google Code Scanner köprüsü (kamera izni istemez, ayrı pencere açar).
-  const native = barcodeScannerPlugin();
-  if (native) {
-    $("scanStatus").textContent = "Tarayıcı açılıyor…";
-    try {
-      const result = await native.scan();
-      const value = result && result.value ? String(result.value).trim() : "";
-      if (dialog.open && typeof dialog.close === "function") dialog.close();
-      if (value) applyScannedBarcode(value);
-      else $("scanStatus").textContent = "Barkod okunamadı. Tekrar deneyin veya \u201cManuel ekle\u201d kullanın.";
-    } catch (error) {
-      const code = String((error && error.code) || "");
-      const message = String((error && error.message) || error || "");
-      if (code === "cancelled" || /iptal/i.test(message)) {
-        if (dialog.open && typeof dialog.close === "function") dialog.close();
-        return;
-      }
-      $("scanStatus").textContent = (/unavailable/i.test(code + message) || /Play Hizmetleri/i.test(message))
-        ? "Bu cihazda Google Play Hizmetleri yok; barkod okuyucu çalışmaz. \u201cManuel ekle\u201d ile devam edebilirsiniz."
-        : "Barkod okunamadı: " + message + " \u00b7 \u201cManuel ekle\u201d ile devam edebilirsiniz.";
-    }
-    return;
-  }
-  if (!scanSupported()) {
-    $("scanStatus").textContent = "Bu cihaz/tarayıcı karekod okumayı desteklemiyor. \u201cManuel ekle\u201d ile devam edebilirsiniz.";
-    return;
-  }
-  try {
-    const formats = ["ean_13", "ean_8", "code_128", "upc_a", "upc_e", "itf", "qr_code"];
-    try { scanDetector = new window.BarcodeDetector({formats}); }
-    catch (error) { scanDetector = new window.BarcodeDetector(); }
-  } catch (error) {
-    scanDetector = null;
-  }
-  if (!scanDetector) {
-    $("scanStatus").textContent = "Karekod okuyucu başlatılamadı. \u201cManuel ekle\u201d ile devam edebilirsiniz.";
-    return;
-  }
-  try {
-    scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}});
-  } catch (error) {
-    $("scanStatus").textContent = "Kamera açılamadı: " + (error.message || error) + " \u00b7 \u201cManuel ekle\u201d ile devam edebilirsiniz.";
-    return;
-  }
-  const video = $("scanVideo");
-  if (!video) { stopScanner(); return; }
-  video.srcObject = scanStream;
-  try { await video.play(); } catch (error) { /* otomatik oynatma engellenirse yoksayılır */ }
-  $("scanStatus").textContent = "Barkod/karekod aranıyor…";
-  scanTimer = window.setInterval(async () => {
-    if (!scanDetector || !video.videoWidth) return;
-    try {
-      const codes = await scanDetector.detect(video);
-      const first = Array.isArray(codes) ? codes.find(item => item && String(item.rawValue || "").trim()) : null;
-      if (first) finishScan(String(first.rawValue).trim());
-    } catch (error) { /* tek kare hatası yok sayılır */ }
-  }, 400);
-}
-$("scanBarcode").addEventListener("click", openScanner);
-$("scanClose").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); });
-$("scanManual").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); openMedicine(); });
-// Formdaki "Okut": pencere kapanınca barkod alanı dolar (ilaç zaten açık, yeniden açılmaz).
-if ($("medicineScan")) $("medicineScan").addEventListener("click", async () => {
-  const native = barcodeScannerPlugin();
-  if (!native) { $("status").textContent = "Barkod okuma yalnız APK'da ve Chrome'da çalışır; barkodu elle yazabilirsiniz."; return; }
-  try {
-    const result = await native.scan();
-    const value = result && result.value ? String(result.value).trim() : "";
-    const form = $("medicineForm");
-    if (value && form && form.elements.barcode) form.elements.barcode.value = value;
-    if (value) $("status").textContent = "Barkod okundu: " + value;
-  } catch (error) {
-    const code = String((error && error.code) || "");
-    const message = String((error && error.message) || error || "");
-    if (code === "cancelled" || /iptal/i.test(message)) return;
-    $("status").textContent = "Barkod okunamadı: " + message;
-  }
-});
-$("scanDialog").addEventListener("close", stopScanner);
 // ---- İletişim -----------------------------------------------------------
 // E-posta yerine GitHub sorun sayfası kullanılır: kayıt, sürüm ve cihaz bilgisi
 // kullanıcı tarafından eklenir; uygulama hiçbir veri göndermez.
@@ -2826,7 +2684,6 @@ $("medicineForm").addEventListener("submit",event=>{
     name:form.elements.name.value.trim(),prescriptionDate:form.elements.prescriptionDate.value.trim(),
     prescribedEndDate:form.elements.prescribedEndDate.value.trim(),
     stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value),
-    barcode:form.elements.barcode?String(form.elements.barcode.value||"").trim():"",
     doseAmount:form.elements.doseAmount?String(form.elements.doseAmount.value||"").trim():"",
     doseUnit:form.elements.doseUnit?form.elements.doseUnit.value:DEFAULT_DOSE_UNIT
   };
@@ -2843,14 +2700,6 @@ $("medicineForm").addEventListener("submit",event=>{
     $("status").textContent="Bu ilaç zaten listede"+(duplicate.archived?" (arşivde)":"")+" bulunuyor. Mevcut kaydı düzenleyebilir veya arşivden çıkarabilirsiniz.";
     form.elements.name.focus();return;
   }
-  // Tur 33: aynı barkod iki ilaca yazılamaz (yanlış ilacı okutup kaydetmeyi engeller).
-  if(data.barcode){
-    const barcodeOwner=medicines.find(m=>m.id!==editingId&&String(m.barcode||"").trim()===data.barcode);
-    if(barcodeOwner){
-      $("status").textContent="Bu barkod \u201c"+barcodeOwner.name+"\u201d kaydında kayıtlı. Aynı barkod iki ilaca eklenemez.";
-      form.elements.barcode.focus();return;
-    }
-  }
   const old=medicines.find(m=>m.id===editingId);
   if(old){
     const changed=Number(old.stock)!==data.stock||Number(old.dailyUse)!==data.dailyUse;
@@ -2861,43 +2710,15 @@ $("medicineForm").addEventListener("submit",event=>{
   }
   save();$("medicineDialog").close();form.reset();editingId=null;
 });
-function normalizeOcrText(value) {
+function normalizeImportText(value) {
   return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
-}
-// DİKKAT: data.lines / data.words alanları Tesseract.js v5 API'sidir. v6+ yalnızca
-// data.blocks döndürdüğü için index.html'deki sürüm 5.1.1 olarak sabitlenmiştir;
-// yükseltme yapılacaksa bu fonksiyon blocks yapısına göre yeniden yazılmalıdır.
-function findMedicineAnchors(data, imageWidth) {
-  const anchors=[];
-  const addAnchor=(y)=>{if(Number.isFinite(y)&&y>=0)anchors.push(Math.max(0,Math.round(y-10)));};
-  // Prefer Tesseract's line-level boxes: "İlaç Adı" may be one OCR word or two.
-  for(const line of (data.lines||[])) {
-    const text=normalizeOcrText(line.text);
-    if(/\bILAC\s*ADI\b/.test(text) && (line.bbox?.x0??0)<imageWidth*0.45) addAnchor(line.bbox?.y0??0);
-  }
-  // Fallback: combine words that share approximately the same baseline.
-  if(!anchors.length) {
-    const words=(data.words||[]).filter(w=>w?.bbox).sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0);
-    const rows=[];
-    for(const word of words) {
-      let row=rows.find(r=>Math.abs(r.y-word.bbox.y0)<Math.max(14,(word.bbox.y1-word.bbox.y0)*0.65));
-      if(!row){row={y:word.bbox.y0,x:word.bbox.x0,words:[]};rows.push(row);}
-      row.words.push(word);
-    }
-    for(const row of rows) {
-      row.words.sort((a,b)=>a.bbox.x0-b.bbox.x0);
-      const text=normalizeOcrText(row.words.map(w=>w.text).join(" "));
-      if(/\bILAC\s*ADI\b/.test(text)&&row.x<imageWidth*0.45)addAnchor(row.y);
-    }
-  }
-  return anchors.sort((a,b)=>a-b).filter((y,i,list)=>i===0||y-list[i-1]>12);
 }
 function parseMedicineCrop(text) {
   const lines=String(text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   let name="",prescriptionDate="",prescribedEndDate="",expectName=false,expectPrescription=false,expectEnd=false;
   const datePattern=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/;
   for(const line of lines) {
-    const normalized=normalizeOcrText(line);
+    const normalized=normalizeImportText(line);
     const date=line.match(datePattern)?.[0]?.replace(/[/-]/g,".")||"";
     if(/\bILAC\s*ADI\b/.test(normalized)) {
       const match=line.match(/(?:İlaç|Ilac|ILAC)\s*(?:Adı|Adi|ADI)\s*/i);
@@ -2919,11 +2740,11 @@ function parseMedicineCrop(text) {
   return {name:name.replace(/\s+/g," ").trim(),prescriptionDate,prescribedEndDate};
 }
 function showReview() {
-  $("review").classList.remove("hidden");$("ocrCount").textContent=pending.length+" kayıt";$("reviewRows").innerHTML="";
+  $("review").classList.remove("hidden");$("importCount").textContent=pending.length+" kayıt";$("reviewRows").innerHTML="";
   pending.forEach((m,i)=>{
-    const item=document.createElement("div");item.className="ocr-row";const missing=[];
+    const item=document.createElement("div");item.className="import-row";const missing=[];
     if(!m.name)missing.push("ilaç adı");if(!m.prescriptionDate)missing.push("reçete tarihi");if(!m.prescribedEndDate)missing.push("doz bitiş tarihi");
-    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label><label>Mevcut miktar<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="stock" value="'+esc(m.stock??0)+'"></label><label>Günlük kullanım<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="dailyUse" value="'+esc(m.dailyUse??0)+'"></label>'+(missing.length?'<p class="hint ocr-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
+    item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label><label>Mevcut miktar<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="stock" value="'+esc(m.stock??0)+'"></label><label>Günlük kullanım<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="dailyUse" value="'+esc(m.dailyUse??0)+'"></label>'+(missing.length?'<p class="hint import-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
     $("reviewRows").append(item);
   });
 }
@@ -2944,40 +2765,13 @@ $("saveReview").addEventListener("click",()=>{
     return;
   }
   for(const m of valid){
-    for(const [label,value] of [["Reçete tarihi",m.prescriptionDate],["Doz bitiş tarihi",m.prescribedEndDate]])if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. OCR satırlarını kontrol edin.";return;}
+    for(const [label,value] of [["Reçete tarihi",m.prescriptionDate],["Doz bitiş tarihi",m.prescribedEndDate]])if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. İçe aktarılan satırları kontrol edin.";return;}
     if(!Number.isFinite(Number(m.stock))||Number(m.stock)<0||!Number.isFinite(Number(m.dailyUse))||Number(m.dailyUse)<0){$("status").textContent="Miktar alanlarında geçersiz değer var.";return;}
   }
   valid.forEach(m=>medicines.push({id:uid(),name:String(m.name).trim(),prescriptionDate:String(m.prescriptionDate||"").trim(),prescribedEndDate:String(m.prescribedEndDate||"").trim(),stock:Number(m.stock)||0,dailyUse:Number(m.dailyUse)||0,stockUpdatedAt:stockBoundaryKey(null),archived:false}));
   showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
   save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" yeni ilaç kaydedildi."+(pendingSkippedDuplicates? " "+pendingSkippedDuplicates+" tekrar kayıt atlandı.":"");
 });
-async function createOcrWorker() {
-  const worker=await Tesseract.createWorker("tur+eng",1,{logger:m=>{
-    if(m.status==="recognizing text")$("status").textContent="Görsel taranıyor: %"+Math.round((m.progress||0)*100);
-  }});
-  await worker.setParameters({tessedit_pageseg_mode:"6"});
-  return worker;
-}
-async function extractMedicinesFromCanvas(canvas,worker) {
-  const full=await worker.recognize(canvas),anchors=findMedicineAnchors(full.data,canvas.width),found=[];
-  for(let i=0;i<anchors.length;i++){
-    const top=Math.max(0,anchors[i]),bottom=i+1<anchors.length?Math.max(top+40,anchors[i+1]-8):canvas.height;
-    const crop=document.createElement("canvas");crop.width=canvas.width*2;crop.height=Math.max(1,(bottom-top)*2);
-    const ctx=crop.getContext("2d");if(!ctx)throw new Error("Satır kırpma alanı oluşturulamadı.");
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    ctx.drawImage(canvas,0,top,canvas.width,bottom-top,0,0,crop.width,crop.height);
-    const result=await worker.recognize(crop),parsed=parseMedicineCrop(result.data.text);
-    if(parsed)found.push({...parsed,stock:0,dailyUse:0});
-    $("status").textContent="İlaç satırları okunuyor: "+(i+1)+"/"+anchors.length;
-  }
-  return {anchors:anchors.length,medicines:found};
-}
-function resizeCanvasFromImage(image,maxDimension=2600) {
-  const scale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
-  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("Görsel işleme alanı oluşturulamadı.");
-  ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas;
-}
 function normalizeMedicineName(value) {
   return String(value||"")
     .normalize("NFKD")
@@ -3014,39 +2808,125 @@ async function finishImport(found,label) {
   const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
   $("status").textContent=pending.length+" yeni ilaç bulundu"+(filtered.skipped?"; "+filtered.skipped+" tekrar kayıt atlandı":"")+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
 }
-async function recognizeImage(file) {
-  $("status").textContent="Görsel hazırlanıyor; ilaç satırları ayrı ayrı incelenecek…";
-  if(!window.Tesseract){$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  let worker,objectUrl;pending=[];$("review").classList.add("hidden");
-  try{
-    objectUrl=URL.createObjectURL(file);const image=new Image();image.decoding="async";
-    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Görsel açılamadı. PNG veya JPG olarak tekrar deneyin."));image.src=objectUrl;});
-    worker=await createOcrWorker();const result=await extractMedicinesFromCanvas(resizeCanvasFromImage(image),worker);
-    if(!result.anchors){$("status").textContent="Görselde 'İlaç Adı' satır başlıkları bulunamadı. Daha net ve tam ekran görüntüsü deneyin.";return;}
-    await finishImport(result.medicines,"Görsel");
-  }catch(error){console.error("Image OCR failed:",error);$("status").textContent="OCR hatası: "+(error.message||error);}
-  finally{if(worker)try{await worker.terminate();}catch{}if(objectUrl)URL.revokeObjectURL(objectUrl);}
+/* ---- PDF'ten ilaç aktarma (metin katmanı) ----------------------------- */
+// Tur 35: OCR tamamen kaldırıldı. PDF artık **metin katmanından** okunur
+// (`page.getTextContent()`); e-Nabız/e-reçete çıktıları metin taşıdığı için bu yol
+// hem daha hızlı hem çevrimdışı. Taranmış (görüntü) PDF'lerde metin yoktur: kullanıcı
+// Excel/CSV ile devam eder. Görselden ilaç ekleme özelliği kaldırıldı.
+// PDF metin parçalarını satırlara böler (y yukarı büyür → satırlar aşağı doğru sıralanır).
+function pdfTextLines(items) {
+  const parts = [];
+  for (const item of items || []) {
+    const text = String((item && item.str) || "").replace(/\s+/g, " ").trim();
+    if (!text || !item.transform) continue;
+    parts.push({text, x: Number(item.transform[4]) || 0, y: Number(item.transform[5]) || 0});
+  }
+  parts.sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const part of parts) {
+    const line = lines.find(row => Math.abs(row.y - part.y) <= 3);
+    if (line) line.parts.push(part);
+    else lines.push({y: part.y, parts: [part]});
+  }
+  return lines.map(line => {
+    const sorted = [...line.parts].sort((a, b) => a.x - b.x);
+    return {y: line.y, parts: sorted, text: sorted.map(part => part.text).join(" ")};
+  });
+}
+// Tablo başlığından sütun konumları (x) çıkarılır: İlaç Adı · Reçete · Doz Bitiş · Miktar · Günlük.
+const PDF_COLUMN_LABELS = [
+  {key: "name", re: /ILAC\s*(ADI|ISMI)|^ILAC$/},
+  {key: "prescriptionDate", re: /RECETE.*TARIHI/},
+  {key: "prescribedEndDate", re: /DOZ.*BITIS/},
+  {key: "stock", re: /MEVCUT.*MIKTAR|MIKTAR|STOK/},
+  {key: "dailyUse", re: /GUNLUK.*(KULLANIM|DOZ)/}
+];
+function pdfColumnsFromHeader(line) {
+  const columns = [];
+  for (const part of (line && line.parts) || []) {
+    const text = normalizeImportText(part.text);
+    const match = PDF_COLUMN_LABELS.find(column => column.re.test(text) && !columns.some(item => item.key === column.key));
+    if (match) columns.push({key: match.key, x: part.x});
+  }
+  return columns.sort((a, b) => a.x - b.x);
+}
+// Her parça en yakın sütuna yazılır (x uzaklığı); aynı sütundaki parçalar birleşir.
+function pdfRowFromParts(parts, columns) {
+  const row = {};
+  for (const part of parts || []) {
+    let best = null;
+    for (const column of columns) {
+      const distance = Math.abs(part.x - column.x);
+      if (!best || distance < best.distance) best = {key: column.key, distance};
+    }
+    if (!best) continue;
+    row[best.key] = row[best.key] ? row[best.key] + " " + part.text : part.text;
+  }
+  return row;
+}
+const pdfDateText = value => String(value || "").replace(/[/-]/g, ".").trim();
+// Satırlardan ilaç kayıtları: önce tablo başlığı aranır, yoksa "İlaç Adı" blokları okunur.
+function pdfLinesToMedicines(lines) {
+  const found = [];
+  const headerIndex = lines.findIndex(line => pdfColumnsFromHeader(line).length >= 2);
+  if (headerIndex >= 0) {
+    const columns = pdfColumnsFromHeader(lines[headerIndex]);
+    if (columns.some(column => column.key === "name")) {
+      for (const line of lines.slice(headerIndex + 1)) {
+        const row = pdfRowFromParts(line.parts, columns);
+        const name = String(row.name || "").trim();
+        if (!name) continue;
+        found.push({
+          name,
+          prescriptionDate: pdfDateText(row.prescriptionDate),
+          prescribedEndDate: pdfDateText(row.prescribedEndDate),
+          stock: Number(String(row.stock || "").replace(",", ".")) || 0,
+          dailyUse: Number(String(row.dailyUse || "").replace(",", ".")) || 0
+        });
+      }
+    }
+  }
+  if (found.length) return found;
+  // Blok düzeni: her "İlaç Adı" satırı yeni bir kayıt başlatır.
+  const blocks = [];
+  for (const line of lines) {
+    if (/\bILAC\s*(ADI|ISMI)\b/.test(normalizeImportText(line.text))) blocks.push([line.text]);
+    else if (blocks.length) blocks[blocks.length - 1].push(line.text);
+  }
+  for (const block of blocks) {
+    const parsed = parseMedicineCrop(block.join("\n"));
+    if (parsed) found.push({...parsed, prescriptionDate: pdfDateText(parsed.prescriptionDate), prescribedEndDate: pdfDateText(parsed.prescribedEndDate), stock: 0, dailyUse: 0});
+  }
+  return found;
 }
 async function recognizePdf(file) {
-  if(!window.pdfjsLib){$("status").textContent="PDF okuyucu yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  if(!window.Tesseract){$("status").textContent="OCR motoru yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
-  let worker,pdf;pending=[];$("review").classList.add("hidden");$("status").textContent="PDF açılıyor…";
-  try{
-    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-    if(pdf.numPages>30)throw new Error("PDF en fazla 30 sayfa olabilir. İlaç listesinin bulunduğu sayfaları ayrı yükleyin.");
-    worker=await createOcrWorker();const all=[];
-    for(let n=1;n<=pdf.numPages;n++){
-      $("status").textContent="PDF sayfası okunuyor: "+n+"/"+pdf.numPages;
-      const page=await pdf.getPage(n),base=page.getViewport({scale:1});
-      const viewport=page.getViewport({scale:Math.min(2.6,Math.max(1.8,2200/base.height))});
-      const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-      const ctx=canvas.getContext("2d",{willReadFrequently:true});await page.render({canvasContext:ctx,viewport}).promise;
-      const result=await extractMedicinesFromCanvas(canvas,worker);all.push(...result.medicines);
+  if (!window.pdfjsLib) { $("status").textContent = "PDF okuyucu yüklenemedi. İnternet bağlantısını kontrol edin."; return; }
+  let pdf;
+  pending = [];
+  $("review").classList.add("hidden");
+  $("status").textContent = "PDF açılıyor…";
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+    if (pdf.numPages > 30) throw new Error("PDF en fazla 30 sayfa olabilir. İlaç listesinin bulunduğu sayfaları ayrı yükleyin.");
+    const all = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      $("status").textContent = "PDF sayfası okunuyor: " + n + "/" + pdf.numPages;
+      const page = await pdf.getPage(n);
+      const content = await page.getTextContent();
+      all.push(...pdfLinesToMedicines(pdfTextLines(content && content.items)));
     }
-    await finishImport(all,"PDF");
-  }catch(error){console.error("PDF import failed:",error);$("status").textContent="PDF aktarma hatası: "+(error.message||error);}
-  finally{if(worker)try{await worker.terminate();}catch{}if(pdf)try{await pdf.destroy();}catch{}}
+    if (!all.length) {
+      $("status").textContent = "Bu PDF'te okunabilir metin yok (taranmış görüntü olabilir). Excel/CSV dosyasıyla veya elle ekleyin.";
+      return;
+    }
+    await finishImport(all, "PDF");
+  } catch (error) {
+    console.error("PDF import failed:", error);
+    $("status").textContent = "PDF aktarma hatası: " + (error.message || error);
+  } finally {
+    if (pdf) try { await pdf.destroy(); } catch (error) { /* yok sayılır */ }
+  }
 }
 function spreadsheetCellDate(value) {
   if(value instanceof Date)return fmt(value);
@@ -3060,8 +2940,8 @@ async function importSpreadsheet(file) {
     const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}),sheet=workbook.Sheets[workbook.SheetNames[0]];
     if(!sheet)throw new Error("Dosyada çalışma sayfası bulunamadı.");
     const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
-    const headerIndex=rows.findIndex(row=>row.some(cell=>/ILAC\s*(ADI|ISMI)/.test(normalizeOcrText(cell))));
-    const headers=(rows[headerIndex>=0?headerIndex:0]||[]).map(normalizeOcrText);
+    const headerIndex=rows.findIndex(row=>row.some(cell=>/ILAC\s*(ADI|ISMI)/.test(normalizeImportText(cell))));
+    const headers=(rows[headerIndex>=0?headerIndex:0]||[]).map(normalizeImportText);
     const findHeader=re=>headers.findIndex(h=>re.test(h));
     let nameCol=findHeader(/ILAC\s*(ADI|ISMI)|^ILAC$/),prescriptionCol=findHeader(/RECETE.*TARIHI/),endCol=findHeader(/DOZ.*BITIS.*TARIHI|DOZ.*BITIS/),stockCol=findHeader(/MEVCUT.*MIKTAR|STOK/),dailyCol=findHeader(/GUNLUK.*KULLANIM|GUNLUK.*DOZ/);
     if(nameCol<0){if(headerIndex>=0)throw new Error("'İlaç Adı' sütunu bulunamadı.");nameCol=0;prescriptionCol=1;endCol=2;stockCol=3;dailyCol=4;}
@@ -3078,8 +2958,7 @@ $("fileInput").addEventListener("change",async event=>{
   const name=file.name.toLowerCase();
   if(file.type==="application/pdf"||name.endsWith(".pdf"))await recognizePdf(file);
   else if(/\.(xlsx|xls|csv)$/.test(name)||/spreadsheet|excel|csv/.test(file.type))await importSpreadsheet(file);
-  else if(file.type.startsWith("image/")||/\.(png|jpe?g|webp|bmp)$/.test(name))await recognizeImage(file);
-  else $("status").textContent="Desteklenen dosyalar: PNG, JPG, WEBP, PDF, XLSX, XLS ve CSV.";
+  else $("status").textContent="Desteklenen dosyalar: PDF, XLSX, XLS ve CSV.";
   event.target.value="";
 });
 // ---- PDF dışa aktarma ---------------------------------------------------
@@ -3911,24 +3790,94 @@ function renderHistory() {
 // Tur 26: "Bugün" kartı. Üç sayaç (alındı · bekliyor · alınmadı) ve sıradaki
 // dozun saati tek bakışta görünür. Bekleyen doz kalmadıysa büyük alan "Tamam"
 // yazar; bugün hiç doz yoksa ya da arşiv görünümündeyse kart gizlenir.
+/* ---- Tur 35: "Alındı · Bekliyor · Alınmadı" kartları dokunulabilir --------- */
+// Şikâyet: kartlar yalnız sayı gösteriyordu; "hangi ilaçlar?" sorusunun cevabı yoktu.
+// Artık her kart bir düğme: dokununca altında o grubun ilaç listesi açılır
+// (saat · ilaç adı · doz), tekrar dokununca kapanır. Liste doz kayıtlarından üretilir.
+const TODAY_STAT_LABELS = {taken: "Alınan ilaçlar", waiting: "Bekleyen ilaçlar", missed: "Alınmayan ilaçlar"};
+let todayStatOpen = "";        // açık grup: "" · "taken" · "waiting" · "missed"
+let todayDoseGroups = {taken: [], waiting: [], missed: []};
+function todayDoseGroupOf(dose) {
+  if (dose.entry && dose.entry.state === "taken") return "taken";
+  if (!dose.entry || !TERMINAL_STATES.includes(dose.entry.state)) return "waiting";
+  return "missed";
+}
+function renderTodayStatPanel() {
+  const panel = $("todayStatPanel");
+  if (!panel) return;
+  const state = todayStatOpen;
+  const doses = state ? todayDoseGroups[state] || [] : [];
+  panel.classList.toggle("hidden", !state);
+  panel.innerHTML = "";
+  for (const button of document.querySelectorAll(".today-stat")) {
+    button.setAttribute("aria-expanded", String(button.dataset.state === state));
+    button.classList.toggle("active", button.dataset.state === state);
+  }
+  if (!state) return;
+  const head = document.createElement("div");
+  head.className = "today-stat-panel-head";
+  head.innerHTML = '<span class="today-stat-panel-title"></span><button type="button" class="today-stat-panel-close secondary" aria-label="Listeyi kapat">Kapat</button>';
+  head.querySelector(".today-stat-panel-title").textContent = TODAY_STAT_LABELS[state] + " · " + doses.length + " doz";
+  head.querySelector(".today-stat-panel-close").addEventListener("click", () => toggleTodayStat(state));
+  panel.append(head);
+  if (!doses.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint today-stat-empty";
+    empty.textContent = state === "taken" ? "Bugün henüz “Aldım” olarak işaretlenen doz yok."
+      : state === "waiting" ? "Bekleyen doz yok; bugünün tüm dozları işaretlendi."
+      : "Bugün alınmayan doz yok.";
+    panel.append(empty);
+    return;
+  }
+  const list = document.createElement("ul");
+  list.className = "today-stat-list";
+  for (const dose of doses) {
+    const item = document.createElement("li");
+    item.className = "today-stat-row";
+    item.dataset.state = state;
+    item.innerHTML = '<span class="today-stat-row-time"></span><span class="today-stat-row-name"></span><span class="today-stat-row-dose"></span>';
+    item.querySelector(".today-stat-row-time").textContent = timeLabel(dose.at);
+    item.querySelector(".today-stat-row-name").textContent = reminderMedicineName(dose.reminder);
+    const doseLabel = reminderDoseText(dose.reminder);
+    const doseNode = item.querySelector(".today-stat-row-dose");
+    doseNode.textContent = doseLabel;
+    doseNode.classList.toggle("hidden", !doseLabel);
+    list.append(item);
+  }
+  panel.append(list);
+}
+// Karta dokunma: aynı karta tekrar dokunmak listeyi kapatır.
+function toggleTodayStat(state) {
+  todayStatOpen = todayStatOpen === state ? "" : state;
+  renderTodayStatPanel();
+}
+for (const button of document.querySelectorAll(".today-stat")) {
+  button.addEventListener("click", () => toggleTodayStat(button.dataset.state));
+}
 function renderTodaySummary() {
   const box = $("todaySummary");
   if (!box) return;
   let doses = [];
   try { doses = todayDoses(); } catch (error) { doses = []; }
-  if (!doses.length || showingArchive) { box.classList.add("hidden"); return; }
-  const taken = doses.filter(dose => dose.entry && dose.entry.state === "taken").length;
-  const waiting = doses.filter(dose => !dose.entry || !TERMINAL_STATES.includes(dose.entry.state));
-  const missed = doses.length - taken - waiting.length;
-  const next = waiting[0] || null;
+  if (!doses.length || showingArchive) {
+    box.classList.add("hidden");
+    todayStatOpen = "";
+    renderTodayStatPanel();
+    return;
+  }
+  const groups = {taken: [], waiting: [], missed: []};
+  for (const dose of doses) groups[todayDoseGroupOf(dose)].push(dose);
+  todayDoseGroups = groups;
+  const next = groups.waiting[0] || null;
   const setText = (id, value) => { const node = $(id); if (node) node.textContent = value; };
   setText("todayNextLabel", next ? "Sıradaki ilaç" : "Bugünlük");
   setText("todayNextTime", next ? timeLabel(next.at) : "Tamam");
   setText("todayNextName", next ? reminderMedicineName(next.reminder) : "");
-  setText("todayTaken", String(taken));
-  setText("todayWaiting", String(waiting.length));
-  setText("todayMissed", String(missed));
+  setText("todayTaken", String(groups.taken.length));
+  setText("todayWaiting", String(groups.waiting.length));
+  setText("todayMissed", String(groups.missed.length));
   box.classList.remove("hidden");
+  renderTodayStatPanel();
 }
 let undoAction = null, undoTimer = 0;
 function hideUndo() {

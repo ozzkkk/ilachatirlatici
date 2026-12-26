@@ -1,5 +1,4 @@
-• Calmer reminders: rows collapse to one line and expand into next time + dose + actions
-• Grouped into Today · Upcoming · Off ("Off" starts collapsed)
-• The "not taken" banner stays on one line, expands with "All"
-• Tap a medicine card for details: stock, days left, reminder times, recent doses
-• Dose amount ("1 tablet") now shows in reminders, the alarm and notifications
+• Tap the "Taken · Waiting · Missed" tiles to see the medicines in that group (time · name · dose)
+• Image import (OCR) and the barcode/QR reader were removed, along with their code and permissions
+• PDF import stays and now reads the PDF text layer: faster and offline
+• Excel/CSV import and manual entry are unchanged

@@ -20,7 +20,7 @@ Play Console → “Uygulama içeriği → Hassas izinler” bölümünde gerek�
   zamanlanmış bir hatırlatıcıdır, acil çağrı değildir.”
 - **SCHEDULE_EXACT_ALARM**: ilaç dozlarının dakikası dakikasına hatırlatılması için.
 - **POST_NOTIFICATIONS**: kullanıcı izin verdiğinde ilaç hatırlatma bildirimleri.
-- Kamera / galeri erişimi: yalnızca kullanıcı reçete görselini OCR için içe aktardığında.
+- Kamera / galeri erişimi: **yok** (Tur 35'te görselden ilaç ekleme ve karekod kaldırıldı).
 
 ## Sağlık beyanı
 Play Console → “Uygulama içeriği → Sağlık uygulamaları” beyanında uygulamayı **“ilaç hatırlatıcısı / sağlık

@@ -330,6 +330,41 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#16845d">U</span><h2>“Alındı · Bekliyor · Alınmadı” kartları dokunulabilir</h2>
+      <small>uygulandı (2026.12.25.39) · günün ilaç listesi</small></div>
+    <p class="note"><b>Şikâyet:</b> kartlar yalnız sayı gösteriyordu; “hangi ilaçlar?” sorusunun cevabı yoktu.</p>
+    <div class="demo" style="padding:12px;border-radius:14px;background:linear-gradient(160deg,#eaf5ef 0%,#e2f0e9 100%);border:1px solid #cfe3d9">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span style="font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#2c4a3d">Bugün</span>
+        <span style="font-size:12px;font-weight:700;color:#176b52">Geçmiş ›</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+        <button style="display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;border:1px solid #ffffffa8;border-radius:12px;background:#ffffffd6;box-shadow:0 0 0 2px #176b52 inset;font:inherit">
+          <strong style="font-size:21px;font-weight:800;color:#176b52">1</strong><span style="font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5b7a6d">Alındı</span></button>
+        <button style="display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;border:1px solid #ffffffa8;border-radius:12px;background:#fdf3dc;font:inherit">
+          <strong style="font-size:21px;font-weight:800;color:#c9860f">2</strong><span style="font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5b7a6d">Bekliyor</span></button>
+        <button style="display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;border:1px solid #ffffffa8;border-radius:12px;background:#fdeaf0;font:inherit">
+          <strong style="font-size:21px;font-weight:800;color:#c2426a">0</strong><span style="font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5b7a6d">Alınmadı</span></button>
+      </div>
+      <div style="margin-top:8px;padding:10px 12px;border:1px solid #dfe7e2;border-radius:12px;background:#ffffffb8">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#2c4a3d">Alınan ilaçlar · 1 doz</span>
+          <button class="secondary" style="padding:4px 10px;font-size:11.5px">Kapat</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#eef8f2;font-size:12.5px">
+          <b>09:00</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PANTPAS 40 MG.ENTERIK KAPLI TABLET</span>
+          <span style="padding:1px 7px;border-radius:999px;background:#e8f2ff;color:#144e8c;font-size:11px;font-weight:700">1 tablet</span>
+        </div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Davranış:</b> her kart bir düğme; dokununca altında o grubun ilaçları (saat · ad · doz) listelenir, tekrar dokununca kapanır, “Kapat” düğmesi de kapatır.
+      Sayaçlar doz işaretlendikçe tazelenir; boş grupta açıklayıcı metin görünür.</p>
+    <p class="note"><b>Aynı turda kaldırıldı:</b> görselden ilaç ekleme (OCR/Tesseract), barkod-karekod okuyucu (Kotlin köprüsü + Play Services bağımlılığı + izin kaydı).
+      PDF aktarma artık <b>metin katmanından</b> okunur; PDF/Excel içe aktarma duruyor.</p>
+    <p class="note">Test: <code>test/today-stats.test.cjs</code> (25 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>
