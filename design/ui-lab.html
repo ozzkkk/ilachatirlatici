@@ -153,7 +153,7 @@
       <div class="med">
         <div class="row">
           <div class="col">
-            <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 gün kaldı</span></div>
+            <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 günlük kaldı</span></div>
             <div class="metas">
               <p class="meta">Reçete Tarihi 20.12.2026</p>
               <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">27.12.2026</span></p>
@@ -166,7 +166,7 @@
       <div class="med">
         <div class="row">
           <div class="col">
-            <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 gün kaldı</span></div>
+            <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 günlük kaldı</span></div>
             <div class="metas">
               <p class="meta">Reçete Tarihi 12.12.2026</p>
               <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">31.12.2026</span></p>
@@ -179,7 +179,7 @@
       <div class="med">
         <div class="row">
           <div class="col">
-            <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 gün kaldı</span></div>
+            <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 günlük kaldı</span></div>
             <div class="metas">
               <p class="meta">Reçete Tarihi 01.12.2026</p>
               <p class="meta">Mevcut Doz Bitiş Tarihi <span class="strong">17.01.2027</span></p>
@@ -217,7 +217,7 @@
         <div class="med acil">
           <div class="row">
             <div class="col">
-              <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 gün kaldı</span></div>
+              <div class="head"><p class="title">MYFORTIC 360 MG.120 TABLET</p><span class="badge acil">1 günlük kaldı</span></div>
               <div class="stockline"><span class="bar"><i style="width:4%"></i></span></div>
               <div class="kv"><span>Reçete Tarihi</span><b>20.12.2026</b></div>
               <div class="kv"><span>Doz Bitiş Tarihi</span><b>30.12.2026</b></div>
@@ -231,7 +231,7 @@
         <div class="med yakin">
           <div class="row">
             <div class="col">
-              <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 gün kaldı</span></div>
+              <div class="head"><p class="title">Majezik 100 mg</p><span class="badge yakin">5 günlük kaldı</span></div>
               <div class="stockline"><span class="bar"><i style="width:17%"></i></span></div>
               <div class="kv"><span>Reçete Tarihi</span><b>12.12.2026</b></div>
               <div class="kv"><span>Doz Bitiş Tarihi</span><b>31.12.2026</b></div>
@@ -245,7 +245,7 @@
         <div class="med iyi">
           <div class="row">
             <div class="col">
-              <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 gün kaldı</span></div>
+              <div class="head"><p class="title">Parol 500 mg</p><span class="badge iyi">22 günlük kaldı</span></div>
               <div class="stockline"><span class="bar"><i style="width:73%"></i></span></div>
               <div class="kv"><span>Reçete Tarihi</span><b>01.12.2026</b></div>
               <div class="kv"><span>Doz Bitiş Tarihi</span><b>20.01.2027</b></div>
@@ -327,6 +327,28 @@
        liste tek kart içinde birleşir, rozet yerine kalan gün halkası gelir; beş bilgi satırı iki kolonda kalır.
        Varsayılan “Kart (geniş)” — beğenilmezse tek adımda geri alınır. Halka <code>aria-hidden</code>,
        gün sayısı ekran okuyucuya rozet metninden ulaşır.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">N</span><h2>“Günlük kaldı” · hatırlatıcıda belirgin saat</h2>
+      <small>uygulandı (2026.12.25.31) · kalan gün etiketi · iri saat rozeti</small></div>
+    <p class="note">İlaç satırındaki kalan gün belirteci “4 gün kaldı” yerine <b>“4 günlük kaldı”</b> biçiminde okunur
+      (tekil/çoğul ayrımı yok: 1 günlük, 6 günlük). Kompakt görünümdeki gün halkası da <b>günlük</b> yazar;
+      “Bugün bitiyor” ve “Süresi geçti” metinleri değişmedi. Metin tek yerden üretilir
+      (<code>medicineStatus()</code>), böylece liste, PDF ve dışa aktarmalar aynı dili kullanır.</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Hatırlatıcı kartında saat artık en iri öğe:</b> saat simgeli yeşil rozet, menü sayfasında
+        <b>24 px</b> (liste kartlarında 19 px), tabular rakamlar; koyu temada <code>#16241f</code> zemin ve
+        <code>#8fe0bf</code> saat rengi.</li>
+      <li><b>Tekrar bilgisi rozetin yanında küçük etiket:</b> “Günlük · Her gün”, “Haftalık · Her Cuma”,
+        “Aylık · Her ayın 5. günü”. Saatlik hatırlatıcıda rozet yalnızca dakikayı yazar (<code>:20</code>),
+        çünkü saat başı önemsizdir.</li>
+      <li><b>“Sıradaki” satırındaki saat kalın</b> yazılır; metin aynı kaldığı için okuyucu ve testler etkilenmez.
+        Eski tek satırlık <code>.reminder-detail</code> kuralı koddan kaldırıldı.</li>
+    </ul>
+    <p class="note">Görsel kontrol: <a href="./reminder-menu-preview.html"><code>design/reminder-menu-preview.html</code></a>
+      (açık + koyu) · ilaç satırı belirteci için
+      <a href="./row-without-photo-preview.html"><code>design/row-without-photo-preview.html</code></a></p>
   </section>
 
   <section class="card">

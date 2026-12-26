@@ -75,8 +75,15 @@ function capacitorStub(buffer) {
   check("hatırlatıcı kaydedildi", stored.length, 1);
   check("günlük 09:00 olarak saklandı", [stored[0].repeat, stored[0].time], ["daily", "09:00"]);
   const listText = app.document.getElementById("reminderList").textContent;
-  check("listede ilaç adı ve tekrar görünüyor", /Parol 500 mg/.test(listText) && /Her gün 09:00/.test(listText), true);
+  check("listede ilaç adı ve tekrar görünüyor", /Parol 500 mg/.test(listText) && /Günlük · Her gün/.test(listText), true);
   check("sıradaki alarm 25.12 09:00", /25\.12\.2026 09:00/.test(listText), true);
+  // Tur 27: kullanım saati kartın en belirgin öğesi (iri rozet + saat simgesi).
+  const timeBadge = app.document.querySelector(".reminder-row .reminder-time");
+  check("saat rozeti iri yazıyla", [timeBadge.querySelector("b").textContent,
+    timeBadge.querySelector("use").getAttribute("href")], ["09:00", "#i-clock"]);
+  check("tekrar bilgisi saatin yanında", app.document.querySelector(".reminder-row .reminder-repeat").textContent,
+    "Günlük · Her gün");
+  check("sıradaki saat kalın vurgulu", app.document.querySelector(".reminder-row .reminder-next b").textContent, "09:00");
   // Tur 25: menü sayfası başlığında hatırlatıcı sayısı görünür.
   check("menü sayfası sayacı", app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
   check("menü sayfası sınıfı", app.document.getElementById("reminderDialog").classList.contains("page-dialog"), true);
@@ -135,10 +142,16 @@ function capacitorStub(buffer) {
   app.document.getElementById("openReminders").click();
   const rows = [...app.document.querySelectorAll(".reminder-row")];
   const nextOf = id => rows.find(row => row.dataset.id === id).querySelector(".reminder-next").textContent;
+  const clockOf = id => rows.find(row => row.dataset.id === id).querySelector(".reminder-time b").textContent;
+  const repeatOf = id => rows.find(row => row.dataset.id === id).querySelector(".reminder-repeat").textContent;
   check("saatlik: sıradaki 12:20", nextOf("hourly"), "Sıradaki: 24.12.2026 12:20");
   check("haftalık: sıradaki cuma 08:30", nextOf("weekly"), "Sıradaki: 25.12.2026 08:30");
   check("aylık: sıradaki 30.12 07:15", nextOf("monthly"), "Sıradaki: 30.12.2026 07:15");
   check("aylık 31 → şubat sonu 28.02", nextOf("monthEnd"), "Sıradaki: 28.02.2027 06:00");
+  // Tur 27: saatlikte yalnızca dakika iri yazılır, tekrar etiketi saati açıklar.
+  check("saatlik saat rozeti ':20'", [clockOf("hourly"), repeatOf("hourly")], [":20", "Saatlik · Her saat :20"]);
+  check("haftalık saat rozeti 08:30", [clockOf("weekly"), repeatOf("weekly")], ["08:30", "Haftalık · Her Cuma"]);
+  check("aylık saat rozeti 07:15", [clockOf("monthly"), repeatOf("monthly")], ["07:15", "Aylık · Her ayın 30. günü"]);
   app.close();
 
   // --- 3) Alarm: zamanı gelince pencere açılır ---------------------------
@@ -297,6 +310,14 @@ function capacitorStub(buffer) {
     [t$("todayTaken").textContent, t$("todayWaiting").textContent, t$("todayMissed").textContent], ["2", "0", "1"]);
   check("bugün kartı konsolu temiz", app.errors.length, 0);
   app.close();
+
+  // --- 10) Tur 27: "günlük kaldı" ve saat vurgusunun CSS'i ------------------
+  const css27 = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "styles.css"), "utf8");
+  check("saat rozeti CSS", [/\.reminder-time\{[^}]*border-radius:999px/.test(css27),
+    /\.reminder-time b\{font-size:calc\(19px \* var\(--text-scale\)\)/.test(css27)], [true, true]);
+  check("menü sayfasında saat daha iri", /dialog\.page-dialog \.reminder-time b\{font-size:calc\(24px \* var\(--text-scale\)\)/.test(css27), true);
+  check("saat rozeti koyu temada okunur", /:root\[data-theme="dark"\] \.reminder-time\{background:#16241f/.test(css27), true);
+  check("eski tek satırlık açıklama kuralı kalktı", /\.reminder-detail\{/.test(css27), false);
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");

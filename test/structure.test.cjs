@@ -222,7 +222,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("beş bilgi satırı sarmalayıcı içinde", firstRow.querySelectorAll(".medicine-metas > .medicine-meta").length, 5);
   check("halka metni rozetle aynı gün sayısı", [ring.querySelector("b").textContent.trim(),
     ring.querySelector("small").textContent.trim(), firstRow.querySelector(".medicine-badge").textContent],
-    ["0", "gün", "Bugün bitiyor"]);
+    ["0", "günlük", "Bugün bitiyor"]);
   check("kart görünümünde halka gizli", /\.days-ring\{display:none/.test(css), true);
   check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{display:grid\}/.test(css), true);
   check("kompakt görünüm tek kart listesi", /:root\[data-list-view="compact"\] \.medicine-list\{display:block/.test(css), true);
@@ -470,6 +470,24 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ? false : true], [true]);
   check("Tur 26 sonrası konsol hatası yok", t26.errors.length, 0);
   t26.close();
+
+  // ---- Tur 27: kalan gün belirteci "… günlük kaldı" ----------------------
+  const t27 = createApp({
+    when: [2026, 12, 24, 12, 0],
+    records: [
+      medicine({ id: "a", name: "Dört Gün", stock: 4, dailyUse: 1, stockUpdatedAt: "2026-12-24" }),
+      medicine({ id: "b", name: "Altı Gün", stock: 6, dailyUse: 1, stockUpdatedAt: "2026-12-24" })
+    ],
+    stub: window => { window.console.warn = () => {}; }
+  });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  const badges27 = [...t27.document.querySelectorAll(".medicine-row .medicine-badge")].map(node => node.textContent);
+  check("kalan gün belirteci: 'günlük kaldı'", badges27.filter(text => /^\d+ günlük kaldı$/.test(text)).length >= 2, true);
+  check("eski 'gün kaldı' biçimi kalmadı", badges27.filter(text => /^\d+ gün kaldı$/.test(text)).length, 0);
+  check("rozet metni örnekleri", [badges27.includes("3 günlük kaldı"), badges27.includes("5 günlük kaldı")], [true, true]);
+  check("kalan gün metni tek kaynaktan (app.js)", /days \+ " günlük kaldı"/.test(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8")), true);
+  check("Tur 27 öncesi/sonrası konsol hatası yok", t27.errors.length, 0);
+  t27.close();
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
