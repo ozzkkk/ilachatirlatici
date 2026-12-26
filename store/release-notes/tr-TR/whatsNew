@@ -1,4 +1,4 @@
-• Toplu seçim çubuğu artık gizli: bir ilaç seçince kendiliğinden çıkar, Vazgeç ile kaybolur
-• Uygulama adı ve ilaç adları büyüdü (telefon 17 → 20 px), ikisi yine eşit puntoda
-• ☰ ve 🏠 düğmeleri büyüdü (46 × 46 px, simge 24-25 px), logo 34 px, üst çubuk 64 px
-• Üst bölge, kısa filtre çipleri ve sadeleşmiş boş liste korunuyor
+• Hatırlatıcılar artık sağdan açılan menü: üstte başlık + ✕, altta yapışkan “Yeni hatırlatıcı”
+• Kartlar başlık · saat · sıradaki alarm ve tek sırada Kapat/Düzenle/Sil düğmeleri
+• Uzun açıklama tek satıra indi; liste kaydırılıyor, menü tam yükseklik
+• Esc, geri tuşu ve karartıya dokunma menüyü kapatır

@@ -1,4 +1,4 @@
-• The bulk-selection bar is hidden until you pick a medicine, then appears automatically; “Vazgeç” hides it again
-• App name and medicine names are larger (phone 17 → 20 px) and still share one font size
-• ☰ and 🏠 buttons grew (46 × 46 px, 24-25 px icon), logo 34 px, top bar 64 px
-• Compact chips and the cleaner empty state stay
+• Reminders now open as a right-side menu: title + ✕ on top, sticky “New reminder” at the bottom
+• Cards show title · time · next alarm with Kapat/Düzenle/Sil in one row
+• Description shortened to one line; list scrolls, menu is full height
+• Escape, back button and tapping the scrim close it
