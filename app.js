@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.37";
+const APP_BUILD = "2026.12.25.38";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1189,6 +1189,28 @@ function reminderLabel(reminder) {
   const clock = reminder.repeat === "hourly" ? ":" + minutes : reminder.time;
   return {name, repeat, when, clock, detail: repeat + " · " + when + " " + clock};
 }
+// Tur 34 (#69): ilaç kaydındaki doz miktarı ("1 tablet"). Alanlar boşsa metin üretilmez;
+// böylece eski kayıtların alarm/bildirim metni birebir aynı kalır (stok hesabı da değişmez).
+const DOSE_UNITS = ["tablet", "kapsül", "ml", "damla", "ölçek"];
+const DEFAULT_DOSE_UNIT = "tablet";
+function doseText(medicine) {
+  if (!medicine) return "";
+  const amount = Number(medicine.doseAmount);
+  const unit = DOSE_UNITS.includes(medicine.doseUnit) ? medicine.doseUnit : DEFAULT_DOSE_UNIT;
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+  const pretty = Number.isInteger(amount) ? String(amount) : String(amount).replace(".", ",");
+  return pretty + " " + unit;
+}
+// Hatırlatıcının bağlı olduğu ilacın doz metni (randevu hatırlatıcısında boş).
+function reminderDoseText(reminder) {
+  if (!reminder || reminder.kind !== "medicine" || !reminder.medicineId) return "";
+  return doseText(medicines.find(m => m.id === reminder.medicineId));
+}
+// Gövde metnine eklenecek doz eki: " · 1 tablet" (doz yoksa boş dize).
+function reminderDoseSuffix(reminder) {
+  const dose = reminderDoseText(reminder);
+  return dose ? " · " + dose : "";
+}
 function reminderMedicineName(reminder) {
   const medicine = reminder.medicineId ? medicines.find(m => m.id === reminder.medicineId) : null;
   if (medicine) return medicine.name;
@@ -1246,8 +1268,23 @@ function renderReminderBanner() {
   if (!missed.length) { banner.classList.add("hidden"); return; }
   banner.classList.remove("hidden");
   const text = document.createElement("span");
-  text.className = "reminder-banner-text";
+  // Tur 34 (#65): uyarı tek satırda kalır (uzun liste ekranı kaplamasın); "Tümü" ile açılır.
+  text.className = "reminder-banner-text clamp";
   text.textContent = "Kullanılmadı: " + missed.map(item => reminderMedicineName(item.reminder) + " (" + timeLabel(item.at) + ")").join(", ");
+  banner.append(text);
+  if (missed.length > 1) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "secondary reminder-banner-more";
+    more.textContent = "Tümü";
+    more.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", () => {
+      const clamped = text.classList.toggle("clamp");
+      more.setAttribute("aria-expanded", String(!clamped));
+      more.textContent = clamped ? "Tümü" : "Kısa";
+    });
+    banner.append(more);
+  }
   const open = document.createElement("button");
   open.type = "button";
   open.className = "secondary";
@@ -1270,7 +1307,93 @@ function renderReminderBanner() {
     writeReminderLog(log);
     renderReminderBanner();
   });
-  banner.append(text, open, hide);
+  banner.append(open, hide);
+}
+/* ---- Tur 34 (issue #67 / #65): katlanır hatırlatıcı listesi ------------- */
+// Şikâyet: her hatırlatıcı satırı ad + tüm saatler + durum + kalan gün metnini aynı anda
+// gösteriyordu; 3-4 ilaçta ekran tamamen doluyordu. Artık:
+//   • Satır kapalıyken TEK satır: saat rozeti + ad + tekrar bilgisi.
+//   • Dokununca açılır: "Sıradaki" saati, doz miktarı (#69) ve işlem düğmeleri.
+//   • Liste "Bugün · Yaklaşan · Kapalı" bölümlerine ayrılır; "Kapalı" varsayılan kapalı.
+const REMINDER_SECTIONS = [
+  {id: "today", label: "Bugün", open: true},
+  {id: "upcoming", label: "Yaklaşan", open: true},
+  {id: "off", label: "Kapalı", open: false}
+];
+const reminderSectionOpen = {today: true, upcoming: true, off: false};
+const expandedReminderIds = new Set();
+// Satırın hangi bölüme düştüğü: kapalı → "off", bugün bir tekrarı var → "today".
+function reminderSectionOf(reminder, now) {
+  if (!reminder.enabled) return "off";
+  const next = nextOccurrence(reminder);
+  const pending = pendingOccurrence(reminder, now, readReminderLog());
+  const dayKey = date => date ? date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate() : "";
+  const today = dayKey(now);
+  if (pending && dayKey(pending.due) === today) return "today";
+  return dayKey(next) === today ? "today" : "upcoming";
+}
+function reminderRowNode(reminder) {
+  const info = reminderLabel(reminder);
+  const next = reminder.enabled ? nextOccurrence(reminder) : null;
+  const expanded = expandedReminderIds.has(reminder.id);
+  const row = document.createElement("article");
+  row.className = "reminder-row" + (reminder.enabled ? "" : " disabled");
+  row.dataset.id = reminder.id;
+  row.innerHTML = '<button type="button" class="reminder-head" aria-expanded="' + expanded + '">'
+    + '<span class="reminder-main"><strong></strong>'
+    + '<span class="reminder-when"><span class="reminder-time"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b></b></span>'
+    + '<span class="reminder-repeat"></span></span></span>'
+    + '<span class="reminder-chevron" aria-hidden="true">⌄</span></button>'
+    + '<div class="reminder-details' + (expanded ? "" : " hidden") + '">'
+    + '<span class="reminder-next hint"></span><span class="reminder-dose hidden"></span>'
+    + '<div class="reminder-actions"><button type="button" class="reminder-toggle secondary"></button>'
+    + '<button type="button" class="reminder-edit secondary">Düzenle</button>'
+    + '<button type="button" class="reminder-delete danger">Sil</button></div></div>';
+  row.querySelector("strong").textContent = (reminder.kind === "appointment" ? "Randevu · " : "İlaç · ") + reminderDisplayName(reminder);
+  row.querySelector(".reminder-time b").textContent = info.clock;
+  row.querySelector(".reminder-repeat").textContent = info.repeat + " · " + info.when;
+  // Saat, "Sıradaki" satırında da kalın yazılır; metin önceki sürümle aynıdır (test uyumu).
+  const nextNode = row.querySelector(".reminder-next");
+  if (next) {
+    nextNode.textContent = "Sıradaki: " + fmt(next) + " ";
+    const clockNode = document.createElement("b");
+    clockNode.textContent = timeLabel(next);
+    nextNode.append(clockNode);
+  } else {
+    nextNode.textContent = reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı";
+  }
+  // Tur 34 (#69): doz miktarı ilaç kaydından okunur; yoksa satır hiç çizilmez.
+  const doseNode = row.querySelector(".reminder-dose");
+  const dose = reminderDoseText(reminder);
+  doseNode.textContent = dose ? "Bir kullanımda " + dose : "";
+  doseNode.classList.toggle("hidden", !dose);
+  const head = row.querySelector(".reminder-head");
+  const details = row.querySelector(".reminder-details");
+  head.addEventListener("click", () => {
+    const opening = details.classList.contains("hidden");
+    details.classList.toggle("hidden", !opening);
+    head.setAttribute("aria-expanded", String(opening));
+    if (opening) expandedReminderIds.add(reminder.id); else expandedReminderIds.delete(reminder.id);
+  });
+  const toggle = row.querySelector(".reminder-toggle");
+  toggle.textContent = reminder.enabled ? "Kapat" : "Aç";
+  toggle.addEventListener("click", () => {
+    writeReminders(reminders.map(item => item.id === reminder.id ? {...item, enabled: !item.enabled} : item));
+    renderReminderList();
+    syncNativeNotifications(true);
+    checkReminders();
+  });
+  row.querySelector(".reminder-edit").addEventListener("click", () => openReminderForm(reminder.id));
+  row.querySelector(".reminder-delete").addEventListener("click", () => {
+    if (!window.confirm(reminderDisplayName(reminder) + " hatırlatıcısı silinsin mi?")) return;
+    writeReminders(reminders.filter(item => item.id !== reminder.id));
+    expandedReminderIds.delete(reminder.id);
+    renderReminderList();
+    syncNativeNotifications(true);
+    renderReminderBanner();
+    $("status").textContent = "Hatırlatıcı silindi.";
+  });
+  return row;
 }
 function renderReminderList() {
   const root = $("reminderList");
@@ -1286,49 +1409,34 @@ function renderReminderList() {
     root.append(empty);
     return;
   }
-  const sorted = [...reminders].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.time.localeCompare(b.time));
-  for (const reminder of sorted) {
-    const info = reminderLabel(reminder);
-    const next = reminder.enabled ? nextOccurrence(reminder) : null;
-    const row = document.createElement("article");
-    row.className = "reminder-row" + (reminder.enabled ? "" : " disabled");
-    row.dataset.id = reminder.id;
-    row.innerHTML = '<div class="reminder-main"><strong></strong>'
-      + '<div class="reminder-when"><span class="reminder-time"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b></b></span>'
-      + '<span class="reminder-repeat"></span></div>'
-      + '<span class="reminder-next hint"></span></div>'
-      + '<div class="reminder-actions"><button type="button" class="reminder-toggle secondary"></button><button type="button" class="reminder-edit secondary">Düzenle</button><button type="button" class="reminder-delete danger">Sil</button></div>';
-    row.querySelector("strong").textContent = (reminder.kind === "appointment" ? "Randevu · " : "İlaç · ") + reminderDisplayName(reminder);
-    row.querySelector(".reminder-time b").textContent = info.clock;
-    row.querySelector(".reminder-repeat").textContent = info.repeat + " · " + info.when;
-    // Saat, "Sıradaki" satırında da kalın yazılır; metin aynı kalır (test/okuyucu uyumu).
-    const nextNode = row.querySelector(".reminder-next");
-    if (next) {
-      nextNode.textContent = "Sıradaki: " + fmt(next) + " ";
-      const clockNode = document.createElement("b");
-      clockNode.textContent = timeLabel(next);
-      nextNode.append(clockNode);
-    } else {
-      nextNode.textContent = reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı";
-    }
-    const toggle = row.querySelector(".reminder-toggle");
-    toggle.textContent = reminder.enabled ? "Kapat" : "Aç";
-    toggle.addEventListener("click", () => {
-      writeReminders(reminders.map(item => item.id === reminder.id ? {...item, enabled: !item.enabled} : item));
-      renderReminderList();
-      syncNativeNotifications(true);
-      checkReminders();
+  const now = new Date();
+  const sorted = [...reminders].sort((a, b) => Number(b.enabled) - Number(a.enabled) || String(a.time).localeCompare(String(b.time)));
+  const buckets = {today: [], upcoming: [], off: []};
+  for (const reminder of sorted) buckets[reminderSectionOf(reminder, now)].push(reminder);
+  for (const section of REMINDER_SECTIONS) {
+    const items = buckets[section.id];
+    if (!items.length) continue;
+    const open = Boolean(reminderSectionOpen[section.id]);
+    const box = document.createElement("section");
+    box.className = "reminder-section";
+    box.dataset.section = section.id;
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "reminder-section-head";
+    head.setAttribute("aria-expanded", String(open));
+    head.innerHTML = '<span class="reminder-section-name"></span><span class="reminder-section-count"></span><span class="reminder-chevron" aria-hidden="true">⌄</span>';
+    head.querySelector(".reminder-section-name").textContent = section.label;
+    head.querySelector(".reminder-section-count").textContent = String(items.length);
+    const body = document.createElement("div");
+    body.className = "reminder-section-body" + (open ? "" : " hidden");
+    head.addEventListener("click", () => {
+      reminderSectionOpen[section.id] = !reminderSectionOpen[section.id];
+      head.setAttribute("aria-expanded", String(reminderSectionOpen[section.id]));
+      body.classList.toggle("hidden", !reminderSectionOpen[section.id]);
     });
-    row.querySelector(".reminder-edit").addEventListener("click", () => openReminderForm(reminder.id));
-    row.querySelector(".reminder-delete").addEventListener("click", () => {
-      if (!window.confirm(reminderDisplayName(reminder) + " hatırlatıcısı silinsin mi?")) return;
-      writeReminders(reminders.filter(item => item.id !== reminder.id));
-      renderReminderList();
-      syncNativeNotifications(true);
-      renderReminderBanner();
-      $("status").textContent = "Hatırlatıcı silindi.";
-    });
-    root.append(row);
+    for (const reminder of items) body.append(reminderRowNode(reminder));
+    box.append(head, body);
+    root.append(box);
   }
 }
 function openReminderForm(id = null) {
@@ -1493,6 +1601,13 @@ function openAlarm(reminder, at, entry) {
   const snoozes = Math.min(SNOOZE_LIMIT, Number(entry && entry.snooze || 0));
   $("alarmTitle").textContent = reminderAlarmTitle(reminder);
   $("alarmName").textContent = reminderDisplayName(reminder);
+  // Tur 34 (#69): kullanım miktarı ilaç kaydından gelir; kayıtta doz yoksa satır gizli kalır.
+  const alarmDose = $("alarmDose");
+  if (alarmDose) {
+    const dose = reminderDoseText(reminder);
+    alarmDose.textContent = dose ? "Bir kullanımda: " + dose : "";
+    alarmDose.classList.toggle("hidden", !dose);
+  }
   $("alarmWhen").textContent = fmt(at) + " " + timeLabel(at) + " · " + REPEAT_LABELS[reminder.repeat] + " hatırlatıcı";
   $("alarmSnoozeInfo").textContent = snoozes >= SNOOZE_LIMIT
     ? "Erteleme hakkı doldu (" + SNOOZE_LIMIT + "/" + SNOOZE_LIMIT + "). Kullandıysanız işaretleyin."
@@ -1613,7 +1728,7 @@ function reminderNotificationsForNative(from, to) {
   return reminderAlarmSchedule(from, to).map(item => ({
     id: notificationIdFor("reminder|" + item.reminder.id + "|" + occurrenceKey(item.occurrence)),
     title: reminderAlarmTitle(item.reminder),
-    body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
+    body: reminderDisplayName(item.reminder) + reminderDoseSuffix(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
     schedule: {at: item.at, allowWhileIdle: true},
     actionTypeId: DOSE_ACTION_TYPE,
     silent: !settings.sound,
@@ -1643,7 +1758,7 @@ async function syncFullScreenAlarms(force = false) {
       id: item.reminder.id + "|" + occurrenceKey(item.occurrence),
       at: item.at.getTime(),
       title: reminderAlarmTitle(item.reminder),
-      body: reminderDisplayName(item.reminder) + " · " + timeLabel(item.occurrence),
+      body: reminderDisplayName(item.reminder) + reminderDoseSuffix(item.reminder) + " · " + timeLabel(item.occurrence),
       sound: settings.sound,
       vibrate: settings.vibrate,
       snooze: item.snooze,
@@ -1982,6 +2097,110 @@ function renderMenuSummary() {
     : "Henüz ilaç eklenmedi";
   node.dataset.tone = urgent ? "urgent" : (active.length ? "ok" : "empty");
 }
+/* ---- Tur 34 (issue #68): ilaç detay sayfası ---------------------------- */
+// Karta dokununca açılır: stok, doz miktarı (#69), hatırlatıcı saatleri ve son
+// kullanım kayıtları tek yerde. İşlem düğmeleri karttaki tek sırayı bozmaz.
+let detailMedicineId = null;
+function medicineLogEntries(medicine) {
+  const log = readReminderLog();
+  const ids = new Set(reminders.filter(item => item.medicineId === medicine.id).map(item => item.id));
+  const entries = [];
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || typeof entry !== "object") continue;
+    const reminderId = key.split("|")[0];
+    if (!ids.has(reminderId)) continue;
+    const occurrence = key.split("|")[1] || "";
+    const at = entry.at ? new Date(Number(entry.at)) : parseOccurrenceKey(occurrence);
+    if (!at) continue;
+    entries.push({entry, at});
+  }
+  return entries.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 8);
+}
+function renderMedicineDetail(id) {
+  const body = $("medicineDetailBody");
+  const medicine = medicines.find(item => item.id === id);
+  if (!body || !medicine) return;
+  detailMedicineId = medicine.id;
+  const title = $("medicineDetailTitle");
+  if (title) title.textContent = medicine.name;
+  const status = medicineStatus(medicine);
+  const dailyUse = Number(medicine.dailyUse) || 0;
+  const stockLeft = Number(medicine.stock) || 0;
+  const days = dailyUse > 0 ? Math.floor(stockLeft / dailyUse) : null;
+  const dose = doseText(medicine);
+  const cells = [
+    ["Mevcut miktar", esc(stockLeft)],
+    ["Günlük kullanım", esc(dailyUse)],
+    ["Kalan süre", days === null ? "—" : (days > 0 ? days + " gün" : "stok bitti")],
+    ["Reçete tarihi", esc(medicine.prescriptionDate || "—")],
+    ["Doz bitiş tarihi", esc(medicine.prescribedEndDate || "—")],
+    ["Mevcut doz bitişi", fmt(actualEnd(medicine))]
+  ];
+  if (String(medicine.barcode || "").trim()) cells.push(["Barkod", esc(medicine.barcode)]);
+  const linked = reminders
+    .filter(item => item.medicineId === medicine.id)
+    .sort((a, b) => Number(b.enabled) - Number(a.enabled) || String(a.time).localeCompare(String(b.time)));
+  const reminderRows = linked.map(item => {
+    const next = item.enabled ? nextOccurrence(item) : null;
+    const info = reminderLabel(item);
+    return '<li class="md-reminder' + (item.enabled ? "" : " off") + '">'
+      + '<span class="md-reminder-clock">' + esc(info.clock) + '</span>'
+      + '<span class="md-reminder-text">' + esc(info.repeat + " · " + info.when) + '</span>'
+      + '<span class="md-reminder-next">' + (next ? esc(timeLabel(next)) : "kapalı") + '</span></li>';
+  }).join("");
+  const logRows = medicineLogEntries(medicine).map(item => '<li class="md-log">'
+    + '<span class="md-log-when">' + esc(fmt(item.at) + " " + timeLabel(item.at)) + '</span>'
+    + '<span class="md-log-state">' + esc(HISTORY_STATE_LABELS[item.entry.state] || item.entry.state || "") + '</span></li>').join("");
+  body.innerHTML = '<div class="md-head">'
+      + '<div class="md-head-main"><strong class="md-name">' + esc(medicine.name) + '</strong>'
+      + '<span class="md-dose">' + (dose ? esc("Bir kullanımda " + dose) : "Doz bilgisi girilmedi") + '</span></div>'
+      + (status ? '<span class="medicine-badge ' + status.tone + '">' + esc(status.label) + '</span>' : "")
+      + '</div>'
+    + '<div class="md-grid">' + cells.map(pair => '<div class="md-cell"><span class="md-label">'
+      + esc(pair[0]) + '</span><b class="md-value">' + pair[1] + '</b></div>').join("") + '</div>'
+    + '<div class="md-actions">'
+      + '<button type="button" class="primary md-edit">Düzenle</button>'
+      + '<button type="button" class="secondary md-stock">＋ Stok ekle</button>'
+      + '<button type="button" class="secondary md-minus">−1 doz</button>'
+    + '</div>'
+    + '<h3 class="md-section">Hatırlatıcılar</h3>'
+    + (linked.length ? '<ul class="md-list md-reminders">' + reminderRows + '</ul>'
+        : '<p class="hint md-empty">Bu ilaca bağlı hatırlatıcı yok.</p>')
+    + '<button type="button" class="secondary md-reminders-open">Hatırlatıcıları düzenle</button>'
+    + '<h3 class="md-section">Son kullanımlar</h3>'
+    + (logRows ? '<ul class="md-list md-logs">' + logRows + '</ul>'
+        : '<p class="hint md-empty">Henüz kullanım kaydı yok. Doz aldığınızda burada görünür.</p>');
+  body.querySelector(".md-edit").addEventListener("click", () => {
+    $("medicineDetailDialog").close();
+    openMedicine(medicine.id);
+  });
+  body.querySelector(".md-stock").addEventListener("click", () => {
+    const suggested = dailyUse > 0 ? Math.round(dailyUse * 30) : 30;
+    const input = typeof window.prompt === "function" ? window.prompt("Eklenecek miktar (doz/adet):", String(suggested)) : null;
+    const amount = Number(String(input || "").replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const stock = adjustStock(medicine.id, amount);
+    $("status").textContent = medicine.name + " stoğuna " + amount + " eklendi. Güncel: " + stock + ".";
+    renderMedicineDetail(medicine.id);
+  });
+  body.querySelector(".md-minus").addEventListener("click", () => {
+    const stock = adjustStock(medicine.id, -1);
+    $("status").textContent = medicine.name + " stoğundan 1 doz düşüldü. Güncel: " + stock + ".";
+    renderMedicineDetail(medicine.id);
+  });
+  body.querySelector(".md-reminders-open").addEventListener("click", () => {
+    $("medicineDetailDialog").close();
+    setMenuOpen(false);
+    openRemindersDialog();
+  });
+}
+function openMedicineDetail(id) {
+  const dialog = $("medicineDetailDialog");
+  if (!dialog) return;
+  renderMedicineDetail(id);
+  openPageDialog(dialog);
+}
+if ($("closeMedicineDetail")) $("closeMedicineDetail").addEventListener("click", () => $("medicineDetailDialog").close());
 function render() {
   renderTodaySummary();
   renderMenuSummary();
@@ -2088,9 +2307,16 @@ function render() {
       if(opening){details.classList.remove("hidden");expandedMedicineId=m.id;row.querySelector(".expand").setAttribute("aria-expanded","true");row.querySelector(".medicine-title-toggle").setAttribute("aria-expanded","true");}
       else expandedMedicineId=null;
     };
+    // Tur 34 (#68): kart gövdesine dokunmak detay sayfasını açar; ⌄ düğmesi hızlı
+    // işlemleri (Düzenle / Stok / −1 doz / Sil) açar. Kaydırma ile silmede tıklama yok sayılır.
     row.querySelector(".row-head").addEventListener("click",event=>{
       if(event.target.closest(".medicine-select")) return;
+      if(event.target.closest(".expand")) return;
       if(swipeIgnoreClick()) return;
+      openMedicineDetail(m.id);
+    });
+    row.querySelector(".expand").addEventListener("click",event=>{
+      event.stopPropagation();
       toggleDetails();
     });
     row.querySelector(".medicine-check").addEventListener("change", event => {
@@ -2256,6 +2482,9 @@ function openMedicine(id = null) {
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
   // Tur 33: barkod kaydın parçası; yeni kayıtta boş gelir (okutunca dolar).
   if(form.elements.barcode)form.elements.barcode.value=m.barcode||"";
+  // Tur 34 (#69): doz miktarı/birimi. Eski kayıtta alan yok → boş gelir, varsayılan gösterilmez.
+  if(form.elements.doseAmount)form.elements.doseAmount.value=m.doseAmount?String(m.doseAmount):"";
+  if(form.elements.doseUnit)form.elements.doseUnit.value=DOSE_UNITS.includes(m.doseUnit)?m.doseUnit:DEFAULT_DOSE_UNIT;
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
 
@@ -2597,7 +2826,9 @@ $("medicineForm").addEventListener("submit",event=>{
     name:form.elements.name.value.trim(),prescriptionDate:form.elements.prescriptionDate.value.trim(),
     prescribedEndDate:form.elements.prescribedEndDate.value.trim(),
     stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value),
-    barcode:form.elements.barcode?String(form.elements.barcode.value||"").trim():""
+    barcode:form.elements.barcode?String(form.elements.barcode.value||"").trim():"",
+    doseAmount:form.elements.doseAmount?String(form.elements.doseAmount.value||"").trim():"",
+    doseUnit:form.elements.doseUnit?form.elements.doseUnit.value:DEFAULT_DOSE_UNIT
   };
   if(!data.name){form.elements.name.focus();return;}
   for(const [label,value] of [["Reçete tarihi",data.prescriptionDate],["Doz bitiş tarihi",data.prescribedEndDate]]) {
@@ -3927,7 +4158,7 @@ function focusableWithin(root) {
 // pencere değil; arşiv görünümüyle aynı mantıkta tam sayfa açılır. Üst çubuk
 // (☰ · 🏠 · ad) görünür ve kullanılabilir kalır: bu yüzden native <dialog>
 // modal olarak değil, show() ile (modal olmayan) açılır.
-const PAGE_DIALOG_IDS = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"];
+const PAGE_DIALOG_IDS = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"];
 function pageDialogs() {
   return PAGE_DIALOG_IDS.map(id => $(id)).filter(dialog => Boolean(dialog));
 }

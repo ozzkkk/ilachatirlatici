@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.37">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.38">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.37">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.38">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.37" defer></script>
+  <script src="./app.js?v=2026.12.25.38" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -337,6 +337,16 @@
       <button id="newReminder" type="button" class="primary">＋ Yeni hatırlatıcı</button>
     </footer>
   </dialog>
+  <!-- Tur 34 (issue #68): karta dokununca açılan ilaç detay sayfası. Menü sayfalarıyla
+       aynı düzeni kullanır (geri düğmesi + başlık + simge), içerik JS ile çizilir. -->
+  <dialog id="medicineDetailDialog" class="page-dialog" aria-labelledby="medicineDetailTitle">
+    <header class="page-head">
+      <button id="closeMedicineDetail" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="medicineDetailTitle">İlaç detayı</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-box"/></svg></span>
+    </header>
+    <div class="page-body" id="medicineDetailBody"></div>
+  </dialog>
   <dialog id="reminderFormDialog" class="reminder-dialog" aria-labelledby="reminderFormTitle">
     <form method="dialog" id="reminderForm" class="reminder-form">
       <header class="rf-head">
@@ -416,6 +426,8 @@
     <p class="alarm-kicker" aria-hidden="true">⏰</p>
     <h2 id="alarmTitle">İlaç zamanı</h2>
     <p id="alarmName" class="alarm-name"></p>
+    <!-- Tur 34 (#69): "1 tablet" gibi kullanım miktarı ilaç kaydından gelir. -->
+    <p id="alarmDose" class="alarm-dose hidden"></p>
     <p id="alarmWhen" class="hint"></p>
     <p id="alarmSnoozeInfo" class="hint"></p>
     <div class="review-actions alarm-actions">
@@ -527,6 +539,19 @@
       <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
       <!-- Tur 33 (issue #70): kutudaki barkod okutulunca kayda yazılır; aynı barkod tekrar
            okutulursa ilaç yeniden eklenmez, mevcut kayıt açılır. -->
+      <!-- Tur 34 (issue #69): bir kullanımda kaç tablet/kapsül alındığı. Stok hesabını
+           DEĞİŞTİRMEZ (stok hâlâ 1 doz = 1 birim); yalnız hatırlatıcı ve alarm metnine yazılır. -->
+      <label for="doseAmount">Bir kullanımda (doz)</label>
+      <div class="dose-row">
+        <input id="doseAmount" name="doseAmount" type="number" min="0" step="0.5" placeholder="1">
+        <select id="doseUnit" name="doseUnit" aria-label="Doz birimi">
+          <option value="tablet">tablet</option>
+          <option value="kapsül">kapsül</option>
+          <option value="ml">ml</option>
+          <option value="damla">damla</option>
+          <option value="ölçek">ölçek</option>
+        </select>
+      </div>
       <label for="medicineBarcode">Barkod / karekod</label>
       <div class="barcode-row">
         <input id="medicineBarcode" name="barcode" inputmode="numeric" autocomplete="off" maxlength="64" placeholder="Okutun veya elle yazın">

@@ -330,6 +330,86 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
+      <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
+    <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e6e8;border-radius:10px;background:#f2f4f6;font-size:13px;font-weight:700">
+        <span style="flex:1">Bugün</span><span style="min-width:22px;padding:1px 7px;border-radius:999px;background:#dfe4e9;text-align:center">2</span><span>⌃</span>
+      </div>
+      <article style="border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+          <div style="flex:1;min-width:0">
+            <strong style="display:block;font-size:15px">İlaç · Parol 500 mg</strong>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#8a939c">🕐 <b style="color:#1f2429">09:00</b> · Günlük · Her gün</span>
+          </div>
+          <span style="color:#5b6570">⌄</span>
+        </div>
+      </article>
+      <article style="border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+          <div style="flex:1;min-width:0">
+            <strong style="display:block;font-size:15px">İlaç · Majezik 100 mg</strong>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#8a939c">🕐 <b style="color:#1f2429">15:00</b> · Günlük · Her gün</span>
+          </div>
+          <span style="color:#5b6570;transform:rotate(180deg)">⌄</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;padding:0 12px 12px">
+          <span class="hint" style="font-size:12.5px">Sıradaki: 25.12.2026 <b>15:00</b></span>
+          <span style="align-self:flex-start;padding:2px 8px;border-radius:999px;background:#e8f2ff;color:#144e8c;font-size:12px;font-weight:700">Bir kullanımda 1 tablet</span>
+          <div style="display:flex;gap:6px"><button class="secondary" style="flex:1">Kapat</button><button class="secondary" style="flex:1">Düzenle</button><button class="danger" style="flex:1">Sil</button></div>
+        </div>
+      </article>
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fdecec;border:1px solid #f0b8b8;border-radius:10px;color:#8f2020;font-size:13px;font-weight:600">
+        <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Kullanılmadı: Parol 500 mg (09:00), Majezik 100 mg (09:00)</span>
+        <button class="secondary" style="padding:6px 10px;font-size:12px">Tümü</button>
+        <button class="secondary" style="padding:6px 10px;font-size:12px">Gizle</button>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Kural:</b> Satır kapalıyken tek satır (saat + ad + tekrar). Dokununca “sıradaki saat · doz · işlemler” açılır.
+      Bölümler: <b>Bugün · Yaklaşan · Kapalı</b> (<i>Kapalı</i> varsayılan katlı). Üst uyarı bandı tek satırda kalır, “Tümü” ile açılır.</p>
+    <p class="note">Test: <code>test/ui-fold.test.cjs</code> (45 kontrol).</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">S</span><h2>Karta dokun → ilaç detayı · doz miktarı</h2>
+      <small>uygulandı (2026.12.25.38) · #68 / #69</small></div>
+    <p class="note"><b>Şikâyet:</b> “Kartlara tıklayınca ilgili menüye geçmeli” · “Hatırlatıcıda ilaç kullanım miktarı gösterilsin.”</p>
+    <div class="demo" style="padding:14px;border:1px solid #e4e6e8;border-radius:14px;background:#fff">
+      <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:12px">
+        <div>
+          <strong style="display:block;font-size:18px">Parol 500 mg</strong>
+          <span style="font-size:12.5px;color:#5b6570">Bir kullanımda 2 kapsül</span>
+        </div>
+        <span class="medicine-badge ok" style="align-self:flex-start;padding:2px 8px;border-radius:999px;background:#e6f4ec;color:#16845d;font-size:12px;font-weight:700">3 günlük kaldı</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <div style="padding:10px 12px;border:1px solid #e4e6e8;border-radius:12px;background:#fafbfc"><span style="display:block;font-size:11.5px;color:#6b7480">Mevcut miktar</span><b style="font-size:14.5px">30</b></div>
+        <div style="padding:10px 12px;border:1px solid #e4e6e8;border-radius:12px;background:#fafbfc"><span style="display:block;font-size:11.5px;color:#6b7480">Günlük kullanım</span><b style="font-size:14.5px">2</b></div>
+        <div style="padding:10px 12px;border:1px solid #e4e6e8;border-radius:12px;background:#fafbfc"><span style="display:block;font-size:11.5px;color:#6b7480">Kalan süre</span><b style="font-size:14.5px">15 gün</b></div>
+        <div style="padding:10px 12px;border:1px solid #e4e6e8;border-radius:12px;background:#fafbfc"><span style="display:block;font-size:11.5px;color:#6b7480">Barkod</span><b style="font-size:13px">8699501001234</b></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="primary" style="flex:1;min-width:96px">Düzenle</button>
+        <button class="secondary" style="flex:1;min-width:96px">＋ Stok ekle</button>
+        <button class="secondary" style="flex:1;min-width:96px">−1 doz</button>
+      </div>
+      <h3 style="margin:12px 0 6px;font-size:13.5px;color:#3c454f">Hatırlatıcılar</h3>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc;font-size:13px">
+        <b>09:00</b><span style="flex:1;min-width:0">Günlük · Her gün</span><span style="color:#5b6570;font-size:12px">09:00</span>
+      </div>
+      <h3 style="margin:12px 0 6px;font-size:13.5px;color:#3c454f">Son kullanımlar</h3>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc;font-size:13px">
+        <span style="flex:1">23.12.2026 09:02</span><b style="color:#16845d">Alındı</b>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Davranış:</b> Kart gövdesine dokunmak detay sayfasını açar (⌄ düğmesi hızlı işlemleri açar, seçim kutusu hiçbirini açmaz; kaydırma ile silme de çalışmaya devam eder).
+      Doz miktarı <b>yalnız metni</b> zenginleştirir: hatırlatıcı satırı · alarm penceresi · bildirim gövdesi. Stok hesabı değişmez (1 doz = 1 birim).
+      Kayıtta doz yoksa metin eskisi gibi kalır.</p>
+    <p class="note">Test: <code>test/ui-fold.test.cjs</code> (45 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">R</span><h2>Uygulama kapalıyken alarm çalsın</h2>
       <small>uygulandı (2026.12.25.35) · izin kartı · 5 sn deneme alarmı · bildirim yedeği</small></div>
     <p class="note"><b>Şikâyet:</b> “Alarm uygulama kapalıyken çalmıyor.”</p>
