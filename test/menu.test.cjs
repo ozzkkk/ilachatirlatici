@@ -75,13 +75,13 @@ const drawerButtons = [...$("sideMenu").querySelectorAll("button")];
 check("çekmecede kapat düğmesi ilk sırada", drawerButtons[0].id, "closeMenu");
 const drawerItems = drawerButtons.filter(button => button.id !== "closeMenu").map(button => button.id);
 const menuLabel = id => $(id).querySelector(".menu-text strong").textContent.trim();
-check("çekmece sırası", drawerItems, ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive", "archiveView", "contactSupport"]);
-check("çekmece etiketleri", drawerItems.map(menuLabel), ["Hatırlatıcı", "Kullanım geçmişi", "Ayarlar", "Yedek indir", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "CSV olarak dışa aktar", "Arşivle", "Arşiv", "İletişim"]);
+check("çekmece sırası", drawerItems, ["openReminders", "openHistory", "openSettings", "exportBackup", "shareBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive", "archiveView", "contactSupport"]);
+check("çekmece etiketleri", drawerItems.map(menuLabel), ["Hatırlatıcı", "Kullanım geçmişi", "Ayarlar", "Yedek indir", "Yedeği paylaş", "Yedekten geri yükle", "Yedek geçmişi", "PDF olarak dışa aktar", "CSV olarak dışa aktar", "Arşivle", "Arşiv", "İletişim"]);
 check("kısayol açıklamaları", [...$("sideMenu").querySelectorAll(".menu-tile .menu-text small")].map(node => node.textContent),
   ["Alarm, tekrar ve saatler", "Uyum yüzdesi ve doz kayıtları", "Tema, kilit, bildirimler"]);
 check("menü bölüm başlıkları", [...$("sideMenu").querySelectorAll(".menu-section-title")].map(node => node.textContent),
   ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
-check("simge sprite'ı satır içinde", [$("sideMenu").querySelectorAll("svg use").length > 0, doc.querySelectorAll("svg.icon-sprite symbol").length], [true, 13]);
+check("simge sprite'ı satır içinde", [$("sideMenu").querySelectorAll("svg use").length > 0, doc.querySelectorAll("svg.icon-sprite symbol").length], [true, 14]);
 check("menü altı bilgi notu", /Veriler yalnızca bu cihazda saklanır/.test($("sideMenu").querySelector(".menu-foot-note").textContent), true);
 check("arşiv sayacı boşken gizli", [text("archiveCount"), $("archiveCount").classList.contains("hidden")], ["", true]);
 check("çekmece özeti: ilaç sayısı ve acil durumu", [text("menuSummary"), $("menuSummary").dataset.tone], ["2 ilaç takipte · acil yok", "ok"]);
@@ -328,8 +328,8 @@ check("tik satırı çerçevesiz ve ince", /\.sort-bar\{[^}]*background:transpar
 
 // --- 6d) PDF dışa aktarma -----------------------------------------------
 check("PDF/CSV düğmeleri çekmecede (Yedek geçmişinden sonra)",
-  [...$("sideMenu").querySelectorAll("button")].filter(node => node.id !== "closeMenu").slice(0, 9).map(node => node.id),
-  ["openReminders", "openHistory", "openSettings", "exportBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive"]);
+  [...$("sideMenu").querySelectorAll("button")].filter(node => node.id !== "closeMenu").slice(0, 10).map(node => node.id),
+  ["openReminders", "openHistory", "openSettings", "exportBackup", "shareBackup", "importBackupButton", "openSnapshots", "exportPdf", "exportCsv", "menuArchive"]);
 // PDF artık metin tabanlı: gömülü TTF fetch ile gelir, canvas kullanılmaz.
 const fontBytes = fs.readFileSync(path.join(__dirname, "..", "assets", "fonts", "DejaVuSans-TR.ttf"));
 app.window.fetch = async () => ({

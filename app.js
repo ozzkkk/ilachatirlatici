@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.33";
+const APP_BUILD = "2026.12.25.34";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -372,24 +372,94 @@ function buildBackupPayload() {
     view: {sortKey}
   };
 }
-function downloadBackup() {
+/* ---- Tur 30: dosya çıkarma (tarayıcı indirmesi · APK kaydet/paylaş) ----- */
+// Tarayıcıda blob bağlantısı dosyayı indirir. Capacitor WebView'ında indirme
+// dinleyicisi olmadığı için aynı yol APK'da sessizce boş dönüyordu; artık
+// native SaveFile köprüsü kullanılıyor (android/.../SaveFilePlugin.kt):
+//   save  → İndirilenler/İlaç Takip klasörüne yazar (uygulama silinse de kalır)
+//   share → WhatsApp/Drive/e-posta paylaşım menüsünü açar
+function saveFileBridge() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || !capacitor.Plugins) return null;
+  if (typeof capacitor.isNativePlatform === "function" && !capacitor.isNativePlatform()) return null;
+  const bridge = capacitor.Plugins.SaveFile;
+  return bridge && typeof bridge.save === "function" ? bridge : null;
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    if (typeof blob.arrayBuffer === "function") {
+      blob.arrayBuffer().then(buffer => {
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        const chunk = 0x8000;
+        for (let index = 0; index < bytes.length; index += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+        }
+        resolve(window.btoa(binary));
+      }).catch(reject);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+    reader.onerror = () => reject(reader.error || new Error("Dosya okunamadı."));
+    reader.readAsDataURL(blob);
+  });
+}
+function downloadBlobInBrowser(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+// Dönüş: { mode: "download" | "saved" | "shared", path }
+async function deliverFile(blob, fileName, options = {}) {
+  const bridge = saveFileBridge();
+  if (!bridge) {
+    downloadBlobInBrowser(blob, fileName);
+    return { mode: "download" };
+  }
+  const base64 = await blobToBase64(blob);
+  const payload = {fileName, mimeType: blob.type || "application/octet-stream", base64};
+  if (options.share && typeof bridge.share === "function") {
+    const shared = await bridge.share(payload);
+    return { mode: "shared", path: (shared && shared.fileName) || fileName };
+  }
+  try {
+    const saved = await bridge.save(payload);
+    return { mode: "saved", path: (saved && (saved.path || saved.uri)) || fileName };
+  } catch (error) {
+    // Kaydetme başarısızsa (ör. izin yok) paylaşım menüsüne düş: kullanıcı yine kaydedebilir.
+    if (typeof bridge.share === "function") {
+      const shared = await bridge.share(payload);
+      return { mode: "shared", path: (shared && shared.fileName) || fileName };
+    }
+    throw error;
+  }
+}
+// Kaydedilen dosyanın yerini durum satırında gösterir (APK: İndirilenler/İlaç Takip).
+function fileResultNote(result) {
+  if (!result) return "";
+  if (result.mode === "saved") return " · kaydedildi: " + result.path;
+  if (result.mode === "shared") return " · paylaşım menüsü açıldı";
+  return "";
+}
+async function downloadBackup(options = {}) {
   try {
     const payload = buildBackupPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "ilac-takip-yedek-" + todayKey() + ".json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fileName = "ilac-takip-yedek-" + todayKey() + ".json";
+    const result = await deliverFile(blob, fileName, {share: Boolean(options.share)});
     const parts = [medicines.length + " ilaç kaydı"];
     if (payload.reminders.length) parts.push(payload.reminders.length + " hatırlatıcı");
     if (Object.keys(payload.doseLog).length) parts.push(Object.keys(payload.doseLog).length + " doz kaydı");
     if (Object.keys(payload.doseNotes).length) parts.push(Object.keys(payload.doseNotes).length + " not");
     parts.push("tercihler");
-    $("status").textContent = parts.join(", ") + "";
+    $("status").textContent = (options.share ? "Yedek paylaşıma hazır: " : "Yedek: ")
+      + parts.join(", ") + fileResultNote(result) + ".";
   } catch(error) {
     $("status").textContent = "Yedek oluşturulamadı: " + (error.message || error);
   }
@@ -2928,17 +2998,11 @@ async function exportMedicinePdf() {
     }
     const bytes = buildTextPdf(allOps, font, used);
     const blob = new Blob([bytes], {type: "application/pdf"});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = (withReport ? "ilac-raporu-" : "ilac-listesi-") + todayKey() + ".pdf";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const fileName = (withReport ? "ilac-raporu-" : "ilac-listesi-") + todayKey() + ".pdf";
+    const result = await deliverFile(blob, fileName);
     $("status").textContent = (rows.length ? rows.length + " ilaç" : "Uyum raporu")
       + (withReport && rows.length ? " ve uyum raporu" : "") + " PDF olarak dışa aktarıldı (metin tabanlı, "
-      + Math.round(bytes.length / 1024) + " KB).";
+      + Math.round(bytes.length / 1024) + " KB)" + fileResultNote(result) + ".";
   } catch (error) {
     console.warn("PDF oluşturulamadı:", error);
     $("status").textContent = "PDF oluşturulamadı: " + (error.message || error);
@@ -2956,19 +3020,12 @@ function csvCell(value) {
   const text = String(value ?? "");
   return /[";\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
-function downloadCsv(filename, rows) {
+async function downloadCsv(filename, rows) {
   try {
     const content = "\uFEFF" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");
     const blob = new Blob([content], {type:"text/csv;charset=utf-8"});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return true;
+    const result = await deliverFile(blob, filename);
+    return result || true;
   } catch (error) {
     console.warn("CSV oluşturulamadı:", error);
     $("status").textContent = "CSV oluşturulamadı: " + (error.message || error);
@@ -2976,15 +3033,16 @@ function downloadCsv(filename, rows) {
   }
 }
 const CSV_LIST_HEADER = ["İlaç Adı", "Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitişi", "Miktar", "Günlük Kullanım"];
-function exportListCsv() {
+async function exportListCsv() {
   hideAddMenu();
   const rows = pdfListRows();
   if (!rows.length) {
     $("status").textContent = showingArchive ? "Arşivde CSV için ilaç yok." : "CSV oluşturmak için listede ilaç yok.";
     return;
   }
-  if (downloadCsv("ilac-listesi-" + todayKey() + ".csv", [CSV_LIST_HEADER, ...rows])) {
-    $("status").textContent = rows.length + " ilaç CSV olarak dışa aktarıldı.";
+  const result = await downloadCsv("ilac-listesi-" + todayKey() + ".csv", [CSV_LIST_HEADER, ...rows]);
+  if (result) {
+    $("status").textContent = rows.length + " ilaç CSV olarak dışa aktarıldı" + fileResultNote(result) + ".";
   }
 }
 
@@ -3446,7 +3504,7 @@ function bindSwipeToDelete() {
   list.addEventListener("pointercancel", () => resetSwipe());
   list.addEventListener("pointerleave", () => resetSwipe());
 }
-function exportHistoryCsv() {
+async function exportHistoryCsv() {
   const entries = historyEntries(400);
   if (!entries.length) {
     $("status").textContent = "CSV için kullanım kaydı yok.";
@@ -3457,8 +3515,10 @@ function exportHistoryCsv() {
     entry.reason ? (DOSE_REASON_LABELS[entry.reason] || entry.reason) : "",
     entry.note || ""
   ]);
-  if (downloadCsv("ilac-gecmisi-" + todayKey() + ".csv", [["Tarih", "Saat", "İlaç", "Durum", "Sebep", "Not"], ...rows])) {
-    $("status").textContent = entries.length + " kayıt CSV olarak dışa aktarıldı.";
+  const result = await downloadCsv("ilac-gecmisi-" + todayKey() + ".csv",
+    [["Tarih", "Saat", "İlaç", "Durum", "Sebep", "Not"], ...rows]);
+  if (result) {
+    $("status").textContent = entries.length + " kayıt CSV olarak dışa aktarıldı" + fileResultNote(result) + ".";
   }
 }
 // ---- Doz notu, sebep ve elle doz kaydı --------------------------------
@@ -3792,6 +3852,8 @@ $("noteClose").addEventListener("click", () => $("noteDialog").close());
 $("exportCsv").addEventListener("click", exportListCsv);
 
 $("exportBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup(); });
+// Tur 30: yedeği dosya olarak paylaş (APK'da paylaşım menüsü, tarayıcıda indirme).
+$("shareBackup").addEventListener("click", () => { hideAddMenu(); downloadBackup({share: true}); });
 $("importBackupButton").addEventListener("click", () => { hideAddMenu(); $("backupFileInput").click(); });
 $("backupFileInput").addEventListener("change", event => restoreBackupFile(event.target.files?.[0]));
 $("openSnapshots").addEventListener("click", () => {

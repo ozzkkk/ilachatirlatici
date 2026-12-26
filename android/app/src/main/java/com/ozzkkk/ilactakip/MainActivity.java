@@ -20,6 +20,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Tam ekran alarm köprüsü (kilit ekranında çalan ilaç/randevu alarmı).
         registerPlugin(AlarmPlugin.class);
+        // Yedek/rapor dosyalarını İndirilenler'e yazan ve paylaşan köprü (Tur 30).
+        registerPlugin(SaveFilePlugin.class);
         super.onCreate(savedInstanceState);
         trackSafeAreaInsets();
     }
