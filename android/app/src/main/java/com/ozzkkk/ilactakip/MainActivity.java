@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 import com.ozzkkk.ilactakip.alarm.AlarmPlugin;
+import com.ozzkkk.ilactakip.barcode.BarcodePlugin;
 
 public class MainActivity extends BridgeActivity {
     // Durum çubuğu / navigasyon çubuğu yüksekliği (dp = CSS px) — web katmanına aktarılır.
@@ -22,6 +23,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AlarmPlugin.class);
         // Yedek/rapor dosyalarını İndirilenler'e yazan ve paylaşan köprü (Tur 30).
         registerPlugin(SaveFilePlugin.class);
+        // Tur 33: barkod/karekod okuma (Google Code Scanner, kamera izni gerekmez).
+        registerPlugin(BarcodePlugin.class);
         super.onCreate(savedInstanceState);
         trackSafeAreaInsets();
     }
