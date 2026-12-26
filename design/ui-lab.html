@@ -330,6 +330,32 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">O</span><h2>Menüler tek biçimde tam sayfa · ad ortada</h2>
+      <small>uygulandı (2026.12.25.32) · arşiv gibi açılış · ☰ ve 🏠 görünür · logo 26 px</small></div>
+    <p class="note">Şikâyet: “Her menünün açılış ve çıkış şekli farklı.” Ayarlar, İletişim, Kullanım geçmişi ve Yedek geçmişi
+      ortada kutu + karartılmış arka planla (modal) açılıyordu; Hatırlatıcılar ise sayfa olmuştu. Artık <b>beşi de</b>
+      arşiv görünümüyle aynı mantıkta tam sayfa açılıyor.</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Modal değil:</b> aynı <code>&lt;dialog&gt;</code> öğeleri artık <code>showModal()</code> yerine
+        <code>show()</code> ile açılıyor (<code>openPageDialog</code>). Bu yüzden karartı yok, <b>üst çubuk görünür ve
+        kullanılabilir</b>: ☰ ile menüden başka sayfaya geçilir, 🏠 açık sayfayı kapatır. Esc, Tab tuzağı ve odak
+        geri dönüşü korunur.</li>
+      <li><b>Hizalama:</b> üst çubuk <code>position:fixed</code>; sayfa <code>top:var(--topbar-h)</code> ile onun
+        altında başlar (<code>--topbar-h</code> JS ile ölçülür, yazı boyutu değişince yenilenir). Sayfa açıkken
+        <code>body.page-open</code> ile arka plan kaymaz ve ＋ düğmesi gizlenir.</li>
+      <li><b>Ortak iskelet:</b> <code>.page-head</code> (‹ Geri + başlık + simge) · <code>.page-body</code> (kaydırılır) ·
+        <code>.page-foot</code> (sabit işlem şeridi). Sayfa gövdesine dokunmak artık kapatmaz — pencere değil, sayfa.</li>
+      <li><b>Tek sayfa kuralı:</b> menüden menüye geçişte önceki sayfa kendiliğinden kapanır.</li>
+      <li><b>Üst çubukta ad ortada:</b> sıra <code>☰ 🏠</code> · <b>logo + İlaç Takip</b> · denge boşluğu. Logo
+        <b>34 → 26 px</b> ve adın <b>solunda</b>; sağdaki boşluk düğmelerle aynı genişlikte olduğu için ad gerçekten
+        ortalanıyor (yalnız <code>flex:1</code> ile sağa kayardı).</li>
+    </ul>
+    <p class="note">Görsel kontrol: <a href="./pages-preview.html"><code>design/pages-preview.html</code></a>
+      (Ayarlar · Kullanım geçmişi (koyu) · İletişim · Yedek geçmişi) ve üst çubuk için
+      <a href="./home-preview.html"><code>design/home-preview.html</code></a></p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">N</span><h2>“Günlük kaldı” · hatırlatıcıda belirgin saat</h2>
       <small>uygulandı (2026.12.25.31) · kalan gün etiketi · iri saat rozeti</small></div>
     <p class="note">İlaç satırındaki kalan gün belirteci “4 gün kaldı” yerine <b>“4 günlük kaldı”</b> biçiminde okunur

@@ -8,26 +8,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.31">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.32">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.31">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.32">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.31" defer></script>
+  <script src="./app.js?v=2026.12.25.32" defer></script>
 </head>
 <body>
-  <!-- Tur 26: ☰ ve 🏠 sola, logo + uygulama adı sağa yaslandı. -->
+  <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
+       Sağdaki boşluk, düğmelerin genişliği kadar: ad böylece gerçekten ortalanır. -->
   <header class="topbar">
     <div class="topbar-actions">
       <button id="openMenu" type="button" class="icon-button topbar-icon" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
       <button id="homeButton" type="button" class="icon-button topbar-icon home-button" aria-label="Ana ekran — aramayı sıfırla" title="Ana ekran: aramayı ve sıralamayı sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
     </div>
     <span class="brand">
-      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="30" height="30">
+      <img class="brand-logo" src="./icons/icon-192.png" alt="" width="26" height="26">
       <strong>İlaç Takip</strong>
     </span>
+    <span class="topbar-spacer" aria-hidden="true"></span>
   </header>
   <div id="menuBackdrop" class="menu-backdrop hidden"></div>
   <!-- Simgeler: tek sprite, çevrimdışı çalışır (harici istek yok). -->
@@ -208,23 +210,28 @@
       <button id="scanClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
-  <dialog id="historyDialog" aria-labelledby="historyTitle">
-    <h2 id="historyTitle">Kullanım geçmişi</h2>
-    <p class="hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz.</p>
-    <div id="historySummary" class="history-summary"></div>
-    <div id="historyCalendar" class="history-calendar" role="img" aria-label="Son 5 haftanın kullanım takvimi"></div>
-    <h3 class="history-subtitle">İlaç bazında uyum (son 30 gün)</h3>
-    <div id="historyMedicines" class="history-medicines"></div>
-    <h3 class="history-subtitle">Bugünün dozları</h3>
-    <div id="historyToday" class="history-today"></div>
-    <h3 class="history-subtitle">Son kayıtlar</h3>
-    <ul id="historyLog" class="history-log"></ul>
-    <div class="review-actions">
+  <dialog id="historyDialog" class="page-dialog" aria-labelledby="historyTitle">
+    <header class="page-head">
+      <button id="closeHistory" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="historyTitle">Kullanım geçmişi</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-chart"/></svg></span>
+    </header>
+    <div class="page-body">
+      <p class="hint page-hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz.</p>
+      <div id="historySummary" class="history-summary"></div>
+      <div id="historyCalendar" class="history-calendar" role="img" aria-label="Son 5 haftanın kullanım takvimi"></div>
+      <h3 class="history-subtitle">İlaç bazında uyum (son 30 gün)</h3>
+      <div id="historyMedicines" class="history-medicines"></div>
+      <h3 class="history-subtitle">Bugünün dozları</h3>
+      <div id="historyToday" class="history-today"></div>
+      <h3 class="history-subtitle">Son kayıtlar</h3>
+      <ul id="historyLog" class="history-log"></ul>
+    </div>
+    <footer class="page-foot">
       <button id="addDoseEntry" type="button" class="secondary">＋ Doz kaydı</button>
       <button id="historyPdf" type="button" class="secondary">Doktor raporu (PDF)</button>
       <button id="historyCsv" type="button" class="secondary">Geçmişi CSV indir</button>
-      <button id="closeHistory" type="button" class="primary">Kapat</button>
-    </div>
+    </footer>
   </dialog>
   <dialog id="noteDialog" aria-labelledby="noteTitle">
     <h2 id="noteTitle">Doz notu</h2>
@@ -258,13 +265,18 @@
       <button id="doseClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
-  <dialog id="contactDialog" aria-labelledby="contactTitle">
-    <h2 id="contactTitle">İletişim</h2>
-    <p class="hint">Sürüm <span id="contactVersion"></span> · Sorun ve önerilerinizi GitHub'da açabilirsiniz; yeni kayıt için GitHub hesabı gerekir.</p>
-    <div class="review-actions">
-      <a id="contactIssues" class="primary link-button" href="https://github.com/ozzkkk/ilachatirlatici/issues/new" target="_blank" rel="noopener">GitHub'da sorun bildir</a>
-      <a id="contactPrivacy" class="secondary link-button" href="./privacy.html" target="_blank" rel="noopener">Gizlilik politikası</a>
-      <button id="contactClose" type="button" class="secondary">Kapat</button>
+  <dialog id="contactDialog" class="page-dialog" aria-labelledby="contactTitle">
+    <header class="page-head">
+      <button id="contactClose" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="contactTitle">İletişim</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-mail"/></svg></span>
+    </header>
+    <div class="page-body">
+      <p class="hint page-hint">Sürüm <span id="contactVersion"></span> · Sorun ve önerilerinizi GitHub'da açabilirsiniz; yeni kayıt için GitHub hesabı gerekir.</p>
+      <div class="review-actions contact-actions">
+        <a id="contactIssues" class="primary link-button" href="https://github.com/ozzkkk/ilachatirlatici/issues/new" target="_blank" rel="noopener">GitHub'da sorun bildir</a>
+        <a id="contactPrivacy" class="secondary link-button" href="./privacy.html" target="_blank" rel="noopener">Gizlilik politikası</a>
+      </div>
     </div>
   </dialog>
   <!-- Tur 25: hatırlatıcılar ayrı bir menü sayfası (tam ekran, geri düğmeli). -->
@@ -370,75 +382,87 @@
       <button id="alarmClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
-  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
-    <h2 id="settingsTitle">Ayarlar</h2>
-    <div class="settings-grid">
-      <label>Tema<select id="settingTheme">
-        <option value="system">Sistem</option>
-        <option value="light">Açık</option>
-        <option value="dark">Koyu</option>
-      </select></label>
-      <label>Yazı boyutu<select id="settingTextScale">
-        <option value="0.9">Küçük</option>
-        <option value="1">Normal</option>
-        <option value="1.15">Büyük</option>
-        <option value="1.3">Çok büyük</option>
-      </select></label>
-      <label>Liste görünümü<select id="settingListView">
-        <option value="card">Kart (geniş)</option>
-        <option value="compact">Kompakt (halka)</option>
-      </select></label>
+  <!-- Tur 28: menüler modal pencere değil, arşiv görünümü gibi tam sayfa açılır;
+       üst çubuk (☰ · 🏠 · ad) görünür ve kullanılabilir kalır. -->
+  <dialog id="settingsDialog" class="page-dialog" aria-labelledby="settingsTitle">
+    <header class="page-head">
+      <button id="closeSettings" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="settingsTitle">Ayarlar</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-gear"/></svg></span>
+    </header>
+    <div class="page-body">
+      <div class="settings-grid">
+        <label>Tema<select id="settingTheme">
+          <option value="system">Sistem</option>
+          <option value="light">Açık</option>
+          <option value="dark">Koyu</option>
+        </select></label>
+        <label>Yazı boyutu<select id="settingTextScale">
+          <option value="0.9">Küçük</option>
+          <option value="1">Normal</option>
+          <option value="1.15">Büyük</option>
+          <option value="1.3">Çok büyük</option>
+        </select></label>
+        <label>Liste görünümü<select id="settingListView">
+          <option value="card">Kart (geniş)</option>
+          <option value="compact">Kompakt (halka)</option>
+        </select></label>
+      </div>
+      <hr class="menu-separator" role="separator">
+      <label class="switch-row"><input id="settingEnabled" type="checkbox"> Bildirimleri aç</label>
+      <div class="settings-grid">
+        <label>Kaç gün önce<input id="settingDays" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
+        <label>Hangi tarihe göre<select id="settingSource">
+          <option value="actual">Mevcut doz bitişi (hesaplanan)</option>
+          <option value="prescribed">Doz bitiş tarihi (reçete)</option>
+          <option value="both">İkisi de</option>
+        </select></label>
+      </div>
+      <label class="switch-row"><input id="settingSound" type="checkbox"> Bildirim sesi</label>
+      <label class="switch-row"><input id="settingVibrate" type="checkbox"> Titreşim</label>
+      <hr class="menu-separator" role="separator">
+      <label class="switch-row"><input id="settingLock" type="checkbox"> Uygulama kilidi (PIN)</label>
+      <div class="settings-grid">
+        <label>Kilit süresi (dakika)<input id="settingLockMinutes" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
+        <button id="changePin" type="button" class="secondary">PIN belirle / değiştir</button>
+      </div>
+      <div class="settings-grid">
+        <button id="setupBiometric" type="button" class="secondary">Parmak izi / yüz ile aç</button>
+        <button id="clearBiometric" type="button" class="secondary">Biyometriyi kaldır</button>
+      </div>
+      <p id="biometricState" class="hint"></p>
+      <label class="switch-row"><input id="settingWeekly" type="checkbox"> Pazartesi haftalık uyum özeti bildirimi</label>
+      <hr class="menu-separator" role="separator">
+      <p class="menu-section-title">Stok düşümü</p>
+      <div class="settings-grid">
+        <label>Ne zaman düşsün<select id="settingStockMode">
+          <option value="dose">Doz saatinde (hatırlatıcı)</option>
+          <option value="fixed">Belirli saat</option>
+        </select></label>
+        <label>Belirli saat<input id="settingStockTime" type="time" value="09:00"></label>
+      </div>
+      <p id="settingStockHint" class="hint">Doz saatinde: ilacın ilk hatırlatıcı saati kullanılır, hatırlatıcı yoksa yukarıdaki saat. Günlük doz günde bir kez, o saatte stoktan düşer.</p>
+      <p id="settingsSummary" class="hint"></p>
+      <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
     </div>
-    <hr class="menu-separator" role="separator">
-    <label class="switch-row"><input id="settingEnabled" type="checkbox"> Bildirimleri aç</label>
-    <div class="settings-grid">
-      <label>Kaç gün önce<input id="settingDays" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
-      <label>Hangi tarihe göre<select id="settingSource">
-        <option value="actual">Mevcut doz bitişi (hesaplanan)</option>
-        <option value="prescribed">Doz bitiş tarihi (reçete)</option>
-        <option value="both">İkisi de</option>
-      </select></label>
-    </div>
-    <label class="switch-row"><input id="settingSound" type="checkbox"> Bildirim sesi</label>
-    <label class="switch-row"><input id="settingVibrate" type="checkbox"> Titreşim</label>
-    <hr class="menu-separator" role="separator">
-    <label class="switch-row"><input id="settingLock" type="checkbox"> Uygulama kilidi (PIN)</label>
-    <div class="settings-grid">
-      <label>Kilit süresi (dakika)<input id="settingLockMinutes" type="number" min="0" max="60" step="1" inputmode="numeric"></label>
-      <button id="changePin" type="button" class="secondary">PIN belirle / değiştir</button>
-    </div>
-    <div class="settings-grid">
-      <button id="setupBiometric" type="button" class="secondary">Parmak izi / yüz ile aç</button>
-      <button id="clearBiometric" type="button" class="secondary">Biyometriyi kaldır</button>
-    </div>
-    <p id="biometricState" class="hint"></p>
-    <label class="switch-row"><input id="settingWeekly" type="checkbox"> Pazartesi haftalık uyum özeti bildirimi</label>
-    <hr class="menu-separator" role="separator">
-    <p class="menu-section-title">Stok düşümü</p>
-    <div class="settings-grid">
-      <label>Ne zaman düşsün<select id="settingStockMode">
-        <option value="dose">Doz saatinde (hatırlatıcı)</option>
-        <option value="fixed">Belirli saat</option>
-      </select></label>
-      <label>Belirli saat<input id="settingStockTime" type="time" value="09:00"></label>
-    </div>
-    <p id="settingStockHint" class="hint">Doz saatinde: ilacın ilk hatırlatıcı saati kullanılır, hatırlatıcı yoksa yukarıdaki saat. Günlük doz günde bir kez, o saatte stoktan düşer.</p>
-    <p id="settingsSummary" class="hint"></p>
-    <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
-    <div class="review-actions">
+    <footer class="page-foot">
       <button id="testNotification" type="button" class="secondary">Test bildirimi</button>
-      <button id="closeSettings" type="button" class="secondary">Kapat</button>
       <button id="applySettings" type="button" class="primary">Kaydet</button>
-    </div>
+    </footer>
   </dialog>
-  <dialog id="snapshotDialog" aria-labelledby="snapshotTitle">
-    <h2 id="snapshotTitle">Yedek geçmişi</h2>
-    <p class="hint">Liste her değiştiğinde bu cihazda son 10 kopya saklanır. Bir kopyayı geri yüklemek mevcut listeyi değiştirir.</p>
-    <div id="snapshotList" class="snapshot-list"></div>
-    <div class="review-actions">
-      <button id="clearSnapshots" type="button" class="secondary">Geçmişi temizle</button>
-      <button id="closeSnapshots" type="button" class="primary">Kapat</button>
+  <dialog id="snapshotDialog" class="page-dialog" aria-labelledby="snapshotTitle">
+    <header class="page-head">
+      <button id="closeSnapshots" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="snapshotTitle">Yedek geçmişi</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-clock"/></svg></span>
+    </header>
+    <div class="page-body">
+      <p class="hint page-hint">Liste her değiştiğinde bu cihazda son 10 kopya saklanır. Bir kopyayı geri yüklemek mevcut listeyi değiştirir.</p>
+      <div id="snapshotList" class="snapshot-list"></div>
     </div>
+    <footer class="page-foot">
+      <button id="clearSnapshots" type="button" class="secondary">Geçmişi temizle</button>
+    </footer>
   </dialog>
   <dialog id="notificationPermissionDialog" aria-labelledby="notificationPermissionTitle">
     <div class="notification-prompt">

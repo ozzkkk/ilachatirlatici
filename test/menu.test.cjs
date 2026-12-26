@@ -27,12 +27,13 @@ const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 // --- 1) Üst çubuk: ☰ + 🏠 (solda) · logo + ad (sağda) ------------------
 const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
 // Tur 26: düğmeler sola, logo + uygulama adı sağa yaslandı (Tur 22'nin tersi).
-check("üst çubukta düğmeler ve ad", headerIds, ["topbar-actions", "brand"]);
+check("üst çubukta düğmeler · ad · denge boşluğu", headerIds, ["topbar-actions", "brand", "topbar-spacer"]);
 check("arama satırı sırası", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
   ["search-wrap", "sort-control"]);
 check("arama satırında filtre çipi kalmadı", $("searchRow").querySelectorAll(".filter-chip").length, 0);
 check("arama satırı başında arama", [...$("searchRow").children].indexOf($("searchInput").closest("label")), 0);
-check("uygulama adı en sağda", doc.querySelector(".topbar").lastElementChild.classList.contains("brand"), true);
+check("uygulama adı ortada", [doc.querySelector(".topbar").children[1].classList.contains("brand"),
+  Boolean(doc.querySelector(".topbar .topbar-spacer"))], [true, true]);
 check("menü düğmesi solda", [Boolean(doc.querySelector(".topbar #openMenu")),
   $("openMenu").parentElement.className, doc.querySelector(".topbar").firstElementChild.contains($("openMenu")),
   doc.querySelectorAll("#searchRow #openMenu").length], [true, "topbar-actions", true, 0]);
