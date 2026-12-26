@@ -330,6 +330,24 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">P</span><h2>Üst çubuğun sağ ucunda saat</h2>
+      <small>uygulandı (2026.12.25.33) · canlı saat · ad hâlâ ortada · dar ekranda 13.5 px</small></div>
+    <p class="note">Üst çubukta adın olduğu bölümün en sağına, cihazın o anki saatini gösteren küçük bir saat eklendi
+      (<code>#topbarClock</code>, <code>HH:MM</code>).</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Yerleşim bozulmuyor:</b> saat <code>position:absolute</code> ile sağ üstte durur; akışta yer kaplamadığı
+        için <b>uygulama adı ortada kalır</b> (denge boşluğunun üstüne biner, düğmelerle çakışmaz).</li>
+      <li><b>Okunurluk:</b> <code>font-variant-numeric:tabular-nums</code> (rakamlar zıplamaz), 700 kalınlık, sağ
+        çubuğun gri tonu; koyu temada açık gri. Yazı boyutu ayarıyla birlikte ölçeklenir (15 px → dar ekranda 13.5 px).</li>
+      <li><b>Canlı:</b> saniyede bir kontrol edilir, metin yalnızca dakika değiştiğinde yazılır; sekmeden geri
+        dönüşte hemen tazelenir. <code>title</code> ve <code>aria-label</code>: “Saat 21:45” + uzun tarih.</li>
+      <li><b>Bilgi, hedef değil:</b> <code>pointer-events:none</code> — yanlışlıkla dokunulup bir şey açmaz.</li>
+    </ul>
+    <p class="note">Görsel kontrol: <a href="./home-preview.html"><code>design/home-preview.html</code></a> ve
+      <a href="./pages-preview.html"><code>design/pages-preview.html</code></a> üst çubuğu.</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">O</span><h2>Menüler tek biçimde tam sayfa · ad ortada</h2>
       <small>uygulandı (2026.12.25.32) · arşiv gibi açılış · ☰ ve 🏠 görünür · logo 26 px</small></div>
     <p class="note">Şikâyet: “Her menünün açılış ve çıkış şekli farklı.” Ayarlar, İletişim, Kullanım geçmişi ve Yedek geçmişi

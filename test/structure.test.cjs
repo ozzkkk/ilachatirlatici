@@ -444,8 +444,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   const tdoc = t26.document;
   const t$ = id => tdoc.getElementById(id);
   const topbar = tdoc.querySelector(".topbar");
-  check("üst çubuk sırası: düğmeler · ad · denge", [...topbar.children].map(node => node.id || node.className),
-    ["topbar-actions", "brand", "topbar-spacer"]);
+  check("üst çubuk sırası: düğmeler · ad · denge · saat", [...topbar.children].map(node => node.id || node.className),
+    ["topbar-actions", "brand", "topbar-spacer", "topbarClock"]);
   check("düğmeler üst çubuğun solunda", [topbar.firstElementChild.contains(t$("openMenu")),
     topbar.firstElementChild.contains(t$("homeButton"))], [true, true]);
   check("logo ve ad ortada", [topbar.children[1].classList.contains("brand"),
@@ -561,6 +561,32 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   await new Promise(resolve => setTimeout(resolve, 20));
   check("Tur 28 sonrası konsol hatası yok", t28.errors.length, 0);
   t28.close();
+
+  // ---- Tur 29: üst çubuğun sağ ucunda saat ------------------------------
+  check("saat kuralları", [/\.topbar-clock\{position:absolute/.test(css),
+    /right:calc\(var\(--safe-right\) \+ 12px\)/.test(css),
+    /font-variant-numeric:tabular-nums/.test(css),
+    /pointer-events:none/.test(css),
+    /:root\[data-theme="dark"\] \.topbar-clock\{/.test(css)], [true, true, true, true, true]);
+  check("saat dikeyde ortalanır", /top:calc\(\(var\(--topbar-h\) \+ var\(--safe-top, 0px\)\) \/ 2\)/.test(css), true);
+  check("saat yazı boyutuyla ölçeklenir", /\.topbar-clock\{[^}]*font-size:calc\(15px \* var\(--text-scale\)\)/.test(css), true);
+  check("saat kodu", [/function syncTopbarClock\(/.test(appJs), /function topbarClockText\(/.test(appJs),
+    /window\.setInterval\(syncTopbarClock, 1000\)/.test(appJs),
+    /syncTopbarClock\(\);reconcileStock\(\)/.test(appJs)], [true, true, true, true]);
+
+  const t29 = createApp({ when: [2026, 12, 24, 9, 5], records: [medicine()], stub: window => { window.console.warn = () => {}; } });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  const c29 = t29.document.getElementById("topbarClock");
+  check("saat açılışta yazılır", c29.textContent, "09:05");
+  check("saat başlığı tarih taşır", c29.title, "24 Aralık 2026 Perşembe");
+  check("saat sayfa açıkken de görünür", (() => {
+    t29.document.getElementById("openMenu").click();
+    t29.document.getElementById("openSettings").click();
+    return [t29.document.getElementById("settingsDialog").open, c29.isConnected,
+      t29.document.querySelector(".topbar").contains(c29)];
+  })(), [true, true, true]);
+  check("Tur 29 sonrası konsol hatası yok", t29.errors.length, 0);
+  t29.close();
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");

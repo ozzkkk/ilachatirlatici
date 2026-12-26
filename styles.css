@@ -229,6 +229,15 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 .topbar .brand strong{flex:0 1 auto;min-width:0}
 .topbar .brand-logo{width:26px;height:26px;border-radius:7px}
 .topbar-spacer{flex:0 0 auto;width:calc(var(--topbar-btn) * 2 + var(--topbar-btn-gap))}
+/* Tur 29: en sağda saat. Mutlak konumda durduğu için akışı ve adın ortalamasını
+   etkilemez; dar ekranda da sağ üstte kalır. Dikey orta, güvenli alan (çentik)
+   payı hesaba katılarak bulunur: (üst çubuk yüksekliği + --safe-top) / 2. */
+.topbar-clock{position:absolute;right:calc(var(--safe-right) + 12px);
+  top:calc((var(--topbar-h) + var(--safe-top, 0px)) / 2);transform:translateY(-50%);
+  color:#5b646d;font-size:calc(15px * var(--text-scale));font-weight:700;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none}
+:root[data-theme="dark"] .topbar-clock{color:#a8b3bd}
+@media(max-width:560px){.topbar-clock{right:calc(var(--safe-right) + 9px);font-size:calc(13.5px * var(--text-scale))}}
 .brand-logo{flex:0 0 auto;border-radius:8px;display:block;width:34px;height:34px}
 .app-version{flex:0 0 auto;color:#7b838a;font-size:calc(11px * var(--text-scale));font-variant-numeric:tabular-nums}
 

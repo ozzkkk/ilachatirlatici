@@ -27,7 +27,7 @@ const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 // --- 1) Üst çubuk: ☰ + 🏠 (solda) · logo + ad (sağda) ------------------
 const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
 // Tur 26: düğmeler sola, logo + uygulama adı sağa yaslandı (Tur 22'nin tersi).
-check("üst çubukta düğmeler · ad · denge boşluğu", headerIds, ["topbar-actions", "brand", "topbar-spacer"]);
+check("üst çubukta düğmeler · ad · denge · saat", headerIds, ["topbar-actions", "brand", "topbar-spacer", "topbarClock"]);
 check("arama satırı sırası", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
   ["search-wrap", "sort-control"]);
 check("arama satırında filtre çipi kalmadı", $("searchRow").querySelectorAll(".filter-chip").length, 0);
@@ -40,6 +40,11 @@ check("menü düğmesi solda", [Boolean(doc.querySelector(".topbar #openMenu")),
 check("üst çubuk düğme sırası", [...$("openMenu").parentElement.children].map(node => node.id), ["openMenu", "homeButton"]);
 check("ana ekran düğmesi menünün sağında", [$("homeButton").previousElementSibling.id, $("homeButton").getAttribute("aria-label")], ["openMenu", "Ana ekran — aramayı sıfırla"]);
 check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
+// Tur 29: üst çubuğun en sağında saat.
+check("saat en sağda", [doc.querySelector(".topbar").lastElementChild.id,
+  $("topbarClock").classList.contains("topbar-clock")], ["topbarClock", true]);
+check("saat biçimi", [$("topbarClock").textContent, /^\d{2}:\d{2}$/.test($("topbarClock").textContent)], ["12:00", true]);
+check("saat erişilebilir", [$("topbarClock").getAttribute("role"), $("topbarClock").getAttribute("aria-label")], ["timer", "Saat 12:00"]);
 
 // --- 1b) Ana ekran düğmesi: arama, sıralama ve arşiv sıfırlanır ---------
 $("searchInput").value = "majezik";
