@@ -1,6 +1,6 @@
 {
   "name": "ilac-takip",
-  "version": "2026.12.25.34",
+  "version": "2026.12.25.35",
   "private": true,
   "description": "İlaç Takip PWA + Capacitor Android kabuğu",
   "scripts": {
@@ -11,7 +11,7 @@
     "android:build": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
     "icons": "python3 tools/make-icons.py",
-    "test": "node test/stock.test.cjs && node test/device.test.cjs && node test/native.test.cjs && node test/settings.test.cjs && node test/reminder.test.cjs && node test/alarm-native.test.cjs && node test/menu.test.cjs && node test/history.test.cjs && node test/theme.test.cjs && node test/structure.test.cjs && node test/store.test.cjs && node test/backup-file.test.cjs"
+    "test": "node test/stock.test.cjs && node test/device.test.cjs && node test/native.test.cjs && node test/settings.test.cjs && node test/reminder.test.cjs && node test/alarm-native.test.cjs && node test/menu.test.cjs && node test/history.test.cjs && node test/theme.test.cjs && node test/structure.test.cjs && node test/store.test.cjs && node test/backup-file.test.cjs && node test/alarm-permission.test.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

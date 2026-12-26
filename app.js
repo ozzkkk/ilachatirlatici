@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.34";
+const APP_BUILD = "2026.12.25.35";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1629,6 +1629,8 @@ function fullScreenAlarmPlugin() {
   return plugin && typeof plugin.schedule === "function" ? plugin : null;
 }
 let fullAlarmSyncAt = 0, fullAlarmSyncRunning = false;
+// Tur 31: son planlamanın tam zamanlı olup olmadığı (izin yoksa false).
+let fullAlarmExact = null;
 async function syncFullScreenAlarms(force = false) {
   const plugin = fullScreenAlarmPlugin();
   if (!plugin) return 0;
@@ -1651,6 +1653,9 @@ async function syncFullScreenAlarms(force = false) {
     if (!alarms.length) { fullAlarmSyncAt = Date.now(); return 0; }
     const result = await plugin.schedule({alarms});
     fullAlarmSyncAt = Date.now();
+    // exact=false: "Alarmlar ve hatırlatıcılar" izni yok — alarm yaklaşık kuruldu.
+    if (result && typeof result.exact === "boolean") fullAlarmExact = result.exact;
+    if (fullAlarmExact === false) renderAlarmPermCard();
     return result && Number.isFinite(Number(result.count)) ? Number(result.count) : alarms.length;
   } catch (error) {
     console.warn("Tam ekran alarmlar planlanamadı:", error);
@@ -1699,15 +1704,129 @@ async function consumeNativeAlarmActions() {
     consumingAlarmActions = false;
   }
 }
+/* ---- Tur 31: uygulama kapalıyken alarmın çalması ------------------------ */
+// Android 12+ arka planda ön plan servisi başlatmayı, 13+ "tam zamanlı alarm"ı
+// kısıtlar. İzin verilmezse alarm yaklaşık kurulur: uygulama kapalıyken gecikir
+// veya hiç çalmaz. Bu bölüm durumu gösterir, izin ekranını açar ve 5 saniyelik
+// deneme alarmı kurar (kullanıcı uygulamayı kapatıp test edebilsin).
+let alarmPermStatus = null;
+const ALARM_PERM_ROWS = [
+  { id: "alarmPermExact", key: "exact", label: "Tam zamanlı alarm" },
+  { id: "alarmPermFull", key: "fullScreen", label: "Kilit ekranında pencere" },
+  { id: "alarmPermBattery", key: "battery", label: "Pil kısıtlaması yok" },
+  { id: "alarmPermNotify", key: "notifications", label: "Bildirimler" }
+];
+function alarmPermMissing() {
+  if (!alarmPermStatus) return null;
+  return ALARM_PERM_ROWS.find(row => alarmPermStatus[row.key] === false) || null;
+}
+function renderAlarmPermCard() {
+  const card = $("alarmPermCard");
+  if (!card) return;
+  const plugin = fullScreenAlarmPlugin();
+  // Tarayıcıda tam ekran alarm yok: kart yalnız APK'da gösterilir.
+  if (!plugin || !alarmPermStatus) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  let allOn = true;
+  for (const row of ALARM_PERM_ROWS) {
+    const item = $(row.id);
+    if (!item) continue;
+    const value = alarmPermStatus[row.key];
+    const state = value === true ? "on" : value === false ? "off" : "unknown";
+    if (!value) allOn = false;
+    item.dataset.state = state;
+    const badge = item.querySelector(".alarm-perm-badge");
+    if (badge) badge.textContent = state === "on" ? "Açık" : state === "off" ? "Kapalı" : "Bilinmiyor";
+  }
+  const grant = $("alarmPermGrant");
+  const missing = alarmPermMissing();
+  if (grant) {
+    grant.disabled = !missing;
+    grant.textContent = missing ? missing.label + " iznini aç" : "İzinler tamam";
+    grant.classList.toggle("alarm-perm-ok", !missing);
+  }
+  const hint = $("alarmPermHint");
+  if (hint) {
+    hint.textContent = allOn
+      ? "İzinler tamam: alarm uygulama kapalıyken de çalar. Yine de emin olmak için sınamak ister misiniz?"
+      : "Android, arka planda çalışan uygulamalara alarm kurmayı kısıtlar. Kırmızı satırlar kapalıysa alarm gecikir veya hiç çalmaz.";
+  }
+}
+async function refreshAlarmPermStatus(options = {}) {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.status !== "function") { renderAlarmPermCard(); return null; }
+  try {
+    const result = await plugin.status();
+    alarmPermStatus = {
+      exact: Boolean(result && result.exact),
+      fullScreen: result && typeof result.fullScreen === "boolean" ? result.fullScreen : null,
+      battery: result && typeof result.battery === "boolean" ? result.battery : null,
+      notifications: result && typeof result.notifications === "boolean" ? result.notifications : null
+    };
+    // İzin yeni verildiyse alarmları hemen tam zamanlı kur.
+    if (options.reschedule && alarmPermStatus.exact && fullAlarmExact === false) syncFullScreenAlarms(true);
+    renderAlarmPermCard();
+    return alarmPermStatus;
+  } catch (error) {
+    console.warn("Alarm izin durumu okunamadı:", error);
+    renderAlarmPermCard();
+    return null;
+  }
+}
+// Sıradaki eksik izin ekranını açar (tam zamanlı alarm → tam ekran → pil → bildirim).
+async function openAlarmPermission() {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin) {
+    $("status").textContent = "Tam ekran alarm yalnız APK'da çalışır; tarayıcıda bildirim kullanılır.";
+    return;
+  }
+  const missing = alarmPermMissing();
+  const method = !missing ? null
+    : missing.key === "exact" ? "requestExact"
+    : missing.key === "fullScreen" ? "requestFullScreen"
+    : missing.key === "battery" ? "requestBattery" : "requestNotifications";
+  if (!method || typeof plugin[method] !== "function") {
+    $("status").textContent = "Açılacak izin ekranı kalmadı.";
+    return;
+  }
+  try {
+    await plugin[method]();
+    $("status").textContent = missing.label + " izni için ayarlar açıldı. Açtıktan sonra geri dönün; durum kendiliğinden yenilenir.";
+  } catch (error) {
+    $("status").textContent = "İzin ekranı açılamadı: " + (error.message || error);
+  }
+}
+// 5 saniye sonra çalan deneme alarmı: kullanıcı uygulamayı kapatıp bekler.
+async function testFullScreenAlarm() {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.test !== "function") {
+    $("status").textContent = "Deneme alarmı yalnız APK'da çalışır.";
+    return;
+  }
+  try {
+    const result = await plugin.test();
+    const exact = result && result.exact;
+    $("status").textContent = "Deneme alarmı 5 saniye sonra çalacak. Uygulamayı kapatıp bekleyin."
+      + (exact === false ? " Uyarı: tam zamanlı alarm izni kapalı, alarm gecikebilir." : "");
+    if (exact === false) {
+      $("status").textContent += " (Ayarlar → Alarmlar ve hatırlatıcılar)";
+    }
+  } catch (error) {
+    $("status").textContent = "Deneme alarmı kurulamadı: " + (error.message || error);
+  }
+}
 function openRemindersDialog() {
   hideAddMenu();
   renderReminderList();
   openPageDialog($("reminderDialog"));
+  refreshAlarmPermStatus();
 }
 $("openReminders").addEventListener("click", openRemindersDialog);
 $("addReminder").addEventListener("click", openRemindersDialog);
 $("closeReminders").addEventListener("click", () => $("reminderDialog").close());
 $("newReminder").addEventListener("click", () => openReminderForm());
+$("alarmPermGrant").addEventListener("click", openAlarmPermission);
+$("alarmPermTest").addEventListener("click", testFullScreenAlarm);
 $("cancelReminder").addEventListener("click", () => { $("reminderFormDialog").close(); $("reminderForm").reset(); });
 $("reminderFormDialog").addEventListener("click", event => {
   if (event.target === $("reminderFormDialog")) $("reminderFormDialog").close();
@@ -4066,6 +4185,7 @@ reminders = readReminders();
 applyVersionLabels();
 renderReminderBanner();
 bindReminderNotificationAction();
+refreshAlarmPermStatus();
 consumeNativeAlarmActions().then(() => syncFullScreenAlarms(true));
 checkAppBuildNotice();
 reconcileStock();
@@ -4097,7 +4217,7 @@ try {
     setTimeout(openHistory, 0);
   }
 } catch (error) { console.warn("Geçmiş bağlantısı açılamadı:", error); }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopbarClock();reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopbarClock();reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();refreshAlarmPermStatus({reschedule:true});consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);

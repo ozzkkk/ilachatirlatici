@@ -21,10 +21,28 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra("snooze", intent.getIntExtra("snooze", 0))
             putExtra("doneLabel", intent.getStringExtra("doneLabel") ?: "Tamam")
         }
-        try {
+        // Android 12+ arka planda ön plan servisi başlatmayı kısıtlar. Tam zamanlı alarm
+        // bu kısıtlamadan muaftır; yine de başlatma reddedilirse alarmın sessiz kalmaması
+        // için aynı bildirim doğrudan gösterilir (yüksek öncelik + tam ekran niyeti).
+        val started = try {
             ContextCompat.startForegroundService(context, serviceIntent)
+            true
         } catch (error: Exception) {
-            Log.w(TAG, "Alarm servisi başlatılamadı", error)
+            Log.w(TAG, "Alarm servisi başlatılamadı, bildirimle devam ediliyor", error)
+            false
+        }
+        if (!started) {
+            AlarmNotifier.post(
+                context,
+                intent.getStringExtra("id") ?: "",
+                intent.getLongExtra("at", System.currentTimeMillis()),
+                intent.getStringExtra("title") ?: "İlaç zamanı",
+                intent.getStringExtra("body") ?: "",
+                intent.getBooleanExtra("sound", true),
+                intent.getBooleanExtra("vibrate", true),
+                intent.getIntExtra("snooze", 0),
+                intent.getStringExtra("doneLabel") ?: "Tamam"
+            )
         }
     }
 
