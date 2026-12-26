@@ -256,6 +256,48 @@ function capacitorStub(buffer) {
   check("bildirim zamanı 15:00", alarmNotification?.schedule?.at?.getHours?.(), 15);
   app.close();
 
+  // --- 9) Tur 26: "Bugün" kartı ------------------------------------------
+  // İki ilaç: 09:00 dozu alındı, 18:00 dozu bekliyor, 21:00 dozu atlandı.
+  app = createApp({
+    when: NOW,
+    records: [medicine({ id: "m1", name: "Parol 500 mg" }), medicine({ id: "m2", name: "Majezik 100 mg" }), medicine({ id: "m3", name: "Eski İlaç" })],
+    storage: {
+      [REMINDER_STORE]: [
+        reminder({ id: "r1", time: "09:00" }),
+        reminder({ id: "r2", medicineId: "m2", time: "18:00" }),
+        reminder({ id: "r3", medicineId: "m3", time: "21:00" })
+      ],
+      [REMINDER_LOG_STORE]: {
+        "r1|2026-12-24T09:00": { state: "taken", due: "2026-12-24T09:00", at: FIXED },
+        "r3|2026-12-24T21:00": { state: "skipped", due: "2026-12-24T21:00", at: FIXED }
+      }
+    },
+    stub: window => { window.console.warn = () => {}; }
+  });
+  await tick();
+  const tdoc = app.document;
+  const t$ = id => tdoc.getElementById(id);
+  check("bugün kartı görünür", t$("todaySummary").classList.contains("hidden"), false);
+  check("sıradaki doz saati ve ilacı",
+    [t$("todayNextLabel").textContent, t$("todayNextTime").textContent, t$("todayNextName").textContent],
+    ["Sıradaki ilaç", "18:00", "Majezik 100 mg"]);
+  check("sayaçlar: 1 alındı · 1 bekliyor · 1 alınmadı",
+    [t$("todayTaken").textContent, t$("todayWaiting").textContent, t$("todayMissed").textContent], ["1", "1", "1"]);
+  // Bekleyen doz "Aldım" işaretlenince sayaçlar anında güncellenir.
+  app.window.localStorage.setItem(REMINDER_LOG_STORE, JSON.stringify({
+    "r1|2026-12-24T09:00": { state: "taken", due: "2026-12-24T09:00", at: FIXED },
+    "r2|2026-12-24T18:00": { state: "taken", due: "2026-12-24T18:00", at: FIXED },
+    "r3|2026-12-24T21:00": { state: "skipped", due: "2026-12-24T21:00", at: FIXED }
+  }));
+  await ring(app);
+  check("tüm dozlar bitince büyük alan Tamam yazar",
+    [t$("todayNextLabel").textContent, t$("todayNextTime").textContent, t$("todayNextName").textContent],
+    ["Bugünlük", "Tamam", ""]);
+  check("sayaçlar: 2 alındı · 0 bekliyor · 1 alınmadı",
+    [t$("todayTaken").textContent, t$("todayWaiting").textContent, t$("todayMissed").textContent], ["2", "0", "1"]);
+  check("bugün kartı konsolu temiz", app.errors.length, 0);
+  app.close();
+
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
   process.exit(failed ? 1 : 0);

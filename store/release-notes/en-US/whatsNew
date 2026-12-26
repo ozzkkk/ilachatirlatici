@@ -1,3 +1,3 @@
-• Reminders are now a separate menu page: full screen, “‹ Back” on the left, reminder count in the title
-• Sticky “＋ New reminder” at the bottom; Kapat/Aç · Düzenle · Sil in one row per card
-• Fix: the app no longer starts with the reminders page open and Back now closes it
+• Header buttons moved to the left; logo and app name now sit on the right
+• The "All · Urgent · Soon · Expired" filter row has been removed
+• New "Today" card: next medicine time plus Taken · Waiting · Missed counters

@@ -24,33 +24,30 @@ const hidden = id => $(id).classList.contains("hidden");
 const click = el => el.dispatchEvent(new app.window.MouseEvent("click", { bubbles: true, cancelable: true }));
 const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 
-// --- 1) Üst çubuk: ad (en solda) · arama · sıralama ---------------------
+// --- 1) Üst çubuk: ☰ + 🏠 (solda) · logo + ad (sağda) ------------------
 const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
-// Tur 22: üst çubukta ad + sağda ☰/🏠; çipler satırında yalnızca filtre, arama, sıralama.
-check("üst çubukta ad ve düğmeler", headerIds, ["brand", "topbar-actions"]);
-check("çipler satırı sırası", [...$("chipsRow").children].map(node => node.id || node.className),
-  ["filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
-check("arama ve sıralama çiplerin sağında", [...$("chipsRow").children].indexOf($("searchInput").closest("label")),
-  [...$("chipsRow").children].length - 2);
-check("çipler satırında üç filtre öğesi birlikte", $("chipsRow").querySelectorAll(".filter-chip").length, 4);
-check("uygulama adı en solda", doc.querySelector(".topbar").firstElementChild.classList.contains("brand"), true);
-check("menü düğmesi üst çubukta", [Boolean(doc.querySelector(".topbar #openMenu")),
-  $("openMenu").parentElement.className, doc.querySelectorAll("#chipsRow #openMenu").length], [true, "topbar-actions", 0]);
+// Tur 26: düğmeler sola, logo + uygulama adı sağa yaslandı (Tur 22'nin tersi).
+check("üst çubukta düğmeler ve ad", headerIds, ["topbar-actions", "brand"]);
+check("arama satırı sırası", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
+  ["search-wrap", "sort-control"]);
+check("arama satırında filtre çipi kalmadı", $("searchRow").querySelectorAll(".filter-chip").length, 0);
+check("arama satırı başında arama", [...$("searchRow").children].indexOf($("searchInput").closest("label")), 0);
+check("uygulama adı en sağda", doc.querySelector(".topbar").lastElementChild.classList.contains("brand"), true);
+check("menü düğmesi solda", [Boolean(doc.querySelector(".topbar #openMenu")),
+  $("openMenu").parentElement.className, doc.querySelector(".topbar").firstElementChild.contains($("openMenu")),
+  doc.querySelectorAll("#searchRow #openMenu").length], [true, "topbar-actions", true, 0]);
 check("üst çubuk düğme sırası", [...$("openMenu").parentElement.children].map(node => node.id), ["openMenu", "homeButton"]);
-check("ana ekran düğmesi menünün sağında", [$("homeButton").previousElementSibling.id, $("homeButton").getAttribute("aria-label")], ["openMenu", "Ana ekran — filtreleri sıfırla"]);
+check("ana ekran düğmesi menünün sağında", [$("homeButton").previousElementSibling.id, $("homeButton").getAttribute("aria-label")], ["openMenu", "Ana ekran — aramayı sıfırla"]);
 check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
 
-// --- 1b) Ana ekran düğmesi: arama, filtre, sıralama ve arşiv sıfırlanır --
+// --- 1b) Ana ekran düğmesi: arama, sıralama ve arşiv sıfırlanır ---------
 $("searchInput").value = "majezik";
 $("searchInput").dispatchEvent(new app.window.Event("input", { bubbles: true }));
 check("arama daralttı", doc.querySelectorAll("#medicineList .medicine-row").length, 1);
-click([...doc.querySelectorAll("#filterChips .filter-chip")].find(chip => chip.dataset.filter === "urgent"));
-check("filtre çipi seçildi", $("filterChips").querySelector(".filter-chip.active").dataset.filter, "urgent");
 $("sortMedicines").value = "prescriptionDate";
 $("sortMedicines").dispatchEvent(new app.window.Event("change", { bubbles: true }));
 click($("homeButton"));
 check("ana ekran: arama temizlendi", $("searchInput").value, "");
-check("ana ekran: filtre Tümü", $("filterChips").querySelector(".filter-chip.active").dataset.filter, "all");
 check("ana ekran: sıralama varsayılan", $("sortMedicines").value, "actualEnd");
 check("ana ekran: tüm ilaçlar listelendi", doc.querySelectorAll("#medicineList .medicine-row").length, 2);
 check("ana ekran: durum bilgisi", /Ana ekran/.test(text("status")), true);
@@ -58,9 +55,9 @@ check("logo ve uygulama adı", [Boolean(doc.querySelector(".brand .brand-logo"))
 const version = (doc.querySelector('link[rel="manifest"]').getAttribute("href").match(/[?&]v=([^&]+)/) || [])[1];
 check("üst çubukta sürüm numarası yok", $("appVersion"), null);
 check("arama ve sıralama üst çubuktan kalktı", [Boolean(doc.querySelector(".topbar #searchInput")), Boolean(doc.querySelector(".topbar #sortMedicines"))], [false, false]);
-check("arama ve sıralama çipler satırında", [Boolean(doc.querySelector("#chipsRow #searchInput")), Boolean(doc.querySelector("#chipsRow #sortMedicines"))], [true, true]);
-check("arama sıralamanın solunda", [...$("chipsRow").children].indexOf($("searchInput").closest(".chips-search"))
-  < [...$("chipsRow").children].indexOf($("sortMedicines").closest(".chips-sort")), true);
+check("arama ve sıralama arama satırında", [Boolean(doc.querySelector("#searchRow #searchInput")), Boolean(doc.querySelector("#searchRow #sortMedicines"))], [true, true]);
+check("arama sıralamanın solunda", [...$("searchRow").children].indexOf($("searchInput").closest(".search-wrap"))
+  < [...$("searchRow").children].indexOf($("sortMedicines").closest(".sort-control")), true);
 check("eski üst satır düğmeleri kalktı", [doc.querySelector(".toolbar"), $("archiveAction")], [null, null]);
 
 // --- 2) Menü çekmecesi --------------------------------------------------
@@ -250,10 +247,10 @@ const sortBar = $("sortBar");
 check("sırala alanı üst çubuğun altında", Boolean(sortBar) && sortBar === doc.querySelector("main > section#sortBar"), true);
 // Tur 7: tik satırı uyarı bandının değil, ilaç satırlarının hemen üstünde durur.
 check("tik satırı ilaç listesinin hemen üstünde", sortBar.nextElementSibling.id, "medicineList");
-check("özet · çipler · uyarı · durum · inceleme tik satırından önce",
+check("bugün kartı · arama · uyarı · durum · inceleme tik satırından önce",
   [...doc.querySelector("main").children].map(node => node.id)
-    .filter(id => ["todaySummary", "chipsRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"].includes(id)),
-  ["todaySummary", "chipsRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"]);
+    .filter(id => ["todaySummary", "searchRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"].includes(id)),
+  ["todaySummary", "searchRow", "medicineAlerts", "status", "review", "sortBar", "medicineList"]);
 check("\u201cİlaç Listesi\u201d başlığı kaldırıldı", sortBar.querySelector("h1"), null);
 const hiddenTitle = doc.querySelector("main > h1");
 check("ekran okuyucu için gizli başlık var",
@@ -264,9 +261,9 @@ check("çubuk sırası: tik · seçim işlemleri", [...sortBar.children].map(nod
   ["select-all-wrap", "selection-bar hidden"]);
 check("tümünü seç en solda", sortBar.firstElementChild.classList.contains("select-all-wrap"), true);
 check("seçim işlemleri tikin sağında", [...sortBar.children].indexOf($("selectionBar")), 1);
-check("arama ve sıralama sağa yaslı", /\.chips-row \.chips-search\{[^}]*margin:0 0 0 auto/.test(rowCss) && /\.chips-row \.chips-sort\{[^}]*margin:0;/.test(rowCss), true);
-check("çipler satırı kaydırınca taşmaz", /\.chips-row\{[^}]*flex-wrap:wrap/.test(rowCss), true);
-check("çipler satırı menü düğmesiyle hizalı", /\.chips-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
+check("arama satırında arama esner, sıralama sabit", /\.search-row \.search-wrap\{[^}]*flex:1 1 140px/.test(rowCss) && /\.search-row \.sort-control\{[^}]*margin:0;/.test(rowCss), true);
+check("arama satırı kaydırınca taşmaz", /\.search-row\{[^}]*flex-wrap:wrap/.test(rowCss), true);
+check("arama satırı menü düğmesiyle hizalı", /\.search-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
 // Tur 19: kutu, kart içindeki tiklerle aynı sütuna oturur (liste 12px + kart 18px = 30px).
 check("tümünü seç satır hizasında (12px + 19px iç boşluk)", /\.sort-bar\{[^}]*padding:6px 12px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);
@@ -284,22 +281,16 @@ sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sıralama seçimi korunuyor", $("sortMedicines").value, "prescribedEndDate");
 // Tur 9: seçim cihazda saklanır, yeniden açılışta geri gelir.
 check("sıralama tercihi saklandı", app.window.localStorage.getItem("ilac-takip-sort-v1"), "prescribedEndDate");
-doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').click();
-check("filtre tercihi saklandı", app.window.localStorage.getItem("ilac-takip-filter-v1"), "urgent");
-check("etkin çip acil", [doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').classList.contains("active"),
-  doc.querySelector('#filterChips .filter-chip[data-filter="all"]').getAttribute("aria-pressed")], [true, "false"]);
+// Tur 26: filtre kaldırıldı — tercih deposu da artık yazılmıyor.
+check("filtre tercihi artık saklanmıyor", app.window.localStorage.getItem("ilac-takip-filter-v1"), null);
 const restoredPrefs = createApp({
   when: [2026, 12, 24, 12, 0],
   records: [medicine(), medicine({ id: "m2", name: "Majezik 100 mg", stock: 3, dailyUse: 1 })],
-  storage: {"ilac-takip-sort-v1": "prescribedEndDate", "ilac-takip-filter-v1": "urgent"}
+  storage: {"ilac-takip-sort-v1": "prescribedEndDate"}
 });
 check("yeniden açılışta sıralama korunur", restoredPrefs.document.getElementById("sortMedicines").value, "prescribedEndDate");
-check("yeniden açılışta filtre korunur",
-  [restoredPrefs.document.querySelector('#filterChips .filter-chip[data-filter="urgent"]').classList.contains("active"),
-   restoredPrefs.document.querySelector('#filterChips .filter-chip[data-filter="urgent"]').getAttribute("aria-pressed")], [true, "true"]);
+check("yeniden açılışta filtre satırı yok", restoredPrefs.document.querySelector(".filter-chip"), null);
 restoredPrefs.close();
-// Filtreyi eski hâline getir (sonraki kontroller "Tümü" varsayımıyla çalışır).
-doc.querySelector('#filterChips .filter-chip[data-filter="all"]').click();
 sortSelect.value = "";
 sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 sortSelect.value = "";
@@ -390,14 +381,14 @@ check("konsol hatası yok", app.errors.length, 0);
   const emptyApp = createApp({ when: [2026, 12, 25, 9, 30], records: [] });
   const eDoc = emptyApp.document;
   const e$ = id => eDoc.getElementById(id);
-  check("boş listede filtre satırı gizli", e$("chipsRow").classList.contains("hidden"), true);
+  check("boş listede arama satırı gizli", e$("searchRow").classList.contains("hidden"), true);
   check("boş listede tümünü seç çubuğu gizli", e$("sortBar").classList.contains("hidden"), true);
   check("boş liste mesajı yalnızca kart içinde", [eDoc.querySelector(".status").textContent.trim(),
     eDoc.querySelector(".empty-title").textContent], ["", "Henüz ilaç kaydı yok."]);
   check("boş listede ilk ilaç düğmesi", eDoc.querySelector(".empty-add").textContent, "İlk ilacını ekle");
-  check("☰ ve 🏠 üst çubukta, çipler satırında değil",
+  check("☰ ve 🏠 üst çubukta, arama satırında değil",
     [Boolean(eDoc.querySelector(".topbar .topbar-actions #openMenu")),
-     Boolean(eDoc.querySelector("#chipsRow #openMenu"))], [true, false]);
+     Boolean(eDoc.querySelector("#searchRow #openMenu"))], [true, false]);
   check("boş listenin konsolu temiz", emptyApp.errors.length, 0);
   emptyApp.close();
 

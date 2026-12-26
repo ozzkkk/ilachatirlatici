@@ -129,7 +129,7 @@ check("yedekte doz notu", backup.doseNotes["r1|2026-12-23T08:00"].reason, "yanet
 check("yedekte tercihler", [backup.preferences.theme, backup.preferences.daysBefore], ["dark", 5]);
 check("yedekte kilit sırrı yok", ["lockPin" in backup.preferences, "bioId" in backup.preferences,
   "lockEnabled" in backup.preferences, "lockMinutes" in backup.preferences], [false, false, false, false]);
-check("yedekte sıralama/filtre tercihi", backup.view, {sortKey: "actualEnd", statusFilter: "all"});
+check("yedekte sıralama tercihi", backup.view, {sortKey: "actualEnd"});
 check("yedek durum metni", /hatırlatıcı, 2 doz kaydı, 1 not/.test(app.statusText()), true);
 check("yedek metni fotoğraftan söz etmez", /Fotoğraf/.test(app.statusText()), false);
 app.close();

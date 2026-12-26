@@ -1,3 +1,3 @@
-• Hatırlatıcılar artık ayrı bir menü sayfası: tam ekran, solda “‹ Geri”, başlıkta hatırlatıcı sayacı
-• Altta sabit “＋ Yeni hatırlatıcı”; kartlarda Kapat/Aç · Düzenle · Sil tek sırada
-• Hata düzeltmesi: uygulama hatırlatıcı sayfası açık başlamıyor, Geri düğmesi kapatıyor
+• Üst çubukta düğmeler sola, logo ve uygulama adı sağa taşındı
+• “Tümü · Acil · Yakın · Süresi geçen” filtre satırı kaldırıldı
+• Yerine “Bugün” kartı: sıradaki ilaç saati ve Alındı · Bekliyor · Alınmadı sayaçları
