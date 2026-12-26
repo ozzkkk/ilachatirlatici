@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tur 26 · düğmeler solda, ad sağda · “Bugün” kartı · filtre çipleri kaldırıldı</title>
+<!-- Gerçek uygulama stilleri: paneller index.html'in üst bölgesini birebir kullanır. -->
+<link rel="stylesheet" href="../styles.css?v=preview26">
+<style>
+  body{background:#eef1f4;padding:18px;margin:0}
+  .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;max-width:1180px;margin:0 auto}
+  .pane{width:340px;background:#f5f6f8;border:1px solid #d5dae0;border-radius:16px;overflow:hidden;
+    box-shadow:0 6px 20px #0b1c2414}
+  .pane.dark{background:#12161a;border-color:#2c333b}
+  .pane-cap{font:600 12px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+    color:#5b646d;padding:9px 13px;background:#fff;border-bottom:1px solid #e3e7ea}
+  .pane.dark .pane-cap{background:#1b2027;color:#a8b3bd;border-bottom-color:#2c333b}
+  .pane iframe{display:block;width:100%;height:470px;border:0;background:transparent}
+  .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
+    background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
+  .notes h1{font-size:17px;margin:0 0 10px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{margin-bottom:9px}
+  .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .sticky-note{margin-top:12px;padding:10px 12px;border-left:3px solid #176b52;background:#eef7f2;border-radius:8px;font-size:13px}
+  .solo body{background:transparent;padding:0}
+  .solo .wrap{display:block;max-width:none}
+  .solo .notes,.solo .pane-cap{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="pane">
+    <div class="pane-cap">Açık tema · 3 dozdan 1’i alındı</div>
+    <iframe title="Açık tema" src="./home-preview.html?theme=light&solo=1&state=list"></iframe>
+  </div>
+  <div class="pane dark">
+    <div class="pane-cap">Koyu tema · aynı kart</div>
+    <iframe title="Koyu tema" src="./home-preview.html?theme=dark&solo=1&state=list"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-cap">Bugünlük tamam</div>
+    <iframe title="Bugünlük tamam" src="./home-preview.html?theme=light&solo=1&state=done"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-cap">Doz yoksa kart gizli</div>
+    <iframe title="Doz yok" src="./home-preview.html?theme=light&solo=1&state=nocard"></iframe>
+  </div>
+  <div class="notes">
+    <h1>Tur 26 — ne değişti?</h1>
+    <ol>
+      <li><b>Düğmeler sola, ad sağa.</b> Üst çubukta sıra artık <code>☰</code> · <code>🏠</code> · (boşluk) ·
+          <b>logo + “İlaç Takip”</b>. Logo satırın en sağında durur; böylece soldaki <code>☰</code> ile simetri oluşur.
+          Ad puntousu değişmedi: ilaç adlarıyla aynı <code>--list-title-size</code>.</li>
+      <li><b>Durum filtresi kaldırıldı.</b> “Tümü · Acil ≤3 · Yakın ≤7 · Süresi geçen” satırı, DOM’dan,
+          <code>app.js</code>’teki <code>statusFilter</code> mantığından, <code>localStorage</code> tercihinden ve
+          CSS’ten tamamen silindi. Liste artık her zaman tüm ilaçları gösterir; arama ve sıralama kaldı.</li>
+      <li><b>Yerine “Bugün” kartı geldi.</b> Solda <i>Bugün</i> başlığı ve <i>Geçmiş ›</i> bağlantısı; ortada
+          <b>Sıradaki ilaç</b> + saat (34 px, en iri öğe) + ilaç adı; sağda tema paletimizle çizilmiş
+          saat/kapsül süslemesi; altta üç eşit sayaç: <b>Alındı · Bekliyor · Alınmadı</b>.</li>
+      <li><b>Renkler uygulama temasından.</b> Açık temada nane yeşili zemin (<code>#eaf7f1 → #e0f1e8</code>),
+          sayılar yeşil/amber/pembe; koyu temada <code>#16241f</code> zemin, <code>#5fd0a4 · #f0bb5c · #ff9c9c</code>
+          sayılar. Görsel yalnızca süsleme: <code>aria-hidden="true"</code>.</li>
+      <li><b>Kart ne zaman görünür?</b> Bugün dozu varsa görünür; bekleyen doz kalmadıysa büyük alan
+          <b>Tamam</b> yazar, etiket <i>Bugünlük</i> olur. Bugün hiç doz yoksa ya da arşiv görünümündeyse kart gizlenir.</li>
+      <li><b>Arama satırı sadeleşti.</b> <code>#searchRow</code> yalnızca arama (esner) + sıralama (sağda sabit)
+          taşır; <code>.chips-*</code> ve <code>.filter-*</code> sınıfları koddan çıktı.</li>
+    </ol>
+    <div class="sticky-note"><b>Not:</b> Paneller gerçek <code>styles.css</code>’i kullanır (iframe içinde
+      <code>data-theme</code> değişir). Görsel doğrulama sizde — ters görünen bir şey olursa söyleyin.</div>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const solo = params.get("solo") === "1";
+  const state = params.get("state") || "list";
+  if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+
+  const wrap = document.getElementById("wrap");
+  if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
+
+  // Kart içeriği: duruma göre sayaçlar ve sıradaki doz değişir.
+  const kart = (taken, waiting, missed, time, name) => `
+    <section class="today-card" aria-live="polite">
+      <div class="today-card-bar">
+        <span class="today-kicker">Bugün</span>
+        <button type="button" class="today-link">Geçmiş ›</button>
+      </div>
+      <div class="today-card-top">
+        <div class="today-card-head">
+          <p class="today-next-label">${time ? "Sıradaki ilaç" : "Bugünlük"}</p>
+          <p class="today-next-time">${time || "Tamam"}</p>
+          <p class="today-next-name">${name || ""}</p>
+        </div>
+        <div class="today-card-art" aria-hidden="true">
+          <svg viewBox="0 0 96 96" focusable="false">
+            <circle cx="40" cy="40" r="26" fill="#ffffff" fill-opacity=".75" stroke="#176b52" stroke-width="4"/>
+            <path d="M40 26v14l10 6" fill="none" stroke="#176b52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="40" cy="40" r="2.6" fill="#176b52"/>
+            <g transform="rotate(-26 72 70)">
+              <rect x="55" y="61" width="34" height="18" rx="9" fill="#ffd9c2" stroke="#d9855a" stroke-width="3"/>
+              <path d="M72 61v18" stroke="#d9855a" stroke-width="3"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="today-stats">
+        <div class="today-stat" data-tone="ok"><strong>${taken}</strong><span>Alındı</span></div>
+        <div class="today-stat" data-tone="wait"><strong>${waiting}</strong><span>Bekliyor</span></div>
+        <div class="today-stat" data-tone="miss"><strong>${missed}</strong><span>Alınmadı</span></div>
+      </div>
+    </section>`;
+
+  const kartHtml = state === "nocard" ? ""
+    : state === "done" ? kart(2, 0, 1, "", "")
+    : kart(1, 1, 1, "18:00", "Majezik 100 mg");
+
+  const satirlar = state === "nocard"
+    ? `<section class="medicine-list">
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">💊</span>
+          <p class="empty-title">Henüz ilaç kaydı yok.</p>
+          <p class="empty-hint">İlk ilacını ekleyerek stok ve doz takibine başla.</p>
+          <button type="button" class="empty-add primary">İlk ilacını ekle</button>
+        </div>
+      </section>`
+    : `<section class="medicine-list">
+        <article class="medicine-row" data-tone="warn">
+          <div class="row-head">
+            <label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"></label>
+            <div style="min-width:0;flex:1">
+              <div class="medicine-title-line">
+                <button type="button" class="medicine-title medicine-title-toggle">BENIPIN 4 MG 30 FTB</button>
+                <span class="medicine-badge warn">5 gün kaldı</span>
+              </div>
+              <div class="stock-meter" aria-hidden="true"><span style="width:64%"></span></div>
+              <div class="medicine-metas">
+                <div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">20.12.2026</span></div>
+                <div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">29.12.2026</span></div>
+              </div>
+            </div>
+            <button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="false">⌄</button>
+          </div>
+        </article>
+      </section>`;
+
+  wrap.insertAdjacentHTML("beforeend", `
+    <div class="pane" style="width:100%;max-width:340px">
+      <header class="topbar" style="height:auto;min-height:54px;padding:8px 12px">
+        <div class="topbar-actions">
+          <button type="button" class="icon-button topbar-icon" aria-label="Menüyü aç">☰</button>
+          <button type="button" class="icon-button topbar-icon home-button" aria-label="Ana ekran — aramayı sıfırla">
+            <svg class="menu-ico-svg" aria-hidden="true"><use href="#i-home"/></svg>
+          </button>
+        </div>
+        <span class="brand"><img class="brand-logo" src="../icons/icon-192.png" alt="" width="30" height="30"><strong>İlaç Takip</strong></span>
+      </header>
+      ${kartHtml}
+      <div class="search-row">
+        <label class="search-wrap"><input type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara"></label>
+        <label class="sort-control"><select aria-label="Sıralama"><option>Mevcut bitiş</option><option>Reçete</option><option>Planlanan</option><option>Eklenme</option></select></label>
+      </div>
+      <p class="status" role="status"></p>
+      ${satirlar}
+    </div>`);
+</script>
+
+<svg class="icon-sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.6 12 3.4l9 7.2"/><path d="M5.6 9.6V20.6h12.8V9.6"/><path d="M10 20.6v-5.6h4v5.6"/></symbol>
+</svg>
+</body>
+</html>

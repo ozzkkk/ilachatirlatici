@@ -1,5 +1,5 @@
-// Tur 3: tema (sistem/açık/koyu), "Bugün" özeti, filtre çipleri,
-// kaydırarak silme + geri alma.
+// Tur 3: tema (sistem/açık/koyu), "Bugün" kartı,
+// kaydırarak silme + geri alma. (Tur 26: filtre çipleri kaldırıldı.)
 //
 //   npm install && node test/theme.test.cjs
 const fs = require("node:fs");
@@ -31,6 +31,7 @@ const records = () => [
 ];
 const rowNames = doc => [...doc.querySelectorAll(".medicine-row .medicine-title")].map(node => node.textContent.trim());
 const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+const appJs = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 
 (async () => {
   // --- 1) Varsayılan tema: sistem (açık) ---------------------------------
@@ -74,46 +75,49 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("sistem koyu → koyu tema", app.document.documentElement.dataset.theme, "dark");
   app.close();
 
-  // --- 4) "Bugün" özeti --------------------------------------------------
+  // --- 4) "Bugün" kartı --------------------------------------------------
   app = createApp({ when: [2026, 12, 24, 12, 0], records: records(), storage: { [REMINDER_STORE]: [reminder()] }, stub: quiet });
   await tick();
   doc = app.document; $ = id => doc.getElementById(id);
-  check("bugün özeti görünür", $("todaySummary").classList.contains("hidden"), false);
-  check("bugün özeti metni", $("todaySummaryText").textContent, "Bugün 0/1 doz alındı · sırada 08:00 Parol 500 mg");
+  check("bugün kartı görünür", $("todaySummary").classList.contains("hidden"), false);
+  check("kart başlığı", doc.querySelector(".today-kicker").textContent.trim(), "Bugün");
+  check("sıradaki doz satırı",
+    [$("todayNextLabel").textContent, $("todayNextTime").textContent, $("todayNextName").textContent],
+    ["Sıradaki ilaç", "08:00", "Parol 500 mg"]);
+  check("kart sayaçları: alındı · bekliyor · alınmadı",
+    [$("todayTaken").textContent, $("todayWaiting").textContent, $("todayMissed").textContent], ["0", "1", "0"]);
+  check("kart çizimi süsleme", [doc.querySelector(".today-card-art svg") !== null,
+    doc.querySelector(".today-card-art").getAttribute("aria-hidden")], [true, "true"]);
   $("todaySummaryOpen").click();
   check("özet geçmişi açar", $("historyDialog").open, true);
   $("historyDialog").close();
   $("openMenu").click();
   $("archiveView").click();
   await tick();
-  check("arşivde özet gizli", $("todaySummary").classList.contains("hidden"), true);
+  check("arşivde bugün kartı gizli", $("todaySummary").classList.contains("hidden"), true);
   $("archiveView").click();
   await tick();
 
-  // --- 5) Filtre çipleri -------------------------------------------------
-  check("çip etiketleri", [...doc.querySelectorAll("#filterChips .filter-chip")].map(node => node.textContent),
-    ["Tümü", "Acil ≤3", "Yakın ≤7", "Süresi geçen"]);
-  // Tur 22: kısa etiketlerin tam karşılığı erişilebilir ad / title olarak durur.
-  check("çiplerin tam açıklaması", [...doc.querySelectorAll("#filterChips .filter-chip")]
-    .map(node => node.getAttribute("aria-label") || node.title),
-    ["Tüm ilaçlar", "Acil (3 gün veya daha az)", "Yakın (7 gün veya daha az)", "Süresi geçen ilaçlar"]);
-  check("çip CSS", /\.filter-chip\.active\{background:#176b52/.test(css), true);
-  check("başlangıçta tüm satırlar", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
-  doc.querySelector('#filterChips .filter-chip[data-filter="expired"]').click();
-  await tick();
-  check("süresi geçen filtresi", rowNames(doc), ["Eski İlaç"]);
-  check("etkin çip işaretli", [...doc.querySelectorAll("#filterChips .filter-chip")].map(node => node.getAttribute("aria-pressed")),
-    ["false", "false", "false", "true"]);
-  doc.querySelector('#filterChips .filter-chip[data-filter="urgent"]').click();
-  await tick();
-  check("acil filtresi (≤3 gün)", rowNames(doc), ["Eski İlaç"]);
-  doc.querySelector('#filterChips .filter-chip[data-filter="soon"]').click();
-  await tick();
-  check("yakın filtresi (≤7 gün)", rowNames(doc), ["Yakın İlaç"]);
-  doc.querySelector('#filterChips .filter-chip[data-filter="all"]').click();
-  await tick();
-  check("tümü filtresi", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
-  check("filtre sonrası konsol hatası yok", app.errors.length, 0);
+  // --- 5) Durum filtresi kaldırıldı (Tur 26) ------------------------------
+  check("filtre çipleri DOM'dan kaldırıldı",
+    [doc.querySelector("#filterChips"), doc.querySelector(".filter-chip"), doc.querySelector(".filter-chips")],
+    [null, null, null]);
+  check("filtre kodu temizlendi",
+    [/statusFilter/.test(appJs), /matchesStatusFilter/.test(appJs), /ilac-takip-filter-v1/.test(appJs)],
+    [false, false, false]);
+  check("filtre CSS kuralları kaldırıldı", [/\.filter-chip/.test(css), /\.chips-row/.test(css)], [false, false]);
+  check("arama satırı yalnızca arama + sıralama", [...doc.getElementById("searchRow").children]
+    .map(node => node.className.split(" ")[0]), ["search-wrap", "sort-control"]);
+  check("filtre yokken tüm satırlar listelenir", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
+  // Arama hâlâ daraltır; filtre kalktıktan sonra boş sonuç metni sade kalır.
+  $("searchInput").value = "zzz";
+  $("searchInput").dispatchEvent(new app.window.Event("input", { bubbles: true }));
+  check("arama sonucu boş", [rowNames(doc), doc.querySelector(".empty-title").textContent],
+    [[], "“zzz” ile eşleşen ilaç yok."]);
+  $("searchInput").value = "";
+  $("searchInput").dispatchEvent(new app.window.Event("input", { bubbles: true }));
+  check("arama temizlenince liste döner", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
+  check("filtre kaldırıldıktan sonra konsol hatası yok", app.errors.length, 0);
 
   // --- 6) Kaydırarak silme + geri al ------------------------------------
   const row = doc.querySelector('.medicine-row[data-medicine-id="m3"]');
@@ -339,7 +343,10 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
   check("koyu: kompakt liste yüzeyi", /:root\[data-theme="dark"\]\[data-list-view="compact"\] \.medicine-list\{background:#1b2027;border-color:#2c333b\}/.test(css), true);
   check("koyu: halka içi yüzey", /:root\[data-theme="dark"\]\[data-list-view="compact"\] \.days-ring::after\{background:#1b2027\}/.test(css), true);
   check("koyu: geçmiş halkası içi", /:root\[data-theme="dark"\] \.history-ring::after\{background:#1b2027\}/.test(css), true);
-  check("koyu: çip satırı zemini", /:root\[data-theme="dark"\] \.chips-row\{background:#12161a;border-bottom-color:#2c333b\}/.test(css), true);
+  check("koyu: arama satırı zemini", /:root\[data-theme="dark"\] \.search-row\{background:#12161a;border-bottom-color:#2c333b\}/.test(css), true);
+  check("koyu: bugün kartı ve sayaçları", [/:root\[data-theme="dark"\] \.today-card\{background:linear-gradient/.test(css),
+    /:root\[data-theme="dark"\] \.today-stat\{background:#1b2a24/.test(css),
+    /:root\[data-theme="dark"\] \.today-stat\[data-tone="wait"\] strong\{color:#f0bb5c\}/.test(css)], [true, true, true]);
   check("koyu: uyum halkası tonları", /:root\[data-theme="dark"\] \.history-card\[data-tone="zayif"\] \.history-ring\{--ring:#ff6b5e\}/.test(css), true);
 
   // Tur 13: hatırlatıcı formu koyu temada da kart dilini korur.

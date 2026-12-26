@@ -274,7 +274,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.29";
+const APP_BUILD = "2026.12.25.30";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -285,11 +285,11 @@ let editingId = null;
 let showingArchive = false;
 let selectedIds = new Set();
 let currentPage = 1;
-// Sıralama ve filtre tercihi cihazda saklanır; açılışta son seçim geri gelir.
+// Sıralama tercihi cihazda saklanır; açılışta son seçim geri gelir.
+// Tur 26: durum filtresi (Tümü · Acil · Yakın · Süresi geçen) kaldırıldığı için
+// filtre deposu ve anahtarları da silindi.
 const SORT_STORE = "ilac-takip-sort-v1";
-const FILTER_STORE = "ilac-takip-filter-v1";
 const SORT_KEYS = ["actualEnd", "prescriptionDate", "prescribedEndDate", ""];
-const FILTER_KEYS = ["all", "urgent", "soon", "expired"];
 function readStoredChoice(key, allowed, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -367,7 +367,7 @@ function buildBackupPayload() {
     doseLog: readReminderLog(),
     doseNotes: readDoseNotes(),
     preferences: backupPreferences(),
-    view: {sortKey, statusFilter}
+    view: {sortKey}
   };
 }
 function downloadBackup() {
@@ -459,10 +459,8 @@ function validateBackupExtras(data) {
     extras.preferences = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin, lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
   }
   if (isObject(data.view)) {
-    extras.view = {
-      sortKey: SORT_KEYS.includes(data.view.sortKey) ? data.view.sortKey : null,
-      statusFilter: FILTER_KEYS.includes(data.view.statusFilter) ? data.view.statusFilter : null
-    };
+    // Tur 26: eski yedeklerdeki durum filtresi alanı yok sayılır (filtre kaldırıldı).
+    extras.view = {sortKey: SORT_KEYS.includes(data.view.sortKey) ? data.view.sortKey : null};
   }
   return extras;
 }
@@ -504,11 +502,6 @@ async function restoreBackupFile(file) {
     if (extras.view && extras.view.sortKey !== null) {
       sortKey = extras.view.sortKey;
       writeStoredChoice(SORT_STORE, sortKey);
-    }
-    if (extras.view && extras.view.statusFilter !== null) {
-      statusFilter = extras.view.statusFilter;
-      writeStoredChoice(FILTER_STORE, statusFilter);
-      applyStatusFilterChips();
     }
     selectedIds.clear();
     currentPage = 1;
@@ -1671,25 +1664,6 @@ function bindReminderNotificationAction() {
   } catch (error) { console.warn("Bildirim tıklaması dinlenemedi:", error); }
 }
 
-// Durum filtresi çipleri: tümü / acil (≤3 gün) / yakın (≤7 gün) / süresi geçen.
-let statusFilter = readStoredChoice(FILTER_STORE, FILTER_KEYS, "all");
-// Çiplerin etkin durumunu (aria-pressed dahil) seçili filtreye göre günceller.
-function applyStatusFilterChips() {
-  for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
-    const active = (chip.dataset.filter || "all") === statusFilter;
-    chip.classList.toggle("active", active);
-    chip.setAttribute("aria-pressed", active ? "true" : "false");
-  }
-}
-function matchesStatusFilter(m, filter = statusFilter) {
-  if (filter === "all") return true;
-  const status = medicineStatus(m);
-  if (!status) return false;
-  if (filter === "urgent") return status.days <= 3;
-  if (filter === "soon") return status.days >= 0 && status.days <= 7;
-  if (filter === "expired") return status.days < 0;
-  return true;
-}
 // "Şğüöçı" gibi harfleri arama karşılaştırması için sadeleştirir.
 function foldText(value) {
   return String(value || "")
@@ -1732,16 +1706,16 @@ function render() {
   const sortSelect = $("sortMedicines");
   if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
   const inView = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  const visible = sortForDisplay(inView.filter(m => matchesSearch(m) && matchesStatusFilter(m)));
+  const visible = sortForDisplay(inView.filter(matchesSearch));
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   selectedIds = new Set([...selectedIds].filter(id => inView.some(m => m.id === id)));
   // Tur 23: toplu seçim çubuğu yalnızca seçim varken görünür; seçim yokken üst bölgede
-  // başıboş bir kutu durmaz. Boş listede filtre satırı da gizlenir.
-  const sortBarEl = $("sortBar"), chipsEl = $("chipsRow");
+  // başıboş bir kutu durmaz. Boş listede arama satırı da gizlenir.
+  const sortBarEl = $("sortBar"), searchRowEl = $("searchRow");
   if (sortBarEl) sortBarEl.classList.toggle("hidden", selectedIds.size === 0);
-  if (chipsEl) chipsEl.classList.toggle("hidden", medicines.length === 0);
+  if (searchRowEl) searchRowEl.classList.toggle("hidden", medicines.length === 0);
   const archivedCount = medicines.filter(m => m.archived).length;
   const archiveLabel = $("archiveViewLabel"), archiveCount = $("archiveCount");
   if (archiveLabel) archiveLabel.textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv";
@@ -1791,12 +1765,11 @@ function render() {
     addPageButton("Sonraki", currentPage + 1, currentPage === pageCount);
   }
   if (!visible.length) {
-    const narrowed = Boolean(searchQuery) || statusFilter !== "all";
+    const narrowed = Boolean(searchQuery);
     const message = searchQuery
       ? "“" + searchQuery + "” ile eşleşen ilaç yok."
-      : statusFilter !== "all" ? "Bu filtreye uyan ilaç yok."
       : showingArchive ? 'Arşivde ilaç bulunmuyor.' : 'Henüz ilaç kaydı yok.';
-    // Arama/filtre yokken boş liste bir çağrıya dönüşür: tek dokunuşla ilk ilaç eklenir.
+    // Arama yokken boş liste bir çağrıya dönüşür: tek dokunuşla ilk ilaç eklenir.
     const withAction = !narrowed && !showingArchive;
     root.innerHTML = '<div class="empty-state">'
       + '<span class="empty-icon" aria-hidden="true">' + (narrowed ? "🔍" : "💊") + '</span>'
@@ -1922,27 +1895,12 @@ $("searchInput").addEventListener("input", event => {
 $("searchInput").addEventListener("search", event => {
   if (String(event.target.value || "") === "") { searchQuery = ""; currentPage = 1; render(); }
 });
-// Filtre çipleri: tıklanan çip etkin olur, diğerleri pasifleşir.
-for (const chip of document.querySelectorAll("#filterChips .filter-chip")) {
-  chip.addEventListener("click", () => {
-    statusFilter = chip.dataset.filter || "all";
-    writeStoredChoice(FILTER_STORE, statusFilter);
-    applyStatusFilterChips();
-    currentPage = 1;
-    render();
-  });
-}
-// Açılışta son seçilen filtre çiplere yansır.
-applyStatusFilterChips();
 // ---- Tur 19: ana ekran düğmesi -----------------------------------------
-// ☰ düğmesinin sağındaki ev simgesi: arama, filtre, sıralama ve arşiv görünümünü
+// Üst çubuğun solundaki ev simgesi: arama, sıralama ve arşiv görünümünü
 // sıfırlar; seçimleri temizler, menüleri kapatır ve listeyi başa alır.
 function goHomeScreen() {
   searchQuery = "";
   if ($("searchInput")) $("searchInput").value = "";
-  statusFilter = "all";
-  writeStoredChoice(FILTER_STORE, statusFilter);
-  applyStatusFilterChips();
   sortKey = "actualEnd";
   writeStoredChoice(SORT_STORE, sortKey);
   if ($("sortMedicines")) $("sortMedicines").value = sortKey;
@@ -1955,7 +1913,7 @@ function goHomeScreen() {
   render();
   checkMedicineAlerts();
   try { window.scrollTo({top: 0, behavior: "smooth"}); } catch (error) { window.scrollTo(0, 0); }
-  $("status").textContent = "Ana ekran: arama ve filtreler sıfırlandı.";
+  $("status").textContent = "Ana ekran: arama ve sıralama sıfırlandı.";
 }
 $("homeButton").addEventListener("click", goHomeScreen);
 $("todaySummaryOpen").addEventListener("click", openHistory);
@@ -2549,7 +2507,7 @@ const PDF_ROW_HEIGHT = 18;
 const PDF_ROWS_PER_PAGE = 30;
 const PDF_FONT_URL = "./assets/fonts/DejaVuSans-TR.ttf";
 function pdfListRows() {
-  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m) && matchesStatusFilter(m))).map(m => [
+  return sortForDisplay(medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m))).map(m => [
     String(m.name || ""),
     String(m.prescriptionDate || "—"),
     String(m.prescribedEndDate || "—"),
@@ -3369,6 +3327,9 @@ function renderHistory() {
   }
 }
 // ---- Bugün özeti, geri al ve kaydırarak silme ---------------------------
+// Tur 26: "Bugün" kartı. Üç sayaç (alındı · bekliyor · alınmadı) ve sıradaki
+// dozun saati tek bakışta görünür. Bekleyen doz kalmadıysa büyük alan "Tamam"
+// yazar; bugün hiç doz yoksa ya da arşiv görünümündeyse kart gizlenir.
 function renderTodaySummary() {
   const box = $("todaySummary");
   if (!box) return;
@@ -3376,12 +3337,16 @@ function renderTodaySummary() {
   try { doses = todayDoses(); } catch (error) { doses = []; }
   if (!doses.length || showingArchive) { box.classList.add("hidden"); return; }
   const taken = doses.filter(dose => dose.entry && dose.entry.state === "taken").length;
-  const pending = doses.filter(dose => !dose.entry || !TERMINAL_STATES.includes(dose.entry.state));
-  let text = "Bugün " + taken + "/" + doses.length + " doz alındı";
-  if (pending.length) text += " · sırada " + timeLabel(pending[0].at) + " " + reminderMedicineName(pending[0].reminder);
-  else text += " · bugünlük tamam";
-  const node = $("todaySummaryText");
-  if (node) node.textContent = text;
+  const waiting = doses.filter(dose => !dose.entry || !TERMINAL_STATES.includes(dose.entry.state));
+  const missed = doses.length - taken - waiting.length;
+  const next = waiting[0] || null;
+  const setText = (id, value) => { const node = $(id); if (node) node.textContent = value; };
+  setText("todayNextLabel", next ? "Sıradaki ilaç" : "Bugünlük");
+  setText("todayNextTime", next ? timeLabel(next.at) : "Tamam");
+  setText("todayNextName", next ? reminderMedicineName(next.reminder) : "");
+  setText("todayTaken", String(taken));
+  setText("todayWaiting", String(waiting.length));
+  setText("todayMissed", String(missed));
   box.classList.remove("hidden");
 }
 let undoAction = null, undoTimer = 0;

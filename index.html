@@ -8,25 +8,26 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.29">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.30">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.29">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.30">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.29" defer></script>
+  <script src="./app.js?v=2026.12.25.30" defer></script>
 </head>
 <body>
+  <!-- Tur 26: ☰ ve 🏠 sola, logo + uygulama adı sağa yaslandı. -->
   <header class="topbar">
+    <div class="topbar-actions">
+      <button id="openMenu" type="button" class="icon-button topbar-icon" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
+      <button id="homeButton" type="button" class="icon-button topbar-icon home-button" aria-label="Ana ekran — aramayı sıfırla" title="Ana ekran: aramayı ve sıralamayı sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
+    </div>
     <span class="brand">
       <img class="brand-logo" src="./icons/icon-192.png" alt="" width="30" height="30">
       <strong>İlaç Takip</strong>
     </span>
-    <div class="topbar-actions">
-      <button id="openMenu" type="button" class="icon-button topbar-icon" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
-      <button id="homeButton" type="button" class="icon-button topbar-icon home-button" aria-label="Ana ekran — filtreleri sıfırla" title="Ana ekran: filtreleri sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
-    </div>
   </header>
   <div id="menuBackdrop" class="menu-backdrop hidden"></div>
   <!-- Simgeler: tek sprite, çevrimdışı çalışır (harici istek yok). -->
@@ -129,19 +130,40 @@
   <div id="appUpdateNotice" class="app-update-notice hidden" role="status" aria-live="polite"><span id="appUpdateMessage"></span><button id="appUpdateAction" type="button">Yenile</button></div>
   <main>
     <h1 class="visually-hidden">İlaç Takip — İlaç Listesi</h1>
-    <section id="todaySummary" class="today-summary hidden" aria-live="polite">
-      <span id="todaySummaryText" class="today-summary-text"></span>
-      <button id="todaySummaryOpen" type="button" class="secondary">Geçmiş</button>
-    </section>
-    <div id="chipsRow" class="chips-row">
-      <div id="filterChips" class="filter-chips" role="group" aria-label="Durum filtresi">
-        <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true" title="Tüm ilaçlar">Tümü</button>
-        <button type="button" class="filter-chip" data-filter="urgent" aria-pressed="false" aria-label="Acil (3 gün veya daha az)" title="Acil: 3 gün veya daha az">Acil ≤3</button>
-        <button type="button" class="filter-chip" data-filter="soon" aria-pressed="false" aria-label="Yakın (7 gün veya daha az)" title="Yakın: 7 gün veya daha az">Yakın ≤7</button>
-        <button type="button" class="filter-chip" data-filter="expired" aria-pressed="false" title="Süresi geçen ilaçlar">Süresi geçen</button>
+    <!-- Tur 26: durum filtresi çipleri (Tümü · Acil · Yakın · Süresi geçen) kaldırıldı.
+         Yerine bugünün doz özetini gösteren kart geldi. -->
+    <section id="todaySummary" class="today-card hidden" aria-live="polite">
+      <div class="today-card-bar">
+        <span class="today-kicker">Bugün</span>
+        <button id="todaySummaryOpen" type="button" class="today-link">Geçmiş ›</button>
       </div>
-      <label class="search-wrap chips-search" for="searchInput"><input id="searchInput" type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara" autocomplete="off"></label>
-      <label class="sort-control chips-sort" for="sortMedicines"><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala" title="Sıralama: mevcut doz bitişi · reçete tarihi · planlanan bitiş · eklenme sırası"><option value="actualEnd" selected>Mevcut bitiş</option><option value="prescriptionDate">Reçete</option><option value="prescribedEndDate">Planlanan</option><option value="">Eklenme</option></select></label>
+      <div class="today-card-top">
+        <div class="today-card-head">
+          <p id="todayNextLabel" class="today-next-label">Sıradaki ilaç</p>
+          <p id="todayNextTime" class="today-next-time">--:--</p>
+          <p id="todayNextName" class="today-next-name"></p>
+        </div>
+        <div class="today-card-art" aria-hidden="true">
+          <svg viewBox="0 0 96 96" focusable="false">
+            <circle cx="40" cy="40" r="26" fill="#ffffff" fill-opacity=".75" stroke="#176b52" stroke-width="4"/>
+            <path d="M40 26v14l10 6" fill="none" stroke="#176b52" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="40" cy="40" r="2.6" fill="#176b52"/>
+            <g transform="rotate(-26 72 70)">
+              <rect x="55" y="61" width="34" height="18" rx="9" fill="#ffd9c2" stroke="#d9855a" stroke-width="3"/>
+              <path d="M72 61v18" stroke="#d9855a" stroke-width="3"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="today-stats">
+        <div class="today-stat" data-tone="ok"><strong id="todayTaken">0</strong><span>Alındı</span></div>
+        <div class="today-stat" data-tone="wait"><strong id="todayWaiting">0</strong><span>Bekliyor</span></div>
+        <div class="today-stat" data-tone="miss"><strong id="todayMissed">0</strong><span>Alınmadı</span></div>
+      </div>
+    </section>
+    <div id="searchRow" class="search-row">
+      <label class="search-wrap" for="searchInput"><input id="searchInput" type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara" autocomplete="off"></label>
+      <label class="sort-control" for="sortMedicines"><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala" title="Sıralama: mevcut doz bitişi · reçete tarihi · planlanan bitiş · eklenme sırası"><option value="actualEnd" selected>Mevcut bitiş</option><option value="prescriptionDate">Reçete</option><option value="prescribedEndDate">Planlanan</option><option value="">Eklenme</option></select></label>
     </div>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
     <p id="status" class="status" role="status"></p>

@@ -330,6 +330,32 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">M</span><h2>Düğmeler solda · ad sağda · “Bugün” kartı</h2>
+      <small>uygulandı (2026.12.25.30) · filtre çipleri kaldırıldı · kart üç sayaçlı</small></div>
+    <p class="note">İki istek: (1) <b>logo + uygulama adı sağa</b>, <b>☰ ve 🏠 sola</b>; (2) “Tümü · Acil ≤3 ·
+      Yakın ≤7 · Süresi geçen” satırı ve özelliği tamamen kalksın, yerine bugünün dozlarını gösteren bir kart gelsin.
+      Üst çubukta sıra artık <b>☰ · 🏠 · (boşluk) · logo + İlaç Takip</b>; logo satırın en sağında durur
+      (<code>.topbar .brand{flex-direction:row-reverse;justify-content:flex-end}</code>), ad puntousu
+      <code>--list-title-size</code> ile ilaç adlarıyla eşit kalır.</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Filtre kaldırıldı:</b> <code>#filterChips</code> DOM’dan; <code>statusFilter</code>,
+        <code>matchesStatusFilter</code>, <code>FILTER_STORE</code>/<code>FILTER_KEYS</code>, çip dinleyicileri
+        <code>app.js</code>’ten; <code>.filter-chip</code>/<code>.chips-*</code> kuralları <code>styles.css</code>’ten;
+        yedekteki <code>view</code> artık yalnızca <code>sortKey</code> taşır. Arama satırının kimliği
+        <code>#searchRow</code> (<code>.search-row</code>).</li>
+      <li><b>“Bugün” kartı:</b> solda <i>Bugün</i> + <i>Geçmiş ›</i>; ortada <b>Sıradaki ilaç</b>, saat (34 px) ve
+        ilaç adı; sağda temaya uygun saat/kapsül çizimi (<code>aria-hidden</code>); altta üç eşit sayaç
+        <b>Alındı · Bekliyor · Alınmadı</b>. Bekleyen doz yoksa büyük alan <b>Tamam</b> yazar; bugün doz yoksa ya da
+        arşiv görünümündeyse kart gizlenir.</li>
+      <li><b>Renkler:</b> açık temada nane zemini <code>#eaf7f1 → #e0f1e8</code>, sayılar
+        <code>#176b52 · #c9860f · #c2426a</code>; koyu temada zemin <code>#16241f</code>, sayılar
+        <code>#5fd0a4 · #f0bb5c · #ff9c9c</code>. Kart telefon ve masaüstünde aynı üç sütunu korur.</li>
+    </ul>
+    <p class="note">Görsel kontrol: <a href="./home-preview.html"><code>design/home-preview.html</code></a>
+      (açık + koyu, “Bugünlük tamam”, doz yoksa kart gizli).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#b3261e">I</span><h2>Üst bölge, ana ekran düğmesi, hizalar</h2>
       <small>uygulandı (2026.12.25.23) · yapışkan değil · çipler sığar · dokunma halkası yok</small></div>
     <p class="note">☰ + filtre çipleri satırı kaydırırken yapışkan kalıyordu ve ilaç kartları çubuğun arkasında kesik
@@ -337,7 +363,7 @@
       sayfa yatayda kaymaz. ☰ düğmesinin sağına <b>ana ekran</b> (ev) düğmesi geldi: arama, filtre, sıralama ve arşiv
       görünümünü sıfırlar. Android’in dokunma halkası (tap highlight) kapatıldı, klavye odağı korundu; “tümünü seç” kutusu
       kart tikleriyle aynı sütuna hizalandı. Görsel kontrol:
-      <a href="./top-area-preview.html"><code>design/top-area-preview.html</code></a></p>
+      <a href="./home-preview.html"><code>design/home-preview.html</code></a> (güncel görünüm)</p>
   </section>
 
   <section class="card">
@@ -360,7 +386,7 @@
       Uygulama adı <code>--list-title-size</code> ile <b>20 px</b> (masaüstü 26, kompakt 18) — ilaç adları aynı
       değişkeni kullandığı için eşitlik korunur; ☰ ve 🏠 <b>46 × 46 px</b> (dar ekranda 42), simge 24-25 px,
       logo 34 px, üst çubuk 64 px. Görsel kontrol:
-      <a href="./top-area-preview.html"><code>design/top-area-preview.html</code></a></p>
+      <a href="./home-preview.html"><code>design/home-preview.html</code></a> (güncel görünüm)</p>
   </section>
 
   <section class="card">
@@ -373,7 +399,7 @@
       sıralama etiketleri <b>Mevcut bitiş · Reçete · Planlanan · Eklenme</b> oldu. Ayrıca <b>boş listede</b>
       filtre satırı ve “tümünü seç” çubuğu gizlenir; yinelenen boş metin kalktı
       (<code>.status:empty{display:none}</code>) ve bugün özeti iki satıra sıkıştırıldı. Görsel kontrol:
-      <a href="./top-area-preview.html"><code>design/top-area-preview.html</code></a></p>
+      <a href="./home-preview.html"><code>design/home-preview.html</code></a> (güncel görünüm)</p>
   </section>
 
   <section class="card">

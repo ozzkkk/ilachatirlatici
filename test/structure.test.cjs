@@ -125,11 +125,11 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   const firstRowOrder = [...rows[0].querySelectorAll("input, button")].map(node => node.className.split(" ")[0]);
   check("sekme sırası: kutu → başlık → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "expand"]);
   check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
-  check("arama ve sıralama çipler satırında", [$("chipsRow").contains($("searchInput")), $("chipsRow").contains($("sortMedicines"))], [true, true]);
+  check("arama ve sıralama arama satırında", [$("searchRow").contains($("searchInput")), $("searchRow").contains($("sortMedicines"))], [true, true]);
   check("üst çubukta arama kutusu yok", Boolean(doc.querySelector(".topbar #searchInput")), false);
-  check("arama/sıralama satırın sonunda", [...$("chipsRow").children].slice(-2).map(node => node.className.split(" ")[0]),
+  check("arama satırının iki öğesi", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
     ["search-wrap", "sort-control"]);
-  check("çipler satırı sağa yaslı arama kuralı", /\.chips-row \.chips-search\{[^}]*margin:0 0 0 auto/.test(css), true);
+  check("arama esneyen sütun kuralı", /\.search-row \.search-wrap\{[^}]*flex:1 1 140px/.test(css), true);
   check("seçim çubuğu başta gizli", $("selectionBar").classList.contains("hidden"), true);
   check("seçim çubuğu tikin sağında", [...$("sortBar").children].indexOf($("selectionBar")), 1);
 
@@ -227,8 +227,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{display:grid\}/.test(css), true);
   check("kompakt görünüm tek kart listesi", /:root\[data-list-view="compact"\] \.medicine-list\{display:block/.test(css), true);
   check("kompakt görünümde rozet yerine halka", /:root\[data-list-view="compact"\] \.medicine-badge\{display:none\}/.test(css), true);
-  // Tur 19: çipler satırı kaydırınca yukarı gider; kartlar çubuğun arkasında kesilmez.
-  check("üst bölge yapışkan değil", [/\.chips-row\{position:static/.test(css), /\.chips-row\{position:sticky/.test(css)], [true, false]);
+  // Tur 19: arama satırı kaydırınca yukarı gider; kartlar çubuğun arkasında kesilmez.
+  check("üst bölge yapışkan değil", [/\.search-row\{[^}]*position:static/.test(css), /\.search-row\{[^}]*position:sticky/.test(css)], [true, false]);
   check("sayfa yatayda kaymaz", /html\{overflow-x:hidden\}/.test(css) && /body\{overflow-x:hidden\}/.test(css), true);
   check("dokunma halkası kapatıldı", /-webkit-tap-highlight-color:transparent/.test(css), true);
   check("odak halkası yalnız klavyede", /button:focus:not\(:focus-visible\)/.test(css), true);
@@ -435,6 +435,41 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   $m("alarmDialog").close();
   check("modal testleri sonrası konsol hatası yok", modalApp.errors.length, 0);
   modalApp.close();
+
+  // ---- Tur 26: düğmeler solda · ad sağda · "Bugün" kartı ----------------
+  const t26 = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], stub: window => { window.console.warn = () => {}; } });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  const tdoc = t26.document;
+  const t$ = id => tdoc.getElementById(id);
+  const topbar = tdoc.querySelector(".topbar");
+  check("üst çubuk sırası: düğmeler · ad", [...topbar.children].map(node => node.id || node.className),
+    ["topbar-actions", "brand"]);
+  check("düğmeler üst çubuğun solunda", [topbar.firstElementChild.contains(t$("openMenu")),
+    topbar.firstElementChild.contains(t$("homeButton"))], [true, true]);
+  check("logo ve ad sağda", [topbar.lastElementChild.classList.contains("brand"),
+    Boolean(tdoc.querySelector(".brand .brand-logo"))], [true, true]);
+  check("sağa yaslama kuralları", [/:?\.topbar \.brand\{flex-direction:row-reverse;justify-content:flex-end/.test(css),
+    /\.topbar-actions\{[^}]*margin-right:auto/.test(css),
+    /\.topbar \.brand strong\{[^}]*text-align:right/.test(css)], [true, true, true]);
+  check("filtre satırı kaldırıldı", [tdoc.querySelector("#filterChips"), tdoc.querySelector("#chipsRow")], [null, null]);
+  check("arama satırı aramayla başlar", [...t$("searchRow").children].map(node => node.className.split(" ")[0]),
+    ["search-wrap", "sort-control"]);
+  check("bugün kartı üst bölgede", tdoc.querySelector("main").firstElementChild.nextElementSibling.id, "todaySummary");
+  check("kart başlık · sıradaki · sayaçlar",
+    [tdoc.querySelector(".today-kicker").textContent.trim(), Boolean(t$("todayNextTime")),
+     [...tdoc.querySelectorAll(".today-stats .today-stat span")].map(node => node.textContent)],
+    ["Bugün", true, ["Alındı", "Bekliyor", "Alınmadı"]]);
+  check("kartın üç sayacı sayı gösterir",
+    ["todayTaken", "todayWaiting", "todayMissed"].every(id => /^\d+$/.test(t$(id).textContent)), true);
+  check("kart CSS: üç sütun sayaç", /\.today-stats\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(css), true);
+  check("kart CSS: yuvarlak köşe + yumuşak zemin", [/\.today-card\{[^}]*border-radius:16px/.test(css),
+    /\.today-card\{[^}]*background:linear-gradient/.test(css)], [true, true]);
+  check("kart CSS: sıradaki saat büyük", /\.today-next-time\{[^}]*font-size:calc\(34px \* var\(--text-scale\)\)/.test(css), true);
+  check("eski ince özet şeridi kalktı", [tdoc.querySelector(".today-summary"), /\.today-summary\{/.test(css)], [null, false]);
+  check("filtre kodu app.js'te yok", [/statusFilter|matchesStatusFilter|filter-chip/.test(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"))
+    ? false : true], [true]);
+  check("Tur 26 sonrası konsol hatası yok", t26.errors.length, 0);
+  t26.close();
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
