@@ -120,8 +120,7 @@ const reminder = overrides => ({
   // ======================================================================
   const det = createApp({
     when: NOW,
-    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, barcode: "8699501001234",
-      doseAmount: 2, doseUnit: "kapsül" })],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseAmount: 2, doseUnit: "kapsül" })],
     storage: {
       [REMINDER_STORE]: [reminder({ id: "r1", time: "09:00" })],
       [REMINDER_LOG_STORE]: {
@@ -143,7 +142,7 @@ const reminder = overrides => ({
   check("karta dokununca detay açıldı", [detail.open, d$("medicineDetailTitle").textContent], [true, "Parol 500 mg"]);
   check("detayda doz miktarı", ddoc.querySelector(".md-dose").textContent, "Bir kullanımda 2 kapsül");
   check("detay hücreleri", [...ddoc.querySelectorAll(".md-cell .md-label")].map(n => n.textContent),
-    ["Mevcut miktar", "Günlük kullanım", "Kalan süre", "Reçete tarihi", "Doz bitiş tarihi", "Mevcut doz bitişi", "Barkod"]);
+    ["Mevcut miktar", "Günlük kullanım", "Kalan süre", "Reçete tarihi", "Doz bitiş tarihi", "Mevcut doz bitişi"]);
   check("detay hatırlatıcı satırı", [ddoc.querySelector(".md-reminder-clock").textContent,
     /Günlük/.test(ddoc.querySelector(".md-reminder-text").textContent)], ["09:00", true]);
   check("detay son kullanımlar (en yeni önce)", [...ddoc.querySelectorAll(".md-log")].map(n => [

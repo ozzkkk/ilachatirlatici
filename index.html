@@ -8,14 +8,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.38">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.39">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.38">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.39">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.38" defer></script>
+  <script src="./app.js?v=2026.12.25.39" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -184,11 +183,14 @@
           </svg>
         </div>
       </div>
-      <div class="today-stats">
-        <div class="today-stat" data-tone="ok"><strong id="todayTaken">0</strong><span>Alındı</span></div>
-        <div class="today-stat" data-tone="wait"><strong id="todayWaiting">0</strong><span>Bekliyor</span></div>
-        <div class="today-stat" data-tone="miss"><strong id="todayMissed">0</strong><span>Alınmadı</span></div>
+      <!-- Tur 35: sayaç kartları düğme oldu. Dokununca o gruptaki ilaçlar listelenir
+           (alınan · bekleyen · alınmayan), tekrar dokununca liste kapanır. -->
+      <div class="today-stats" role="group" aria-label="Bugünün doz durumu">
+        <button class="today-stat" type="button" data-state="taken" data-tone="ok" aria-expanded="false" aria-controls="todayStatPanel"><strong id="todayTaken">0</strong><span>Alındı</span></button>
+        <button class="today-stat" type="button" data-state="waiting" data-tone="wait" aria-expanded="false" aria-controls="todayStatPanel"><strong id="todayWaiting">0</strong><span>Bekliyor</span></button>
+        <button class="today-stat" type="button" data-state="missed" data-tone="miss" aria-expanded="false" aria-controls="todayStatPanel"><strong id="todayMissed">0</strong><span>Alınmadı</span></button>
       </div>
+      <div id="todayStatPanel" class="today-stat-panel hidden" role="region" aria-live="polite"></div>
     </section>
     <div id="searchRow" class="search-row">
       <label class="search-wrap" for="searchInput"><input id="searchInput" type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara" autocomplete="off"></label>
@@ -197,8 +199,9 @@
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
     <p id="status" class="status" role="status"></p>
     <section id="review" class="review hidden">
-      <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
-      <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>
+      <!-- Tur 35: OCR kaldırıldı; bu ekran PDF (metin katmanı) ve Excel/CSV aktarımını onaylatır. -->
+      <div class="review-head"><h2>İçe aktarılan kayıtları kontrol et</h2><span id="importCount"></span></div>
+      <p class="hint">Okunamayan veya eksik alanları kaydetmeden önce düzeltin. İçe aktarılan kayıt kendiliğinden kesin kabul edilmez.</p>
       <div id="reviewRows"></div>
       <div class="review-actions"><button id="cancelReview" type="button" class="secondary">Vazgeç</button><button id="saveReview" type="submit" class="primary">Onayla ve kaydet</button></div>
     </section>
@@ -220,23 +223,11 @@
     <div id="addMenu" class="fab-menu hidden" role="menu" aria-label="Ekle">
       <button id="manualAdd" type="button" role="menuitem">Manuel</button>
       <button id="importDocument" type="button" role="menuitem">PDF</button>
-      <button id="importImage" type="button" role="menuitem">Görsel</button>
-      <button id="scanBarcode" type="button" role="menuitem">Karekod</button>
       <button id="addReminder" type="button" role="menuitem">Hatırlatıcı</button>
     </div>
     <button id="addMedicine" type="button" class="fab" aria-expanded="false" aria-controls="addMenu" aria-label="İlaç ekle" title="İlaç ekle">＋</button>
     <input id="fileInput" type="file" accept="image/*" aria-label="İlaç görseli seç" hidden>
   </div>
-  <dialog id="scanDialog" aria-labelledby="scanTitle">
-    <h2 id="scanTitle">Barkod okut</h2>
-    <p class="hint">İlaç kutusundaki barkodu veya karekodu okutun. APK'da tarama ekranını Google açar; kameraya tutmanız yeterli.</p>
-    <div class="scan-frame"><video id="scanVideo" playsinline muted></video></div>
-    <p id="scanStatus" class="hint" role="status"></p>
-    <div class="review-actions">
-      <button id="scanManual" type="button" class="secondary">Manuel ekle</button>
-      <button id="scanClose" type="button" class="secondary">Kapat</button>
-    </div>
-  </dialog>
   <dialog id="historyDialog" class="page-dialog" aria-labelledby="historyTitle">
     <header class="page-head">
       <button id="closeHistory" type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
@@ -551,11 +542,6 @@
           <option value="damla">damla</option>
           <option value="ölçek">ölçek</option>
         </select>
-      </div>
-      <label for="medicineBarcode">Barkod / karekod</label>
-      <div class="barcode-row">
-        <input id="medicineBarcode" name="barcode" inputmode="numeric" autocomplete="off" maxlength="64" placeholder="Okutun veya elle yazın">
-        <button id="medicineScan" type="button" class="secondary">Okut</button>
       </div>
       <p class="hint">Mevcut doz bitiş tarihi, mevcut ilaç miktarı ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" type="submit" value="save" class="primary">Kaydet</button></div>

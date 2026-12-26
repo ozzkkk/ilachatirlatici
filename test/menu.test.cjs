@@ -121,44 +121,43 @@ check("+ menüsü başta kapalı", hidden("addMenu"), true);
 click($("addMedicine"));
 check("+ menüyü açar", hidden("addMenu"), false);
 const addItems = [...$("addMenu").querySelectorAll("button")].map(button => button.id);
-check("+ menü sırası", addItems, ["manualAdd", "importDocument", "importImage", "scanBarcode", "addReminder"]);
-check("+ menü etiketleri", addItems.map(text), ["Manuel", "PDF", "Görsel", "Karekod", "Hatırlatıcı"]);
+// Tur 35: "Görsel" (OCR) ve "Karekod" kaldırıldı — menüde üç yol kaldı.
+check("+ menü sırası", addItems, ["manualAdd", "importDocument", "addReminder"]);
+check("+ menü etiketleri", addItems.map(text), ["Manuel", "PDF", "Hatırlatıcı"]);
 check("yay animasyonu açık durumda", [$("addMenu").getAttribute("data-open"), $("addMedicine").getAttribute("aria-expanded")], ["true", "true"]);
 check("+ düğmesi açıkken döner", /\.fab\[aria-expanded="true"\]\{transform:rotate\(45deg\)/.test(fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8")), true);
 const arcOffsets = addItems.map(id => [$(id).style.getPropertyValue("--dx"), $(id).style.getPropertyValue("--dy")]);
 check("seçenekler yay üzerinde konumlandı",
   [arcOffsets.length, arcOffsets.every(([dx, dy]) => /^-?\d+px$/.test(dx) && /^-?\d+px$/.test(dy)),
-   arcOffsets.every(([dx, dy]) => Number(dx.replace("px", "")) < 0 && Number(dy.replace("px", "")) < 0)], [5, true, true]);
+   arcOffsets.every(([dx, dy]) => Number(dx.replace("px", "")) < 0 && Number(dy.replace("px", "")) < 0)], [3, true, true]);
 const arcX = addItems.map(id => Number($(id).style.getPropertyValue("--dx").replace("px", "")));
 const arcY = addItems.map(id => Number($(id).style.getPropertyValue("--dy").replace("px", "")));
 // Genişlik tahmini app.js ile aynı: etiket uzunluğu × 9 + 32 (jsdom ölçü vermez).
 const estimatedWidth = id => String($(id).textContent || "").trim().length * 9 + 32;
 const leftEdges = addItems.map(id => arcX[addItems.indexOf(id)] - estimatedWidth(id));
-check("sol kenarlar Hatırlatıcı ile hizalı", leftEdges, [-169, -169, -169, -169, -169]);
-check("en uzun seçenek (Hatırlatıcı) düğmeye en yakın", Math.max(...arcX) === arcX[4], true);
+check("sol kenarlar Hatırlatıcı ile hizalı", leftEdges, [-169, -169, -169]);
+check("en uzun seçenek (Hatırlatıcı) düğmeye en yakın", Math.max(...arcX) === arcX[arcX.length - 1], true);
 const gapsY = arcY.slice(1).map((value, index) => arcY[index] - value);
-check("dikey boşluklar eşit", gapsY, [56, 56, 56, 56]);
+check("dikey boşluklar eşit", gapsY, [56, 56]);
 check("üst üste binme yok", Math.min(...gapsY) >= 48, true);
 check("en üstteki seçenek Hatırlatıcı", [addItems[addItems.length - 1], Math.min(...arcY) === arcY[arcY.length - 1]], ["addReminder", true]);
 check("seçenekler Hatırlatıcı'nın altına sıralanıyor",
   arcY.every((value, index) => index === 0 || value < arcY[index - 1]), true);
 check("her seçenek kendi gecikmesiyle açılıyor",
-  addItems.map(id => $(id).style.getPropertyValue("--delay")), ["0ms", "45ms", "90ms", "135ms", "180ms"]);
+  addItems.map(id => $(id).style.getPropertyValue("--delay")), ["0ms", "45ms", "90ms"]);
 const fabCss = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 check("menü arka planı şeffaf", /\.fab-menu\{[^}]*background:transparent/.test(fabCss) && /\.fab-menu\{[^}]*box-shadow:none/.test(fabCss), true);
 check("menü animasyonlu açılıyor", /\.fab-menu button\{[^}]*transition:transform/.test(fabCss) && /data-open="true"\] button\{opacity:1/.test(fabCss), true);
 click(doc.body);
 check("dışarı tıklayınca + menüsü kapanır", [hidden("addMenu"), $("addMenu").getAttribute("data-open")], [true, null]);
 
-// PDF ve Görsel aynı dosya girişini farklı kabul türleriyle açar.
+// Tur 35: yalnız PDF (ve Excel/CSV) içe aktarma kaldı; Görsel/Karekod yok.
 let inputClicks = 0, lastAccept = "";
 $("fileInput").addEventListener("click", () => { inputClicks += 1; lastAccept = $("fileInput").accept; });
 click($("addMedicine"));
 click($("importDocument"));
 check("PDF dosya seçiciyi açar", [inputClicks, lastAccept.includes("application/pdf"), hidden("addMenu")], [1, true, true]);
-click($("addMedicine"));
-click($("importImage"));
-check("Görsel resim seçiciyi açar", [inputClicks, lastAccept], [2, "image/*"]);
+check("Görsel ve Karekod seçenekleri kaldırıldı", [$("importImage"), $("scanBarcode"), $("scanDialog")], [null, null, null]);
 check("Manuel form açar", (() => { click($("addMedicine")); click($("manualAdd")); return $("medicineDialog").open; })(), true);
 $("medicineDialog").close();
 
@@ -168,14 +167,8 @@ check("+ menüsünde hatırlatıcı penceresi açılır", (() => {
 })(), [true, true]);
 $("reminderDialog").close();
 
-// --- 4) Karekod ---------------------------------------------------------
-click($("addMedicine"));
-click($("scanBarcode"));
-check("karekod penceresi açıldı", $("scanDialog").open, true);
-check("desteklenmeyen ortamda uyarı", /karekod okumayı desteklemiyor/.test($("scanStatus").textContent), true);
-click($("scanManual"));
-check("karekod: manuel ekle", [$("scanDialog").open, $("medicineDialog").open], [false, true]);
-$("medicineDialog").close();
+// --- 4) Karekod kaldırıldı (Tur 35) --------------------------------------
+check("barkod/karekod kodu temizlendi", [$("scanDialog"), $("medicineScan")], [null, null]);
 
 // --- 5) Seçim çubuğu ----------------------------------------------------
 check("seçim çubuğu başta gizli", hidden("selectionBar"), true);
