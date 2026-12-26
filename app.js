@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.36";
+const APP_BUILD = "2026.12.25.37";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2254,6 +2254,8 @@ function openMedicine(id = null) {
   const form=$("medicineForm");
   form.elements.name.value=m.name;form.elements.prescriptionDate.value=m.prescriptionDate;
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
+  // Tur 33: barkod kaydın parçası; yeni kayıtta boş gelir (okutunca dolar).
+  if(form.elements.barcode)form.elements.barcode.value=m.barcode||"";
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
 
@@ -2431,9 +2433,20 @@ $("importDocument").addEventListener("click", () => importFile(
   ".pdf,application/pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
 ));
 $("importImage").addEventListener("click", () => importFile("image/*"));
-// ---- Karekod / barkod okuma ---------------------------------------------
-// Tarayıcının (Android WebView / Chrome) BarcodeDetector API'si kullanılır; yoksa uyarı verilir.
+// ---- Barkod / karekod okuma ---------------------------------------------
+// Tur 33 (issue #70): APK'da okuma yapılmıyordu. Sebep: `BarcodeDetector` API'si Android
+// WebView'da yok ve manifestte CAMERA izni tanımlı değildi. Artık sıra şu:
+//   1) APK → Google Code Scanner köprüsü (kamerayı Play Hizmetleri yönetir, izin gerekmez)
+//   2) Masaüstü Chrome → BarcodeDetector + getUserMedia
+//   3) Hiçbiri yoksa → "Manuel ekle" (elle giriş her zaman çalışır)
 let scanStream = null, scanTimer = 0, scanDetector = null;
+// Yerel barkod köprüsü (yalnız APK'da dolu).
+function barcodeScannerPlugin() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || typeof capacitor.isNativePlatform !== "function" || !capacitor.isNativePlatform()) return null;
+  const plugin = capacitor.Plugins && capacitor.Plugins.BarcodeScanner;
+  return plugin && typeof plugin.scan === "function" ? plugin : null;
+}
 function scanSupported() {
   return typeof window.BarcodeDetector === "function"
     && Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
@@ -2450,13 +2463,28 @@ function stopScanner() {
     video.srcObject = null;
   }
 }
+// Okunan barkod kayıtlı bir ilaca aitse o kayıt açılır (kopya oluşmaz); değilse
+// yeni ilaç formu barkod alanı dolu olarak açılır.
+function applyScannedBarcode(value) {
+  const barcode = String(value || "").trim();
+  if (!barcode) return;
+  const match = medicines.find(item => String(item.barcode || "").trim() === barcode);
+  if (match) {
+    openMedicine(match.id);
+    $("status").textContent = "Barkod okundu: " + barcode + " · " + match.name + (match.archived ? " (arşivde)" : "");
+    return;
+  }
+  openMedicine();
+  const form = $("medicineForm");
+  if (!form) return;
+  if (form.elements.barcode) form.elements.barcode.value = barcode;
+  $("status").textContent = "Yeni barkod: " + barcode + " · ilaç bilgilerini doldurun.";
+}
+// Tarayıcı (Chrome) yolunun son adımı: okunan değeri forma aktarır.
 function finishScan(value) {
   stopScanner();
   $("scanDialog").close();
-  $("status").textContent = "Karekod okundu: " + value;
-  openMedicine();
-  const form = $("medicineForm");
-  if (form && !String(form.elements.name.value || "").trim()) form.elements.name.value = value;
+  applyScannedBarcode(value);
 }
 async function openScanner() {
   hideAddMenu();
@@ -2464,6 +2492,29 @@ async function openScanner() {
   if (!dialog) return;
   $("scanStatus").textContent = "";
   if (typeof dialog.showModal === "function") dialog.showModal();
+  // 1) APK: Google Code Scanner köprüsü (kamera izni istemez, ayrı pencere açar).
+  const native = barcodeScannerPlugin();
+  if (native) {
+    $("scanStatus").textContent = "Tarayıcı açılıyor…";
+    try {
+      const result = await native.scan();
+      const value = result && result.value ? String(result.value).trim() : "";
+      if (dialog.open && typeof dialog.close === "function") dialog.close();
+      if (value) applyScannedBarcode(value);
+      else $("scanStatus").textContent = "Barkod okunamadı. Tekrar deneyin veya \u201cManuel ekle\u201d kullanın.";
+    } catch (error) {
+      const code = String((error && error.code) || "");
+      const message = String((error && error.message) || error || "");
+      if (code === "cancelled" || /iptal/i.test(message)) {
+        if (dialog.open && typeof dialog.close === "function") dialog.close();
+        return;
+      }
+      $("scanStatus").textContent = (/unavailable/i.test(code + message) || /Play Hizmetleri/i.test(message))
+        ? "Bu cihazda Google Play Hizmetleri yok; barkod okuyucu çalışmaz. \u201cManuel ekle\u201d ile devam edebilirsiniz."
+        : "Barkod okunamadı: " + message + " \u00b7 \u201cManuel ekle\u201d ile devam edebilirsiniz.";
+    }
+    return;
+  }
   if (!scanSupported()) {
     $("scanStatus").textContent = "Bu cihaz/tarayıcı karekod okumayı desteklemiyor. \u201cManuel ekle\u201d ile devam edebilirsiniz.";
     return;
@@ -2502,6 +2553,23 @@ async function openScanner() {
 $("scanBarcode").addEventListener("click", openScanner);
 $("scanClose").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); });
 $("scanManual").addEventListener("click", () => { stopScanner(); $("scanDialog").close(); openMedicine(); });
+// Formdaki "Okut": pencere kapanınca barkod alanı dolar (ilaç zaten açık, yeniden açılmaz).
+if ($("medicineScan")) $("medicineScan").addEventListener("click", async () => {
+  const native = barcodeScannerPlugin();
+  if (!native) { $("status").textContent = "Barkod okuma yalnız APK'da ve Chrome'da çalışır; barkodu elle yazabilirsiniz."; return; }
+  try {
+    const result = await native.scan();
+    const value = result && result.value ? String(result.value).trim() : "";
+    const form = $("medicineForm");
+    if (value && form && form.elements.barcode) form.elements.barcode.value = value;
+    if (value) $("status").textContent = "Barkod okundu: " + value;
+  } catch (error) {
+    const code = String((error && error.code) || "");
+    const message = String((error && error.message) || error || "");
+    if (code === "cancelled" || /iptal/i.test(message)) return;
+    $("status").textContent = "Barkod okunamadı: " + message;
+  }
+});
 $("scanDialog").addEventListener("close", stopScanner);
 // ---- İletişim -----------------------------------------------------------
 // E-posta yerine GitHub sorun sayfası kullanılır: kayıt, sürüm ve cihaz bilgisi
@@ -2528,7 +2596,8 @@ $("medicineForm").addEventListener("submit",event=>{
   const form=event.currentTarget,data={
     name:form.elements.name.value.trim(),prescriptionDate:form.elements.prescriptionDate.value.trim(),
     prescribedEndDate:form.elements.prescribedEndDate.value.trim(),
-    stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value)
+    stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value),
+    barcode:form.elements.barcode?String(form.elements.barcode.value||"").trim():""
   };
   if(!data.name){form.elements.name.focus();return;}
   for(const [label,value] of [["Reçete tarihi",data.prescriptionDate],["Doz bitiş tarihi",data.prescribedEndDate]]) {
@@ -2542,6 +2611,14 @@ $("medicineForm").addEventListener("submit",event=>{
   if(duplicate){
     $("status").textContent="Bu ilaç zaten listede"+(duplicate.archived?" (arşivde)":"")+" bulunuyor. Mevcut kaydı düzenleyebilir veya arşivden çıkarabilirsiniz.";
     form.elements.name.focus();return;
+  }
+  // Tur 33: aynı barkod iki ilaca yazılamaz (yanlış ilacı okutup kaydetmeyi engeller).
+  if(data.barcode){
+    const barcodeOwner=medicines.find(m=>m.id!==editingId&&String(m.barcode||"").trim()===data.barcode);
+    if(barcodeOwner){
+      $("status").textContent="Bu barkod \u201c"+barcodeOwner.name+"\u201d kaydında kayıtlı. Aynı barkod iki ilaca eklenemez.";
+      form.elements.barcode.focus();return;
+    }
   }
   const old=medicines.find(m=>m.id===editingId);
   if(old){

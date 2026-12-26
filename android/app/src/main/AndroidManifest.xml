@@ -9,6 +9,12 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Tur 33 (issue #70): barkod okuyucu modülü uygulamayla birlikte insin; ilk tarama
+             beklemesin. Kamerayı Google Play Hizmetleri kullanır, CAMERA izni gerekmez. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"

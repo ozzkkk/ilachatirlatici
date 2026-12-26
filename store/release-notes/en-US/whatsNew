@@ -1,4 +1,4 @@
-• A ringing alarm can now be stopped from anywhere: Dismiss / snooze 10 min in the notification, plus a "Ringing now" card in the app
-• Sound stops even when the alarm window never opened, and a still-ringing alarm is shown after restarting the app
-• Alarms that land on the same minute no longer overlap: one sound plays, the rest queue up ("2 alarms queued")
-• Snooze choices are 5 / 10 / 15 minutes (in the window and in the app)
+• The barcode/QR reader now works in the APK: scan the code on the medicine box and the field fills itself
+• Scanning a known barcode opens that medicine instead of creating a duplicate; one barcode cannot be assigned to two medicines
+• No camera permission is requested (Google shows the scanning screen); manual entry stays available without Play Services
+• Added a "Barcode / QR" field and a "Scan" button to the medicine form

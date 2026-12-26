@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.36">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.37">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.36">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.37">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.36" defer></script>
+  <script src="./app.js?v=2026.12.25.37" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -228,8 +228,8 @@
     <input id="fileInput" type="file" accept="image/*" aria-label="İlaç görseli seç" hidden>
   </div>
   <dialog id="scanDialog" aria-labelledby="scanTitle">
-    <h2 id="scanTitle">Karekod okut</h2>
-    <p class="hint">İlaç kutusundaki barkodu veya karekodu kameraya tutun.</p>
+    <h2 id="scanTitle">Barkod okut</h2>
+    <p class="hint">İlaç kutusundaki barkodu veya karekodu okutun. APK'da tarama ekranını Google açar; kameraya tutmanız yeterli.</p>
     <div class="scan-frame"><video id="scanVideo" playsinline muted></video></div>
     <p id="scanStatus" class="hint" role="status"></p>
     <div class="review-actions">
@@ -525,6 +525,13 @@
       <label>Doz bitiş tarihi<input name="prescribedEndDate" placeholder="GG.AA.YYYY"></label>
       <label>Mevcut ilaç miktarı (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
       <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
+      <!-- Tur 33 (issue #70): kutudaki barkod okutulunca kayda yazılır; aynı barkod tekrar
+           okutulursa ilaç yeniden eklenmez, mevcut kayıt açılır. -->
+      <label for="medicineBarcode">Barkod / karekod</label>
+      <div class="barcode-row">
+        <input id="medicineBarcode" name="barcode" inputmode="numeric" autocomplete="off" maxlength="64" placeholder="Okutun veya elle yazın">
+        <button id="medicineScan" type="button" class="secondary">Okut</button>
+      </div>
       <p class="hint">Mevcut doz bitiş tarihi, mevcut ilaç miktarı ve günlük kullanım girildiğinde hesaplanır. Bu değer yalnızca stok tahminidir.</p>
       <div class="review-actions"><button id="cancelMedicine" type="button" class="secondary">İptal</button><button id="submitMedicine" type="submit" value="save" class="primary">Kaydet</button></div>
     </form>

@@ -1107,3 +1107,11 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 :root[data-theme="dark"] .ringing-card{background:#3a1f1e;border-color:#e2675e;color:#f2d9d6}
 :root[data-theme="dark"] .ringing-body{color:#e9b7b1}
 :root[data-theme="dark"] .ringing-queue{color:#f08a80}
+
+/* ---- Tur 33: barkod satırı --------------------------------------------- */
+/* Formda barkod alanı ile "Okut" düğmesi tek satırda durur; düğme alanın
+   yüksekliğine uyar, dar ekranda taşmaz. */
+.barcode-row{display:flex;gap:8px;align-items:stretch}
+.barcode-row input{flex:1 1 auto;min-width:0}
+.barcode-row button{flex:0 0 auto;padding:0 16px;white-space:nowrap}
+@media (max-width:380px){.barcode-row button{padding:0 12px}}

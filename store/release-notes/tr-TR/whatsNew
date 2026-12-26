@@ -1,4 +1,4 @@
-• Çalan alarm artık her yerden durdurulabiliyor: bildirimden Kapat / 10 dk ertele, uygulamada "Çalan alarm" kartı
-• Alarm penceresi açılmasa bile ses susuyor; uygulamayı kapatıp açsanız da çalan alarm görünüyor
-• Aynı dakikaya düşen alarmlar çakışmıyor: tek ses çalar, diğerleri sıraya girer ("2 alarm sırada")
-• Erteleme seçenekleri 5 / 10 / 15 dakika (pencerede ve uygulamada)
+• Barkod/karekod okuyucu artık APK'da çalışıyor: ilaç kutusundaki barkodu okutun, alan kendiliğinden dolar
+• Kayıtlı bir barkod okutulursa o ilaç açılır, kopya kayıt oluşmaz; aynı barkod iki ilaca yazılamaz
+• Kamera izni istenmez (tarama ekranını Google açar); Play Hizmetleri yoksa elle giriş devam eder
+• İlaç formuna "Barkod / karekod" alanı ve "Okut" düğmesi eklendi
