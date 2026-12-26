@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tur 24 · hatırlatıcılar sağdan menü</title>
+<!-- Gerçek uygulama stilleri: çekmece index.html'in #reminderDialog yapısını kullanır. -->
+<link rel="stylesheet" href="../styles.css?v=preview24">
+<style>
+  body{background:#eef1f4;padding:18px;margin:0}
+  .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;max-width:1120px;margin:0 auto}
+  .pane{width:340px;background:#f5f6f8;border:1px solid #d5dae0;border-radius:16px;overflow:hidden;
+    box-shadow:0 6px 20px #0b1c2414}
+  .pane.dark{background:#12161a;border-color:#2c333b}
+  .pane-cap{font:600 12px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+    color:#5b646d;padding:9px 13px;background:#fff;border-bottom:1px solid #e3e7ea}
+  .pane.dark .pane-cap{background:#1b2027;color:#a8b3bd;border-bottom-color:#2c333b}
+  .pane iframe{display:block;width:100%;height:520px;border:0;background:transparent}
+  .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
+    background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
+  .notes h1{font-size:17px;margin:0 0 10px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{margin-bottom:9px}
+  .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .sticky-note{margin-top:12px;padding:10px 12px;border-left:3px solid #176b52;background:#eef7f2;border-radius:8px;font-size:13px}
+  .solo body{background:transparent;padding:0;overflow:hidden}
+  .solo .wrap{display:block;max-width:none}
+  .solo .notes,.solo .pane-cap{display:none}
+  /* Önizleme sahnesi: arkada soluk ilaç listesi, önde gerçek çekmece */
+  .stage{position:relative;height:520px;overflow:hidden}
+  .stage .dim{position:absolute;inset:0;background:#0006;z-index:2}
+  .stage .page{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .stage .page .medicine-row{border-radius:12px;border:1px solid #e0e4e8}
+  .stage dialog.drawer-dialog{position:absolute;z-index:3;height:100%;box-shadow:-14px 0 44px #0005}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="pane">
+    <div class="pane-cap">Açık tema · 360 px</div>
+    <iframe title="Açık tema hatırlatıcı menüsü" src="./reminder-menu-preview.html?theme=light&solo=1"></iframe>
+  </div>
+  <div class="pane dark">
+    <div class="pane-cap">Koyu tema · 360 px</div>
+    <iframe title="Koyu tema hatırlatıcı menüsü" src="./reminder-menu-preview.html?theme=dark&solo=1"></iframe>
+  </div>
+  <div class="notes">
+    <h1>Tur 24 — hatırlatıcılar artık menü</h1>
+    <ol>
+      <li><b>Açılır pencere değil, sağdan gelen çekmece.</b> Sağ kenara yapışık, tam yükseklik, yuvarlak köşe yok;
+          <code>min(92vw,380px)</code> genişlik, 180 ms kayma animasyonu (<code>prefers-reduced-motion</code> açıksa kapalı).</li>
+      <li><b>Başlık şeridi:</b> 🔔 simgesi + “Hatırlatıcılar” + sağda <b>✕</b> (eski alttaki “Kapat” düğmesi kalktı).</li>
+      <li><b>Kısa açıklama:</b> dört satırlık paragraf tek satıra indi — menü gibi okunur, listeye yer bırakır.</li>
+      <li><b>Kaydırılan liste:</b> hatırlatıcı kartları başlık + saat + sıradaki alarm; işlem düğmeleri
+          (Kapat/Aç · Düzenle · Sil) kartın altında eşit genişlikte tek sırada.</li>
+      <li><b>Alt şerit yapışkan:</b> “＋ Yeni hatırlatıcı” her zaman erişilebilir; liste uzasa da kaymaz.</li>
+      <li><b>Davranış aynı kaldı:</b> Esc / geri tuşu / karartıya dokunma kapatır, odak menüde kalır (native <code>&lt;dialog&gt;</code>).</li>
+    </ol>
+    <div class="sticky-note"><b>Not:</b> Paneller gerçek <code>styles.css</code>’i kullanır; arkadaki liste yalnızca sahne.
+      Görsel doğrulama sizde — bir şey ters görünürse söyleyin.</div>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const solo = params.get("solo") === "1";
+  if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  const wrap = document.getElementById("wrap");
+  if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
+
+  const satir = (ad, gun, renk) => `
+    <article class="medicine-row" data-tone="${renk}">
+      <div class="row-head">
+        <label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="${ad} seç"></label>
+        <div style="min-width:0;flex:1">
+          <div class="medicine-title-line">
+            <button type="button" class="medicine-title medicine-title-toggle">${ad}</button>
+            <span class="medicine-badge ${renk}">${gun} gün kaldı</span>
+          </div>
+          <div class="medicine-metas">
+            <div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">01.01.2027</span></div>
+            <div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">6</span></div>
+          </div>
+        </div>
+        <button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="false">⌄</button>
+      </div>
+    </article>`;
+
+  const uyari = (ad, saat, sirada) => `
+    <article class="reminder-row">
+      <div class="reminder-main">
+        <strong>İlaç · ${ad}</strong>
+        <span class="reminder-detail">Günlük · Her gün ${saat}</span>
+        <span class="reminder-next hint">Sıradaki: ${sirada}</span>
+      </div>
+      <div class="reminder-actions">
+        <button type="button" class="reminder-toggle secondary">Kapat</button>
+        <button type="button" class="reminder-edit secondary">Düzenle</button>
+        <button type="button" class="reminder-delete danger">Sil</button>
+      </div>
+    </article>`;
+
+  wrap.insertAdjacentHTML("beforeend", `
+    <div class="pane dark" style="width:100%;max-width:340px;display:contents">
+    </div>
+    <div class="stage" style="width:100%;max-width:340px;border:1px solid #d5dae0;border-radius:16px;overflow:hidden">
+      <div class="page">
+        <section class="today-summary" style="margin:0">
+          <span class="today-summary-text">Bugün 0/1 doz alındı · sırada 11:00 BENIPIN 4 MG 30 FTB</span>
+          <button type="button" class="secondary">Geçmiş</button>
+        </section>
+        ${satir("BENIPIN 4 MG 30 FTB", 8, "warn")}
+        ${satir("NEXIVOL 5 MG 28 TABLET", 20, "ok")}
+      </div>
+      <div class="dim"></div>
+      <dialog class="drawer-dialog" open aria-labelledby="reminderDialogTitle">
+        <header class="drawer-head">
+          <span class="drawer-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-bell"/></svg></span>
+          <h2 id="reminderDialogTitle">Hatırlatıcılar</h2>
+          <button type="button" class="drawer-close" aria-label="Hatırlatıcılar menüsünü kapat" title="Kapat">✕</button>
+        </header>
+        <p class="hint drawer-hint">Saatlik · günlük · haftalık · aylık ilaç ve randevu alarmları. Alarm çalınca 5 dk erteleyebilirsiniz; 4 ertelemeden sonra kapanır.</p>
+        <div class="reminder-list">
+          ${uyari("BENIPIN 4 MG 30 FTB", "11:00", "27.12.2026 11:00")}
+          ${uyari("NEXIVOL 5 MG 28 TABLET", "09:00", "26.12.2026 09:00")}
+          <article class="reminder-row disabled">
+            <div class="reminder-main"><strong>Randevu · Kontrol</strong>
+              <span class="reminder-detail">Aylık · Her ayın 5'i 14:30</span>
+              <span class="reminder-next hint">Kapalı</span></div>
+            <div class="reminder-actions">
+              <button type="button" class="reminder-toggle secondary">Aç</button>
+              <button type="button" class="reminder-edit secondary">Düzenle</button>
+              <button type="button" class="reminder-delete danger">Sil</button>
+            </div>
+          </article>
+        </div>
+        <footer class="drawer-foot">
+          <button type="button" class="primary">＋ Yeni hatırlatıcı</button>
+        </footer>
+      </dialog>
+    </div>
+  `);
+</script>
+
+<svg class="icon-sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3l-2 3h14l-2-3V8a5 5 0 0 0-5-5Z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+</svg>
+</body>
+</html>

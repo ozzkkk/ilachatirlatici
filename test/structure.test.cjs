@@ -260,6 +260,27 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("prospektüs alanları (eski) hâlâ yok", [doc.querySelector(".prospektus"), doc.querySelector(".medicine-full-name"),
     doc.getElementById("prospektusDialog")], [null, null, null]);
 
+  // --- 5a2) Tur 24: hatırlatıcılar açılır pencere değil, sağdan menü ------
+  // (app kapandığı için DOM yerine HTML/CSS sözleşmesi denetlenir; açma/kapama menü testinde.)
+  const reminderHtml = html.slice(html.indexOf('id="reminderDialog"'), html.indexOf('id="reminderFormDialog"'));
+  check("hatırlatıcı menüsü çekmece sınıfında", /id="reminderDialog" class="drawer-dialog"/.test(html), true);
+  check("menü başlığı, kapatma ve alt şerit var",
+    ['class="drawer-head"', 'id="reminderDialogTitle"', 'class="drawer-close"', 'class="drawer-foot"', 'id="newReminder"']
+      .map(needle => reminderHtml.includes(needle)), [true, true, true, true, true]);
+  check("kapatma düğmesi erişilebilir", [/id="closeReminders"[^>]*aria-label="Hatırlatıcılar menüsünü kapat"/.test(reminderHtml),
+    />✕</.test(reminderHtml)], [true, true]);
+  check("eski alt Kapat düğmesi kalktı", /class="secondary">Kapat</.test(reminderHtml), false);
+  check("menü sağ kenara yapışık ve tam yükseklik", [
+    /dialog\.drawer-dialog\{[^}]*position:fixed/.test(css),
+    /dialog\.drawer-dialog\{[^}]*inset:0 0 0 auto/.test(css),
+    /dialog\.drawer-dialog\{[^}]*height:100vh;height:100dvh/.test(css),
+    /dialog\.drawer-dialog\{[^}]*border-radius:0/.test(css)], [true, true, true, true]);
+  check("menü kayarak açılır, hareket azaltmada durur", [/@keyframes drawer-in/.test(css),
+    /prefers-reduced-motion:reduce\)\{dialog\.drawer-dialog\[open\]\{animation:none\}/.test(css)], [true, true]);
+  check("menü koyu tema karşılığı", /:root\[data-theme="dark"\] dialog\.drawer-dialog\{background:#12161a/.test(css), true);
+  check("liste kaydırılır, alt şerit yapışkan", [/dialog\.drawer-dialog \.reminder-list\{[^}]*overflow-y:auto/.test(css),
+    /dialog\.drawer-dialog \.drawer-foot\{[^}]*position:sticky/.test(css)], [true, true]);
+
   // --- 5b) Menü çekmecesi: bölümler, simge sprite'ı, sayaç ---------------
   const navHtml = html.slice(html.indexOf('id="sideMenu"'), html.indexOf('</nav>', html.indexOf('id="sideMenu"')));
   check("çekmece bölümleri", [...navHtml.matchAll(/class="menu-section-title">([^<]+)</g)].map(m => m[1]),

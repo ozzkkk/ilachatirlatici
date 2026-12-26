@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.27">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.28">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.27">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.28">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.27" defer></script>
+  <script src="./app.js?v=2026.12.25.28" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -245,14 +245,18 @@
       <button id="contactClose" type="button" class="secondary">Kapat</button>
     </div>
   </dialog>
-  <dialog id="reminderDialog" aria-labelledby="reminderDialogTitle">
-    <h2 id="reminderDialogTitle">Hatırlatıcılar ve alarmlar</h2>
-    <p class="hint">Saatlik, günlük, haftalık veya aylık tekrar eden ilaç kullanımı ve randevu alarmları. Alarm çaldığında 5 dakika erteleyebilirsiniz; 4 ertelemeden sonra tamamen kapanır ve kullanılmayan ilaç için ekranın üstünde uyarı görünür.</p>
+  <!-- Tur 24: hatırlatıcılar açılır pencere değil, sağdan gelen menü (çekmece). -->
+  <dialog id="reminderDialog" class="drawer-dialog" aria-labelledby="reminderDialogTitle">
+    <header class="drawer-head">
+      <span class="drawer-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-bell"/></svg></span>
+      <h2 id="reminderDialogTitle">Hatırlatıcılar</h2>
+      <button id="closeReminders" type="button" class="drawer-close" aria-label="Hatırlatıcılar menüsünü kapat" title="Kapat">✕</button>
+    </header>
+    <p class="hint drawer-hint">Saatlik · günlük · haftalık · aylık ilaç ve randevu alarmları. Alarm çalınca 5 dk erteleyebilirsiniz; 4 ertelemeden sonra kapanır.</p>
     <div id="reminderList" class="reminder-list"></div>
-    <div class="review-actions">
-      <button id="newReminder" type="button" class="primary">Yeni hatırlatıcı</button>
-      <button id="closeReminders" type="button" class="secondary">Kapat</button>
-    </div>
+    <footer class="drawer-foot">
+      <button id="newReminder" type="button" class="primary">＋ Yeni hatırlatıcı</button>
+    </footer>
   </dialog>
   <dialog id="reminderFormDialog" class="reminder-dialog" aria-labelledby="reminderFormTitle">
     <form method="dialog" id="reminderForm" class="reminder-form">

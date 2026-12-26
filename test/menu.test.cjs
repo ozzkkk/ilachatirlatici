@@ -93,7 +93,13 @@ $("settingsDialog").close();
 click($("openMenu"));
 click($("openReminders"));
 check("Hatırlatıcı açıldı", [$("reminderDialog").open, hidden("sideMenu")], [true, true]);
-$("reminderDialog").close();
+// Tur 24: açılır pencere değil, sağdan gelen menü — başlık ve ✕ düğmesiyle kapanır.
+check("hatırlatıcı menüsü çekmece", [$("reminderDialog").classList.contains("drawer-dialog"),
+  text("reminderDialogTitle"), Boolean($("reminderDialog").querySelector(".drawer-foot #newReminder"))], [true, "Hatırlatıcılar", true]);
+click($("closeReminders"));
+check("menü ✕ ile kapanır", $("reminderDialog").open, false);
+click($("openReminders"));
+click($("reminderDialog"));
 
 // Dışarı tıklama ve Escape kapatır.
 click($("openMenu"));
