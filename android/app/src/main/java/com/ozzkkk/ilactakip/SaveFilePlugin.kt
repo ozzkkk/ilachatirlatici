@@ -23,7 +23,7 @@ import java.io.File
  * Neden gerekli: Capacitor WebView'ında indirme dinleyicisi yoktur; tarayıcıda çalışan
  * `a[download]` + blob yolu APK içinde sessizce hiçbir şey yapmıyordu. Bu köprü iki iş yapar:
  *
- *  - save  : dosyayı **İndirilenler/İlaç Takip/** klasörüne yazar. Android 10+ (API 29)
+ *  - save  : dosyayı "İndirilenler/İlaç Takip" klasörüne yazar. Android 10+ (API 29)
  *            MediaStore kullanır, izin gerekmez. Android 9 ve altında genel İndirilenler
  *            klasörüne yazar ve WRITE_EXTERNAL_STORAGE izni ister (manifest: maxSdkVersion 28).
  *  - share : dosyayı önbelleğe yazıp Android paylaşım menüsünü açar (WhatsApp, Drive, e-posta).
