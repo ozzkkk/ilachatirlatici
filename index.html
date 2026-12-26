@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.25">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.26">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.25">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.26">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.25" defer></script>
+  <script src="./app.js?v=2026.12.25.26" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -23,6 +23,10 @@
       <img class="brand-logo" src="./icons/icon-192.png" alt="" width="30" height="30">
       <strong>İlaç Takip</strong>
     </span>
+    <div class="topbar-actions">
+      <button id="openMenu" type="button" class="icon-button topbar-icon" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
+      <button id="homeButton" type="button" class="icon-button topbar-icon home-button" aria-label="Ana ekran — filtreleri sıfırla" title="Ana ekran: filtreleri sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
+    </div>
   </header>
   <div id="menuBackdrop" class="menu-backdrop hidden"></div>
   <!-- Simgeler: tek sprite, çevrimdışı çalışır (harici istek yok). -->
@@ -130,19 +134,17 @@
       <button id="todaySummaryOpen" type="button" class="secondary">Geçmiş</button>
     </section>
     <div id="chipsRow" class="chips-row">
-      <button id="openMenu" type="button" class="icon-button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>
-      <button id="homeButton" type="button" class="icon-button home-button" aria-label="Ana ekran — filtreleri sıfırla" title="Ana ekran: filtreleri sıfırla, başa dön"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></button>
       <div id="filterChips" class="filter-chips" role="group" aria-label="Durum filtresi">
-        <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">Tümü</button>
-        <button type="button" class="filter-chip" data-filter="urgent" aria-pressed="false">Acil (≤3 gün)</button>
-        <button type="button" class="filter-chip" data-filter="soon" aria-pressed="false">Yakın (≤7 gün)</button>
-        <button type="button" class="filter-chip" data-filter="expired" aria-pressed="false">Süresi geçen</button>
+        <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true" title="Tüm ilaçlar">Tümü</button>
+        <button type="button" class="filter-chip" data-filter="urgent" aria-pressed="false" aria-label="Acil (3 gün veya daha az)" title="Acil: 3 gün veya daha az">Acil ≤3</button>
+        <button type="button" class="filter-chip" data-filter="soon" aria-pressed="false" aria-label="Yakın (7 gün veya daha az)" title="Yakın: 7 gün veya daha az">Yakın ≤7</button>
+        <button type="button" class="filter-chip" data-filter="expired" aria-pressed="false" title="Süresi geçen ilaçlar">Süresi geçen</button>
       </div>
       <label class="search-wrap chips-search" for="searchInput"><input id="searchInput" type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara" autocomplete="off"></label>
-      <label class="sort-control chips-sort" for="sortMedicines"><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala"><option value="actualEnd" selected>Mevcut doz bitiş tarihi</option><option value="prescriptionDate">Reçete tarihi</option><option value="prescribedEndDate">Doz bitiş tarihi</option><option value="">Eklenme sırası</option></select></label>
+      <label class="sort-control chips-sort" for="sortMedicines"><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala" title="Sıralama: mevcut doz bitişi · reçete tarihi · planlanan bitiş · eklenme sırası"><option value="actualEnd" selected>Mevcut bitiş</option><option value="prescriptionDate">Reçete</option><option value="prescribedEndDate">Planlanan</option><option value="">Eklenme</option></select></label>
     </div>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
-    <p id="status" class="status" role="status">İlaçlarınızı ekleyerek takibe başlayın.</p>
+    <p id="status" class="status" role="status"></p>
     <section id="review" class="review hidden">
       <div class="review-head"><h2>OCR sonuçlarını kontrol et</h2><span id="ocrCount"></span></div>
       <p class="hint">Okunamayan veya kesilmiş alanları kaydetmeden önce düzeltin. OCR sonucu kendiliğinden kesin kabul edilmez.</p>

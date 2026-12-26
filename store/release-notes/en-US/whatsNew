@@ -1,4 +1,5 @@
-• Removed the medicine-photo feature: no thumbnail slot, no camera/gallery buttons, no web image search, no related setting
-• The row title now shows only the medicine name and status badge; long names get the full width
-• Privacy: no image-search requests and no CORS proxy are used
-• Stock deduction, scrolling top area, home button and select-all fixes are unchanged
+• Cleaner top area: ☰ and 🏠 now sit in the top bar; filter chips fit on one line
+• Shorter chips (All · Due ≤3 · Soon ≤7 · Expired) with full text in the tooltip
+• Sort box no longer clips: Current · Prescription · Planned · Added
+• Empty list hides the filter row and the “select all” bar; duplicate empty text removed
+• Today summary squeezed to two lines with truncation
