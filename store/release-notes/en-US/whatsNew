@@ -1,5 +1,5 @@
-• The reminders screen is calmer: rows collapse to one line and expand into "next time · dose · actions"
-• The list is grouped into Today · Upcoming · Off sections; "Off" starts collapsed
-• The "not taken" banner stays on one line and expands with "All"
-• Tapping a medicine card opens a detail page: stock, days left, reminder times, recent doses
-• Medicine records now store a dose amount ("1 tablet" / "2 capsules") shown in reminders, the alarm window and notifications
+• Calmer reminders: rows collapse to one line and expand into next time + dose + actions
+• Grouped into Today · Upcoming · Off ("Off" starts collapsed)
+• The "not taken" banner stays on one line, expands with "All"
+• Tap a medicine card for details: stock, days left, reminder times, recent doses
+• Dose amount ("1 tablet") now shows in reminders, the alarm and notifications

@@ -1,5 +1,5 @@
-• Hatırlatıcılar ekranı sadeleşti: satırlar kapalıyken tek satır, dokununca "sıradaki saat · doz · işlemler" açılıyor
-• Liste artık Bugün · Yaklaşan · Kapalı bölümlerine ayrıldı; "Kapalı" varsayılan olarak katlı
-• Üstteki "Kullanılmadı" uyarısı tek satırda kalıyor, "Tümü" ile açılıyor
-• Karta dokununca ilaç detay sayfası açılıyor: stok, kalan gün, hatırlatıcı saatleri, son kullanımlar
-• İlaç kaydına doz miktarı eklendi ("1 tablet" / "2 kapsül"); hatırlatıcı, alarm penceresi ve bildirimde görünüyor
+• Hatırlatıcılar sadeleşti: satır kapalıyken tek satır, dokununca sıradaki saat + doz + işlemler
+• Liste Bugün · Yaklaşan · Kapalı bölümlerine ayrıldı ("Kapalı" varsayılan katlı)
+• "Kullanılmadı" uyarısı tek satırda kalıyor, "Tümü" ile açılıyor
+• Karta dokununca ilaç detayı: stok, kalan gün, hatırlatıcı saatleri, son kullanımlar
+• Doz miktarı ("1 tablet") hatırlatıcı, alarm ve bildirimde görünüyor
