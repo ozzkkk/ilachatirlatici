@@ -96,6 +96,11 @@ jobs:
             grep -v -E "^[[:space:]]*(at |\.\.\.)" gradle-build.log | grep -v -E "^> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$" | tail -100 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # Kotlin/Java derleme hatalarını annotation olarak yayınla: run günlükleri
+          # bazı ortamlarda indirilemiyor, annotation'lar her zaman okunabiliyor.
+          grep -E "^(e|w): |error: " gradle-build.log | head -12 | while IFS= read -r line; do
+            echo "::error::${line//::/_}"
+          done
       - name: Releases'e yükle (kurulabilir APK)
         if: ${{ inputs.publish_release }}
         env:
