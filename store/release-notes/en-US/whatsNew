@@ -1,4 +1,3 @@
-• Reminders now open as a right-side menu: title + ✕ on top, sticky “New reminder” at the bottom
-• Cards show title · time · next alarm with Kapat/Düzenle/Sil in one row
-• Description shortened to one line; list scrolls, menu is full height
-• Escape, back button and tapping the scrim close it
+• Reminders are now a separate menu page: full screen, “‹ Back” on the left, reminder count in the title
+• Sticky “＋ New reminder” at the bottom; Kapat/Aç · Düzenle · Sil in one row per card
+• Fix: the app no longer starts with the reminders page open and Back now closes it

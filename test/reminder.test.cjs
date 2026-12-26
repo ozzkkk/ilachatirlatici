@@ -77,6 +77,9 @@ function capacitorStub(buffer) {
   const listText = app.document.getElementById("reminderList").textContent;
   check("listede ilaç adı ve tekrar görünüyor", /Parol 500 mg/.test(listText) && /Her gün 09:00/.test(listText), true);
   check("sıradaki alarm 25.12 09:00", /25\.12\.2026 09:00/.test(listText), true);
+  // Tur 25: menü sayfası başlığında hatırlatıcı sayısı görünür.
+  check("menü sayfası sayacı", app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
+  check("menü sayfası sınıfı", app.document.getElementById("reminderDialog").classList.contains("page-dialog"), true);
   app.close();
 
   // --- 1b) Form düzeni: bölümler + canlı özet + hızlı saat çipleri ---------

@@ -274,7 +274,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.28";
+const APP_BUILD = "2026.12.25.29";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1206,6 +1206,9 @@ function renderReminderList() {
   const root = $("reminderList");
   if (!root) return;
   root.innerHTML = "";
+  // Tur 25: menü sayfasının başlığında kaç hatırlatıcı olduğu yazar.
+  const count = $("reminderCount");
+  if (count) count.textContent = reminders.length ? reminders.length + " hatırlatıcı" : "";
   if (!reminders.length) {
     const empty = document.createElement("p");
     empty.className = "hint";
