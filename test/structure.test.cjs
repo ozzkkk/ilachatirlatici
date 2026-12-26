@@ -572,7 +572,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("saat yazı boyutuyla ölçeklenir", /\.topbar-clock\{[^}]*font-size:calc\(15px \* var\(--text-scale\)\)/.test(css), true);
   check("saat kodu", [/function syncTopbarClock\(/.test(appJs), /function topbarClockText\(/.test(appJs),
     /window\.setInterval\(syncTopbarClock, 1000\)/.test(appJs),
-    /syncTopbarClock\(\);reconcileStock\(\)/.test(appJs)], [true, true, true, true]);
+    /syncTopbarClock\(\);refreshRinging\(\);reconcileStock\(\)/.test(appJs)], [true, true, true, true]);
 
   const t29 = createApp({ when: [2026, 12, 24, 9, 5], records: [medicine()], stub: window => { window.console.warn = () => {}; } });
   await new Promise(resolve => setTimeout(resolve, 40));

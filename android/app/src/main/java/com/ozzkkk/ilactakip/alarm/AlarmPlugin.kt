@@ -219,6 +219,81 @@ class AlarmPlugin : Plugin() {
         }
     }
 
+    /** Şu an çalan alarm var mı? Arayüz "Çalan alarm" kartını buna göre gösterir. */
+    @PluginMethod
+    fun ringing(call: PluginCall) {
+        val current = AlarmRing.current(context)
+        val result = JSObject()
+        result.put("ringing", current != null)
+        result.put("queue", AlarmRing.queueSize(context))
+        if (current != null) {
+            result.put("id", current.optString("id"))
+            result.put("at", current.optLong("at", 0L))
+            result.put("title", current.optString("title", ""))
+            result.put("body", current.optString("body", ""))
+            result.put("snooze", current.optInt("snooze", 0))
+        }
+        call.resolve(result)
+    }
+
+    /** Çalan alarmı kapatır (action: taken · skipped · missed). Sıradaki alarm varsa başlar. */
+    @PluginMethod
+    fun stop(call: PluginCall) {
+        val action = call.getString("action") ?: "skipped"
+        sendDecision(AlarmService.ACTION_DISMISS, action, 0)
+        call.resolve(JSObject().put("ringing", AlarmRing.isRinging(context)))
+    }
+
+    /** Çalan alarmı 5/10/15 dakika erteler; erteleme alarmı cihazda kurulur. */
+    @PluginMethod
+    fun snooze(call: PluginCall) {
+        val minutes = call.getInt("minutes") ?: 10
+        sendDecision(AlarmService.ACTION_SNOOZE, null, minutes)
+        call.resolve(JSObject().put("minutes", minutes))
+    }
+
+    /** Çalan alarmın penceresini öne getirir (pencere arkada kaldıysa). */
+    @PluginMethod
+    fun show(call: PluginCall) {
+        val current = AlarmRing.current(context)
+        if (current == null) {
+            call.reject("Çalan alarm yok.")
+            return
+        }
+        val intent = Intent(context, AlarmActivity::class.java).apply {
+            putExtra("id", current.optString("id"))
+            putExtra("at", current.optLong("at", 0L))
+            putExtra("title", current.optString("title", "İlaç zamanı"))
+            putExtra("body", current.optString("body", ""))
+            putExtra("sound", current.optBoolean("sound", true))
+            putExtra("vibrate", current.optBoolean("vibrate", true))
+            putExtra("snooze", current.optInt("snooze", 0))
+            putExtra("doneLabel", current.optString("doneLabel", "Tamam"))
+        }
+        try {
+            val host = activity ?: context
+            if (host !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            host.startActivity(intent)
+            call.resolve(JSObject().put("opened", true))
+        } catch (error: Exception) {
+            call.reject("Alarm penceresi açılamadı: " + (error.message ?: "bilinmeyen hata"))
+        }
+    }
+
+    /** Kararı (kapat/ertele) çalışan servise iletir; servis sesi keser ve sıradakine geçer. */
+    private fun sendDecision(serviceAction: String, alarmAction: String?, minutes: Int) {
+        try {
+            val intent = Intent(context, AlarmService::class.java).apply {
+                action = serviceAction
+                if (alarmAction != null) putExtra("action", alarmAction)
+                if (minutes > 0) putExtra("minutes", minutes)
+            }
+            context.startService(intent)
+        } catch (error: Exception) {
+            android.util.Log.w("FullScreenAlarm", "Alarm kararı iletilemedi", error)
+        }
+    }
+
     @PluginMethod
     fun consumeActions(call: PluginCall) {
         val result = JSObject()

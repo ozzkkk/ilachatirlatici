@@ -9,12 +9,16 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Tam ekran alarm bildirimi (Tur 31).
+ * Tam ekran alarm bildirimi.
  *
  * Android 12+ arka planda ön plan servisi başlatmayı kısıtlar; bu yüzden AlarmReceiver
  * servisi başlatamazsa aynı bildirim doğrudan buradan gösterilir. Bildirim yüksek
  * öncelikli + `setFullScreenIntent` olduğu için kilit ekranında pencere açılabilir,
  * kanal sesi de çalar. AlarmService de aynı bildirimi kullanır (tek kimlik, çift bildirim yok).
+ *
+ * Tur 32: bildirime **Kapat** ve **10 dk ertele** düğmeleri eklendi. Böylece alarm penceresi
+ * açılamasa bile (arka plan kısıtı) ses bildirimden durdurulabilir; sırada bekleyen alarm
+ * varsa başlıkta sayısı yazar.
  */
 object AlarmNotifier {
     const val NOTIFICATION_ID = 4201
@@ -51,6 +55,20 @@ object AlarmNotifier {
         )
     }
 
+    /** Servise karar gönderen niyet (bildirim düğmeleri). */
+    private fun decisionIntent(context: Context, action: String, minutes: Int = 0): PendingIntent {
+        val intent = Intent(context, AlarmService::class.java).apply {
+            this.action = action
+            if (minutes > 0) putExtra("minutes", minutes)
+        }
+        return PendingIntent.getService(
+            context,
+            (action + "|" + minutes).hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     /** Yüksek öncelikli, tam ekran izinli alarm bildirimi. */
     fun build(
         context: Context,
@@ -61,12 +79,14 @@ object AlarmNotifier {
         sound: Boolean,
         vibrate: Boolean,
         snooze: Int,
-        doneLabel: String
+        doneLabel: String,
+        queued: Int = 0
     ): Notification {
         val content = contentIntent(context, id, at, title, body, sound, vibrate, snooze, doneLabel)
+        val suffix = if (queued > 0) " · " + queued + " alarm sırada" else ""
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title)
+            .setContentTitle(title + suffix)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -76,6 +96,9 @@ object AlarmNotifier {
             .setAutoCancel(false)
             .setContentIntent(content)
             .setFullScreenIntent(content, true)
+            // Penceresi açılmayan cihazlarda sesi buradan durdurabilmek için düğmeler.
+            .addAction(0, "Kapat", decisionIntent(context, AlarmService.ACTION_DISMISS))
+            .addAction(0, "10 dk ertele", decisionIntent(context, AlarmService.ACTION_SNOOZE, 10))
             .build()
     }
 

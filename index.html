@@ -8,19 +8,39 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.35">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.36">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.35">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.36">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.35" defer></script>
+  <script src="./app.js?v=2026.12.25.36" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
        Sağdaki boşluk, düğmelerin genişliği kadar: ad böylece gerçekten ortalanır.
        Tur 29: en sağda saat durur (mutlak konum, adı ortada bırakır). -->
+  <!-- Tur 32: çalan alarm kartı. Alarm penceresi açılamadığında da ses buradan durdurulabilir;
+       uygulama kapanıp açılsa bile "hâlâ çalıyor" bilgisi cihazdan okunur. -->
+  <section id="ringingCard" class="ringing-card hidden" aria-live="assertive" aria-labelledby="ringingTitle">
+    <div class="ringing-head">
+      <span class="ringing-ico" aria-hidden="true">⏰</span>
+      <div class="ringing-text">
+        <strong id="ringingTitle">Alarm çalıyor</strong>
+        <span id="ringingBody" class="ringing-body"></span>
+        <span id="ringingQueue" class="ringing-queue hidden"></span>
+      </div>
+    </div>
+    <div class="ringing-actions">
+      <button id="ringingDone" type="button" class="primary">Kullandım</button>
+      <button id="ringingSnooze5" type="button" class="secondary">5 dk</button>
+      <button id="ringingSnooze10" type="button" class="secondary">10 dk</button>
+      <button id="ringingSnooze15" type="button" class="secondary">15 dk</button>
+      <button id="ringingStop" type="button" class="secondary">Kapat</button>
+      <button id="ringingShow" type="button" class="secondary">Pencereye git</button>
+    </div>
+  </section>
   <header class="topbar">
     <div class="topbar-actions">
       <button id="openMenu" type="button" class="icon-button topbar-icon" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sideMenu">☰</button>

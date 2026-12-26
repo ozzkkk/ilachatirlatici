@@ -96,13 +96,30 @@ class AlarmActivity : AppCompatActivity() {
             )
         )
         root.addView(button(doneLabel, Color.parseColor("#176b52"), Color.WHITE) { dismiss("taken") })
-        val snoozeButton = button(
-            if (snoozeCount >= SNOOZE_LIMIT) "Erteleme hakkı doldu" else "5 dk ertele",
-            Color.parseColor("#243040"), Color.WHITE
-        ) { snooze() }
-        snoozeButton.isEnabled = snoozeCount < SNOOZE_LIMIT
-        snoozeButton.alpha = if (snoozeButton.isEnabled) 1f else 0.5f
-        root.addView(snoozeButton)
+        // Tur 32: tek "5 dk" yerine üç erteleme seçeneği (5 / 10 / 15 dk).
+        if (snoozeCount < SNOOZE_LIMIT) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).also { it.setMargins(0, dp(10), 0, 0) }
+            }
+            for (minutes in SNOOZE_CHOICES) {
+                val choice = button(minutes.toString() + " dk", Color.parseColor("#243040"), Color.WHITE) {
+                    snooze(minutes)
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f).also { it.setMargins(dp(3), 0, dp(3), 0) }
+                }
+                row.addView(choice)
+            }
+            root.addView(row)
+        } else {
+            root.addView(
+                text("Erteleme hakkı doldu (en fazla " + SNOOZE_LIMIT + ")", 14f, Color.parseColor("#9fb0bb"), bold = false)
+            )
+        }
         root.addView(button("Kapat", Color.parseColor("#243040"), Color.parseColor("#d8e2e8")) { dismiss("skipped") })
         return root
     }
@@ -133,34 +150,36 @@ class AlarmActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun snooze() {
-        if (snoozeCount < SNOOZE_LIMIT) {
-            AlarmActions.record(this, alarmId, "snoozed")
-            AlarmScheduler.schedule(
-                this,
-                alarmId,
-                System.currentTimeMillis() + SNOOZE_MS,
-                titleText,
-                bodyText,
-                soundOn,
-                vibrateOn,
-                snoozeCount + 1,
-                doneLabel
-            )
-        } else {
-            AlarmActions.record(this, alarmId, "missed")
+    /**
+     * Erteleme kararı servise bırakılır: kayıt, yeni alarm (5/10/15 dk) ve kuyruktaki
+     * sıradaki alarmın başlatılması AlarmService'te tek yerden yapılır.
+     */
+    private fun snooze(minutes: Int) {
+        if (snoozeCount >= SNOOZE_LIMIT) {
+            decide(AlarmService.ACTION_DISMISS, "missed")
+            return
         }
-        stopAlarm()
+        decide(AlarmService.ACTION_SNOOZE, null, minutes)
     }
 
+    /** Kararı (kullandım/kapat) servise iletir; servis sesi keser ve sıradakine geçer. */
     private fun dismiss(action: String) {
-        AlarmActions.record(this, alarmId, action)
-        stopAlarm()
+        decide(AlarmService.ACTION_DISMISS, action)
     }
 
-    private fun stopAlarm() {
+    private fun decide(serviceAction: String, alarmAction: String?, minutes: Int = 0) {
         handler.removeCallbacks(closeTask)
-        try { stopService(Intent(this, AlarmService::class.java)) } catch (error: Exception) { }
+        try {
+            val intent = Intent(this, AlarmService::class.java).apply {
+                action = serviceAction
+                if (alarmAction != null) putExtra("action", alarmAction)
+                if (minutes > 0) putExtra("minutes", minutes)
+            }
+            startService(intent)
+        } catch (error: Exception) {
+            // Servise ulaşılamazsa sesi doğrudan kendimiz kısmaya çalışırız.
+            try { stopService(Intent(this, AlarmService::class.java)) } catch (inner: Exception) { }
+        }
         finish()
     }
 
@@ -176,7 +195,7 @@ class AlarmActivity : AppCompatActivity() {
 
     companion object {
         private const val SNOOZE_LIMIT = 4
-        private const val SNOOZE_MS = 5 * 60 * 1000L
+        private val SNOOZE_CHOICES = intArrayOf(5, 10, 15)
         private const val MAX_OPEN_MS = 10 * 60 * 1000L
     }
 }

@@ -13,7 +13,11 @@ object AlarmActions {
     private const val KEY = "pending"
     private const val LIMIT = 50
 
-    fun record(context: Context, id: String, action: String) {
+    /**
+     * Kararı kaydeder. Ertelemede `minutes` ve `nextAt` (yeni alarm zamanı) da yazılır;
+     * web katmanı ertelemeyi bu saatten planlar (Tur 32: 5/10/15 dk seçenekleri).
+     */
+    fun record(context: Context, id: String, action: String, minutes: Int = 0, nextAt: Long = 0L) {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val array = try { JSONArray(preferences.getString(KEY, "[]")) } catch (error: Exception) { JSONArray() }
         array.put(
@@ -21,6 +25,8 @@ object AlarmActions {
                 put("id", id)
                 put("action", action)
                 put("at", System.currentTimeMillis())
+                if (minutes > 0) put("minutes", minutes)
+                if (nextAt > 0L) put("nextAt", nextAt)
             }
         )
         val trimmed = if (array.length() > LIMIT) {
