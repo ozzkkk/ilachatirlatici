@@ -26,16 +26,17 @@ const text = id => $(id).textContent.replace(/\s+/g, " ").trim();
 
 // --- 1) Üst çubuk: ad (en solda) · arama · sıralama ---------------------
 const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id || node.className);
-// Tur 8: üst çubukta yalnızca ad kaldı; arama + sıralama çipler satırının en sağında.
-check("üst çubukta yalnızca ad var", headerIds, ["brand"]);
+// Tur 22: üst çubukta ad + sağda ☰/🏠; çipler satırında yalnızca filtre, arama, sıralama.
+check("üst çubukta ad ve düğmeler", headerIds, ["brand", "topbar-actions"]);
 check("çipler satırı sırası", [...$("chipsRow").children].map(node => node.id || node.className),
-  ["openMenu", "homeButton", "filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
+  ["filterChips", "search-wrap chips-search", "sort-control chips-sort"]);
 check("arama ve sıralama çiplerin sağında", [...$("chipsRow").children].indexOf($("searchInput").closest("label")),
   [...$("chipsRow").children].length - 2);
 check("çipler satırında üç filtre öğesi birlikte", $("chipsRow").querySelectorAll(".filter-chip").length, 4);
 check("uygulama adı en solda", doc.querySelector(".topbar").firstElementChild.classList.contains("brand"), true);
-check("menü düğmesi alt satırda", [doc.querySelector(".topbar #openMenu"), $("openMenu").parentElement.id], [null, "chipsRow"]);
-check("menü düğmesi Tümü çipinin solunda", [...$("chipsRow").children].map(node => node.id).filter(Boolean), ["openMenu", "homeButton", "filterChips"]);
+check("menü düğmesi üst çubukta", [Boolean(doc.querySelector(".topbar #openMenu")),
+  $("openMenu").parentElement.className, doc.querySelectorAll("#chipsRow #openMenu").length], [true, "topbar-actions", 0]);
+check("üst çubuk düğme sırası", [...$("openMenu").parentElement.children].map(node => node.id), ["openMenu", "homeButton"]);
 check("ana ekran düğmesi menünün sağında", [$("homeButton").previousElementSibling.id, $("homeButton").getAttribute("aria-label")], ["openMenu", "Ana ekran — filtreleri sıfırla"]);
 check("menü düğmesi", [text("openMenu"), $("openMenu").getAttribute("aria-expanded")], ["☰", "false"]);
 
@@ -265,9 +266,10 @@ check("tümünü seç kutusu satır tikleriyle aynı sütunda", /\.sort-bar \.se
   && /\.medicine-select\{[^}]*width:17px/.test(rowCss), true);
 const sortSelect = $("sortMedicines");
 check("açılışta varsayılan sıralama mevcut doz bitişi", [sortSelect.value, sortSelect.options[0].value], ["actualEnd", "actualEnd"]);
-check("sıralama etiketi", sortSelect.selectedOptions[0].textContent, "Mevcut doz bitiş tarihi");
+check("sıralama etiketi", sortSelect.selectedOptions[0].textContent, "Mevcut bitiş");
 check("sıralama seçenekleri", [...sortSelect.options].map(option => option.textContent),
-  ["Mevcut doz bitiş tarihi", "Reçete tarihi", "Doz bitiş tarihi", "Eklenme sırası"]);
+  ["Mevcut bitiş", "Reçete", "Planlanan", "Eklenme"]);
+check("sıralama tam açıklaması title'da", /mevcut doz bitişi · reçete tarihi · planlanan bitiş/.test(sortSelect.title), true);
 sortSelect.value = "prescribedEndDate";
 sortSelect.dispatchEvent(new app.window.Event("change", { bubbles: true }));
 check("sıralama seçimi korunuyor", $("sortMedicines").value, "prescribedEndDate");
@@ -358,6 +360,22 @@ check("konsol hatası yok", app.errors.length, 0);
   check("ikinci PDF de üretildi", pdfBlobs.length, 2);
   search("");
   check("PDF sonrası konsol hatası yok", app.errors.length, 0);
+
+  // --- Tur 22: boş listede üst bölge sade kalır ---------------------------
+  const emptyApp = createApp({ when: [2026, 12, 25, 9, 30], records: [] });
+  const eDoc = emptyApp.document;
+  const e$ = id => eDoc.getElementById(id);
+  check("boş listede filtre satırı gizli", e$("chipsRow").classList.contains("hidden"), true);
+  check("boş listede tümünü seç çubuğu gizli", e$("sortBar").classList.contains("hidden"), true);
+  check("boş liste mesajı yalnızca kart içinde", [eDoc.querySelector(".status").textContent.trim(),
+    eDoc.querySelector(".empty-title").textContent], ["", "Henüz ilaç kaydı yok."]);
+  check("boş listede ilk ilaç düğmesi", eDoc.querySelector(".empty-add").textContent, "İlk ilacını ekle");
+  check("☰ ve 🏠 üst çubukta, çipler satırında değil",
+    [Boolean(eDoc.querySelector(".topbar .topbar-actions #openMenu")),
+     Boolean(eDoc.querySelector("#chipsRow #openMenu"))], [true, false]);
+  check("boş listenin konsolu temiz", emptyApp.errors.length, 0);
+  emptyApp.close();
+
   app.close();
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");

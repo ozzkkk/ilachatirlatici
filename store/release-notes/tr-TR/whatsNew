@@ -1,4 +1,5 @@
-• İlaç fotoğrafı ekleme kaldırıldı: küçük resim alanı, kamera/galeri düğmeleri, webde görsel arama ve ilgili ayar yok
-• Satır başlığı artık yalnızca ilaç adı + durum rozeti; uzun adlar daha geniş alanda sarar
-• Gizlilik: hiçbir görsel arama hizmetine istek gitmiyor, CORS köprüsü kullanılmıyor
-• Stok düşümü, üst bölge, ana ekran düğmesi ve tümünü seç düzeltmeleri korunuyor
+• Üst bölge sadeleşti: ☰ ve 🏠 üst çubuğun sağında, filtre çipleri tek satırda
+• Çipler kısaldı (Tümü · Acil ≤3 · Yakın ≤7 · Süresi geçen), tam açıklama dokunma ipucunda
+• Sıralama kutusu taşmıyor: Mevcut bitiş · Reçete · Planlanan · Eklenme
+• Boş listede filtre satırı ve “tümünü seç” çubuğu gizlenir; yinelenen boş metin kalktı
+• Bugün özeti iki satıra sıkıştı, taşan metin kırpılıyor

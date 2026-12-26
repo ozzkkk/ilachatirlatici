@@ -92,7 +92,11 @@ const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 
   // --- 5) Filtre çipleri -------------------------------------------------
   check("çip etiketleri", [...doc.querySelectorAll("#filterChips .filter-chip")].map(node => node.textContent),
-    ["Tümü", "Acil (≤3 gün)", "Yakın (≤7 gün)", "Süresi geçen"]);
+    ["Tümü", "Acil ≤3", "Yakın ≤7", "Süresi geçen"]);
+  // Tur 22: kısa etiketlerin tam karşılığı erişilebilir ad / title olarak durur.
+  check("çiplerin tam açıklaması", [...doc.querySelectorAll("#filterChips .filter-chip")]
+    .map(node => node.getAttribute("aria-label") || node.title),
+    ["Tüm ilaçlar", "Acil (3 gün veya daha az)", "Yakın (7 gün veya daha az)", "Süresi geçen ilaçlar"]);
   check("çip CSS", /\.filter-chip\.active\{background:#176b52/.test(css), true);
   check("başlangıçta tüm satırlar", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
   doc.querySelector('#filterChips .filter-chip[data-filter="expired"]').click();

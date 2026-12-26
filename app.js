@@ -274,7 +274,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.25";
+const APP_BUILD = "2026.12.25.26";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1734,6 +1734,10 @@ function render() {
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   selectedIds = new Set([...selectedIds].filter(id => inView.some(m => m.id === id)));
+  // Tur 22: boş listede üst bölge sade kalır — seçim çubuğu ve filtre satırı gizlenir.
+  const sortBarEl = $("sortBar"), chipsEl = $("chipsRow");
+  if (sortBarEl) sortBarEl.classList.toggle("hidden", visible.length === 0);
+  if (chipsEl) chipsEl.classList.toggle("hidden", medicines.length === 0);
   const archivedCount = medicines.filter(m => m.archived).length;
   const archiveLabel = $("archiveViewLabel"), archiveCount = $("archiveCount");
   if (archiveLabel) archiveLabel.textContent = showingArchive ? "Aktif ilaçlar" : "Arşiv";
