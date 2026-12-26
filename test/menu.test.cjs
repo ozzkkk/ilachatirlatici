@@ -91,13 +91,16 @@ click($("openSettings"));
 check("Ayarlar açıldı", [$("settingsDialog").open, hidden("sideMenu")], [true, true]);
 $("settingsDialog").close();
 click($("openMenu"));
+// Tur 25: sayfa kapalıyken görünmez (Tur 24 hatası: açılışta açık görünüyordu).
+check("hatırlatıcı sayfası kapalıyken gizli", app.window.getComputedStyle($("reminderDialog")).display, "none");
 click($("openReminders"));
 check("Hatırlatıcı açıldı", [$("reminderDialog").open, hidden("sideMenu")], [true, true]);
-// Tur 24: açılır pencere değil, sağdan gelen menü — başlık ve ✕ düğmesiyle kapanır.
-check("hatırlatıcı menüsü çekmece", [$("reminderDialog").classList.contains("drawer-dialog"),
-  text("reminderDialogTitle"), Boolean($("reminderDialog").querySelector(".drawer-foot #newReminder"))], [true, "Hatırlatıcılar", true]);
+// Tur 25: ayrı menü sayfası — başlık, sayaç, geri düğmesi ve alt şerit.
+check("hatırlatıcı menü sayfası", [$("reminderDialog").classList.contains("page-dialog"),
+  text("reminderDialogTitle"), Boolean($("reminderDialog").querySelector(".page-foot #newReminder"))], [true, "Hatırlatıcılar", true]);
+check("hatırlatıcı yokken sayaç boş", text("reminderCount"), "");
 click($("closeReminders"));
-check("menü ✕ ile kapanır", $("reminderDialog").open, false);
+check("geri düğmesi menüyü kapatır", $("reminderDialog").open, false);
 click($("openReminders"));
 click($("reminderDialog"));
 

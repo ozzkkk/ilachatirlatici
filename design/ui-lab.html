@@ -341,13 +341,14 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><span class="tag" style="background:#2f5fa8">L</span><h2>Hatırlatıcılar artık sağdan menü</h2>
-      <small>uygulandı (2026.12.25.28)</small></div>
-    <p class="note">Hatırlatıcılar ortada açılan bir pencereydi; ekranı kaplıyor ve listeye yer bırakmıyordu. Artık
-      <b>sağdan gelen çekmece</b>: üstte 🔔 + “Hatırlatıcılar” + <b>✕</b> (alttaki dublör “Kapat” kaldırıldı), kısa tek satır
-      açıklama, kaydırılan hatırlatıcı kartları ve altta yapışkan <b>＋ Yeni hatırlatıcı</b>. Esc/geri tuşu/karartı
-      kapatır, odak menüde kalır (native <code>&lt;dialog&gt;</code> korunur). Görsel kontrol:
-      <a href="./reminder-menu-preview.html"><code>design/reminder-menu-preview.html</code></a></p>
+    <div class="card-head"><span class="tag" style="background:#2f5fa8">L</span><h2>Hatırlatıcılar ayrı menü sayfası</h2>
+      <small>uygulandı (2026.12.25.29)</small></div>
+    <p class="note">İlk denemede sağdan çekmece yapılmıştı; istenen <b>ayrı bir menü sayfası</b>. Artık tam ekran sayfa:
+      solda <b>‹ Geri</b>, “Hatırlatıcılar” başlığı, <b>hatırlatıcı sayacı</b>, sağda 🔔; gövdede kısa açıklama ve kaydırılan
+      kartlar; altta sabit <b>＋ Yeni hatırlatıcı</b>. <b>Hata düzeltmesi:</b> çekmece sürümünde
+      <code>dialog{display:flex}</code> yazar kuralı tarayıcının “kapalıysa gösterme” kuralını eziyordu — uygulama
+      hatırlatıcı sayfası açık başlıyor ve ✕ kapatmıyordu. Artık <code>dialog.page-dialog:not([open]){display:none}</code>.
+      Görsel kontrol: <a href="./reminder-menu-preview.html"><code>design/reminder-menu-preview.html</code></a></p>
   </section>
 
   <section class="card">

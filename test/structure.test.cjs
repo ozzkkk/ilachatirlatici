@@ -260,26 +260,30 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("prospektüs alanları (eski) hâlâ yok", [doc.querySelector(".prospektus"), doc.querySelector(".medicine-full-name"),
     doc.getElementById("prospektusDialog")], [null, null, null]);
 
-  // --- 5a2) Tur 24: hatırlatıcılar açılır pencere değil, sağdan menü ------
-  // (app kapandığı için DOM yerine HTML/CSS sözleşmesi denetlenir; açma/kapama menü testinde.)
-  const reminderHtml = html.slice(html.indexOf('id="reminderDialog"'), html.indexOf('id="reminderFormDialog"'));
-  check("hatırlatıcı menüsü çekmece sınıfında", /id="reminderDialog" class="drawer-dialog"/.test(html), true);
-  check("menü başlığı, kapatma ve alt şerit var",
-    ['class="drawer-head"', 'id="reminderDialogTitle"', 'class="drawer-close"', 'class="drawer-foot"', 'id="newReminder"']
-      .map(needle => reminderHtml.includes(needle)), [true, true, true, true, true]);
-  check("kapatma düğmesi erişilebilir", [/id="closeReminders"[^>]*aria-label="Hatırlatıcılar menüsünü kapat"/.test(reminderHtml),
-    />✕</.test(reminderHtml)], [true, true]);
-  check("eski alt Kapat düğmesi kalktı", /class="secondary">Kapat</.test(reminderHtml), false);
-  check("menü sağ kenara yapışık ve tam yükseklik", [
-    /dialog\.drawer-dialog\{[^}]*position:fixed/.test(css),
-    /dialog\.drawer-dialog\{[^}]*inset:0 0 0 auto/.test(css),
-    /dialog\.drawer-dialog\{[^}]*height:100vh;height:100dvh/.test(css),
-    /dialog\.drawer-dialog\{[^}]*border-radius:0/.test(css)], [true, true, true, true]);
-  check("menü kayarak açılır, hareket azaltmada durur", [/@keyframes drawer-in/.test(css),
-    /prefers-reduced-motion:reduce\)\{dialog\.drawer-dialog\[open\]\{animation:none\}/.test(css)], [true, true]);
-  check("menü koyu tema karşılığı", /:root\[data-theme="dark"\] dialog\.drawer-dialog\{background:#12161a/.test(css), true);
-  check("liste kaydırılır, alt şerit yapışkan", [/dialog\.drawer-dialog \.reminder-list\{[^}]*overflow-y:auto/.test(css),
-    /dialog\.drawer-dialog \.drawer-foot\{[^}]*position:sticky/.test(css)], [true, true]);
+  // --- 5a2) Tur 25: hatırlatıcılar ayrı bir menü sayfası -------------------
+  const pageHtml = html.slice(html.indexOf('id="reminderDialog"'), html.indexOf('id="reminderFormDialog"'));
+  check("hatırlatıcı menüsü sayfa sınıfında", /id="reminderDialog" class="page-dialog"/.test(html), true);
+  check("sayfa başlığı, geri düğmesi, sayaç ve alt şerit",
+    ['class="page-head"', 'id="reminderDialogTitle"', 'id="closeReminders"', 'class="page-back"',
+     'id="reminderCount"', 'class="page-body"', 'class="page-foot"', 'id="newReminder"']
+      .map(needle => pageHtml.includes(needle)), [true, true, true, true, true, true, true, true]);
+  check("geri düğmesi erişilebilir", [/id="closeReminders"[^>]*aria-label="Geri — ilaç listesine dön"/.test(pageHtml),
+    />‹</.test(pageHtml)], [true, true]);
+  check("eski ✕ / Kapat düğmeleri kalktı", [/drawer-close/.test(pageHtml), /class="secondary">Kapat</.test(pageHtml)], [false, false]);
+  // Tur 24 hatası: kapalıyken display:flex yüzünden sayfa açılışta görünüyordu.
+  check("sayfa kapalıyken gizli", /dialog\.page-dialog:not\(\[open\]\)\{display:none\}/.test(css), true);
+  check("sayfa yalnızca açıkken flex", /dialog\.page-dialog\[open\]\{display:flex/.test(css), true);
+  check("tam ekran sayfa, uygulamayla aynı genişlik", [
+    /dialog\.page-dialog\{[^}]*position:fixed;inset:0/.test(css),
+    /dialog\.page-dialog\{[^}]*width:100%;max-width:900px/.test(css),
+    /dialog\.page-dialog\{[^}]*height:100vh;height:100dvh/.test(css),
+    /dialog\.page-dialog\{[^}]*border-radius:0/.test(css)], [true, true, true, true]);
+  check("sayfa geçişi ve hareket azaltma", [/@keyframes page-in/.test(css),
+    /prefers-reduced-motion:reduce\)\{dialog\.page-dialog\[open\]\{animation:none\}/.test(css)], [true, true]);
+  check("sayfa koyu tema karşılığı", [/:root\[data-theme="dark"\] dialog\.page-dialog\{background:#0f1418/.test(css),
+    /:root\[data-theme="dark"\] \.page-head,/.test(css)], [true, true]);
+  check("gövde kaydırılır, alt şerit sabit", [/dialog\.page-dialog \.page-body|\.page-body\{[^}]*overflow-y:auto/.test(css),
+    /\.page-foot\{[^}]*flex:0 0 auto/.test(css)], [true, true]);
 
   // --- 5b) Menü çekmecesi: bölümler, simge sprite'ı, sayaç ---------------
   const navHtml = html.slice(html.indexOf('id="sideMenu"'), html.indexOf('</nav>', html.indexOf('id="sideMenu"')));
