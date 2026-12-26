@@ -130,6 +130,11 @@ Depoda yayın için gereken her şey hazır; yalnızca **hesap, anahtar ve mağa
 | Sürüm notları (Play formatı: `dil/whatsNew`) | `store/release-notes/` |
 | Simge 512×512 (alfa yok) + öne çıkan grafik 1024×500 | `store/assets/` |
 | Ekran görüntüsü gereksinimleri ve çekim listesi | `store/screenshots/README.md` |
+
+### Planlanan: aile takibi (henüz uygulanmadı)
+Aile üyelerinin kullandığı ilaçların uzaktan izlenmesi (aile koduyla katılma, doz durumu ve gecikme takibi,
+uyarı gönderme) için tasarım ve uygulama planı belgelenmiştir; **kod eklenmemiştir**, uygulama bugünkü gibi
+tamamen çevrimdışı çalışır: `docs/aile-takibi-plani.md`.
 | Gizlilik politikası (Play'e URL olarak verilir) | `privacy.html` → https://ozzkkk.github.io/ilachatirlatici/privacy.html |
 
 Keystore üretimi (anahtar sizde kalır, depoya **girmez**):
