@@ -1,3 +1,4 @@
-• Alarm uygulama kapalıyken çalmıyor sorunu giderildi: Hatırlatıcılar sayfasında izin kartı
-• "5 sn sonra dene" ile alarmı uygulamayı kapatıp test edebilirsiniz
-• Servis başlatılamazsa alarm artık bildirim + ses ile geliyor; yedek dosyaları İndirilenler'e kaydediliyor
+• Çalan alarm artık her yerden durdurulabiliyor: bildirimden Kapat / 10 dk ertele, uygulamada "Çalan alarm" kartı
+• Alarm penceresi açılmasa bile ses susuyor; uygulamayı kapatıp açsanız da çalan alarm görünüyor
+• Aynı dakikaya düşen alarmlar çakışmıyor: tek ses çalar, diğerleri sıraya girer ("2 alarm sırada")
+• Erteleme seçenekleri 5 / 10 / 15 dakika (pencerede ve uygulamada)

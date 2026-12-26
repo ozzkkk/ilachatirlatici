@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.35";
+const APP_BUILD = "2026.12.25.36";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1664,7 +1664,71 @@ async function syncFullScreenAlarms(force = false) {
     fullAlarmSyncRunning = false;
   }
 }
-// Alarm penceresinde verilen kararları (Kullandım / 5 dk ertele / Kapat) kayda işler.
+/* ---- Tur 32: çalan alarm kartı ----------------------------------------- */
+// Alarm penceresi açılamadığında ses duyuluyor ama ekranda hiçbir şey görünmüyordu.
+// Çalan alarm bilgisi cihazda saklanır (AlarmRing); bu kart durumu gösterir, sesi
+// buradan durdurur ve 5/10/15 dk ertelemeye izin verir. Ayrıca sıradaki alarm sayısı yazar.
+let ringingInfo = null;
+function renderRingingCard() {
+  const card = $("ringingCard");
+  if (!card) return;
+  const ringing = Boolean(ringingInfo && ringingInfo.ringing);
+  card.classList.toggle("hidden", !ringing);
+  if (!ringing) return;
+  const title = $("ringingTitle");
+  if (title) title.textContent = ringingInfo.title || "Alarm çalıyor";
+  const body = $("ringingBody");
+  if (body) body.textContent = ringingInfo.body || "";
+  const queue = $("ringingQueue");
+  if (queue) {
+    const count = Number(ringingInfo.queue) || 0;
+    queue.textContent = count > 0 ? count + " alarm sırada" : "";
+    queue.classList.toggle("hidden", count <= 0);
+  }
+}
+async function refreshRinging() {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.ringing !== "function") { ringingInfo = null; renderRingingCard(); return null; }
+  try {
+    const result = await plugin.ringing();
+    ringingInfo = result && result.ringing ? {
+      ringing: true,
+      id: result.id || "",
+      title: result.title || "Alarm çalıyor",
+      body: result.body || "",
+      queue: Number(result.queue) || 0
+    } : { ringing: false };
+  } catch (error) {
+    console.warn("Çalan alarm durumu okunamadı:", error);
+    ringingInfo = { ringing: false };
+  }
+  renderRingingCard();
+  return ringingInfo;
+}
+// Karar (kullandım/kapat/ertele) cihaza iletilir; ardından kayıt ve plan yenilenir.
+async function decideRinging(kind, minutes = 0) {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin) return;
+  try {
+    if (kind === "snooze") {
+      if (typeof plugin.snooze !== "function") return;
+      await plugin.snooze({minutes});
+      $("status").textContent = minutes + " dakika sonra yeniden çalacak.";
+    } else {
+      if (typeof plugin.stop !== "function") return;
+      await plugin.stop({action: kind});
+      $("status").textContent = kind === "taken" ? "Doz alındı olarak kaydedildi." : "Alarm kapatıldı.";
+    }
+  } catch (error) {
+    $("status").textContent = "Alarm durdurulamadı: " + (error.message || error);
+  }
+  await refreshRinging();
+  await consumeNativeAlarmActions();
+  syncFullScreenAlarms(true);
+  renderReminderList();
+  renderReminderBanner();
+}
+// Alarm penceresinde verilen kararları (Kullandım / 5-10-15 dk ertele / Kapat) kayda işler.
 let consumingAlarmActions = false;
 async function consumeNativeAlarmActions() {
   const plugin = fullScreenAlarmPlugin();
@@ -1686,7 +1750,12 @@ async function consumeNativeAlarmActions() {
       const base = {due: at.toISOString(), at: Date.now()};
       if (action.action === "taken") log[key] = {state:"taken", snooze, ...base};
       else if (action.action === "missed") log[key] = {state:"missed", snooze: Math.max(SNOOZE_LIMIT, snooze), ...base};
-      else if (action.action === "snoozed") log[key] = {state:"snoozed", snooze: Math.min(SNOOZE_LIMIT, snooze + 1), nextAt: Date.now() + SNOOZE_MINUTES * 60000, ...base};
+      else if (action.action === "snoozed") {
+        // Tur 32: erteleme 5/10/15 dk olabilir; cihaz kendi hesapladığı `nextAt` saatini de gönderir.
+        const minutes = Number(action.minutes) > 0 ? Number(action.minutes) : SNOOZE_MINUTES;
+        const nextAt = Number(action.nextAt) > 0 ? Number(action.nextAt) : Date.now() + minutes * 60000;
+        log[key] = {state:"snoozed", snooze: Math.min(SNOOZE_LIMIT, snooze + 1), nextAt, minutes, ...base};
+      }
       else log[key] = {state:"skipped", snooze, ...base};
       changed++;
     }
@@ -1827,6 +1896,16 @@ $("closeReminders").addEventListener("click", () => $("reminderDialog").close())
 $("newReminder").addEventListener("click", () => openReminderForm());
 $("alarmPermGrant").addEventListener("click", openAlarmPermission);
 $("alarmPermTest").addEventListener("click", testFullScreenAlarm);
+$("ringingDone").addEventListener("click", () => decideRinging("taken"));
+$("ringingStop").addEventListener("click", () => decideRinging("skipped"));
+$("ringingSnooze5").addEventListener("click", () => decideRinging("snooze", 5));
+$("ringingSnooze10").addEventListener("click", () => decideRinging("snooze", 10));
+$("ringingSnooze15").addEventListener("click", () => decideRinging("snooze", 15));
+$("ringingShow").addEventListener("click", async () => {
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.show !== "function") return;
+  try { await plugin.show(); } catch (error) { $("status").textContent = "Alarm penceresi açılamadı: " + (error.message || error); }
+});
 $("cancelReminder").addEventListener("click", () => { $("reminderFormDialog").close(); $("reminderForm").reset(); });
 $("reminderFormDialog").addEventListener("click", event => {
   if (event.target === $("reminderFormDialog")) $("reminderFormDialog").close();
@@ -4186,6 +4265,9 @@ applyVersionLabels();
 renderReminderBanner();
 bindReminderNotificationAction();
 refreshAlarmPermStatus();
+refreshRinging();
+// Çalan alarm penceresi açılamamış olabilir: kart 15 saniyede bir tazelenir.
+window.setInterval(refreshRinging, 15000);
 consumeNativeAlarmActions().then(() => syncFullScreenAlarms(true));
 checkAppBuildNotice();
 reconcileStock();
@@ -4217,7 +4299,7 @@ try {
     setTimeout(openHistory, 0);
   }
 } catch (error) { console.warn("Geçmiş bağlantısı açılamadı:", error); }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopbarClock();reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();refreshAlarmPermStatus({reschedule:true});consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopbarClock();refreshRinging();reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();refreshAlarmPermStatus({reschedule:true});consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);

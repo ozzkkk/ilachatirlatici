@@ -52,7 +52,7 @@ check("servis başlatılamazsa bildirim yedeği", [
   /catch \(error: Exception\)[\s\S]{0,200}?AlarmNotifier\.post/.test(receiverKt),
   /setFullScreenIntent/.test(notifierKt),
   /CATEGORY_ALARM/.test(notifierKt),
-  /AlarmNotifier\.build\(this/.test(serviceKt)
+  /AlarmNotifier\.build\(\s*this/.test(serviceKt)
 ], [true, true, true, true]);
 check("manifest izinleri", [
   /android:name="android.permission.SCHEDULE_EXACT_ALARM"/.test(manifest),

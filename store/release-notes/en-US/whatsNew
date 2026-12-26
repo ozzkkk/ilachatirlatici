@@ -1,3 +1,4 @@
-• Fixed alarms not ringing while the app is closed: new permission card on the Reminders page
-• "Try in 5 s" sets a test alarm so you can close the app and check
-• If the alarm service can't start, the alarm now arrives as a notification with sound; backups save to Downloads
+• A ringing alarm can now be stopped from anywhere: Dismiss / snooze 10 min in the notification, plus a "Ringing now" card in the app
+• Sound stops even when the alarm window never opened, and a still-ringing alarm is shown after restarting the app
+• Alarms that land on the same minute no longer overlap: one sound plays, the rest queue up ("2 alarms queued")
+• Snooze choices are 5 / 10 / 15 minutes (in the window and in the app)
