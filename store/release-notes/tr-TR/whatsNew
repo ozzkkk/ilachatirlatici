@@ -1,4 +1,5 @@
-• Barkod/karekod okuyucu artık APK'da çalışıyor: ilaç kutusundaki barkodu okutun, alan kendiliğinden dolar
-• Kayıtlı bir barkod okutulursa o ilaç açılır, kopya kayıt oluşmaz; aynı barkod iki ilaca yazılamaz
-• Kamera izni istenmez (tarama ekranını Google açar); Play Hizmetleri yoksa elle giriş devam eder
-• İlaç formuna "Barkod / karekod" alanı ve "Okut" düğmesi eklendi
+• Hatırlatıcılar ekranı sadeleşti: satırlar kapalıyken tek satır, dokununca "sıradaki saat · doz · işlemler" açılıyor
+• Liste artık Bugün · Yaklaşan · Kapalı bölümlerine ayrıldı; "Kapalı" varsayılan olarak katlı
+• Üstteki "Kullanılmadı" uyarısı tek satırda kalıyor, "Tümü" ile açılıyor
+• Karta dokununca ilaç detay sayfası açılıyor: stok, kalan gün, hatırlatıcı saatleri, son kullanımlar
+• İlaç kaydına doz miktarı eklendi ("1 tablet" / "2 kapsül"); hatırlatıcı, alarm penceresi ve bildirimde görünüyor

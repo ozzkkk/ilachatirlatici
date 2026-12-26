@@ -1115,3 +1115,75 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 .barcode-row input{flex:1 1 auto;min-width:0}
 .barcode-row button{flex:0 0 auto;padding:0 16px;white-space:nowrap}
 @media (max-width:380px){.barcode-row button{padding:0 12px}}
+
+/* ---- Tur 34: katlanır hatırlatıcı listesi (#67 / #65) ------------------- */
+/* Satır kapalıyken tek satır: saat rozeti + ad + tekrar. Ayrıntılar (sıradaki saat,
+   doz miktarı, işlem düğmeleri) yalnız dokununca açılır; böylece ekran kaplanmaz. */
+.reminder-section{display:flex;flex-direction:column;gap:6px}
+.reminder-section + .reminder-section{margin-top:12px}
+.reminder-section-head{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;
+  border:1px solid #e4e6e8;border-radius:10px;background:#f2f4f6;color:#2a3038;
+  font-size:calc(13px * var(--text-scale));font-weight:700;text-align:left}
+.reminder-section-head:active{background:#e9edf1}
+.reminder-section-name{flex:1 1 auto;min-width:0}
+.reminder-section-count{flex:0 0 auto;min-width:22px;padding:1px 7px;border-radius:999px;
+  background:#dfe4e9;font-size:calc(12px * var(--text-scale));text-align:center}
+.reminder-section-body{display:flex;flex-direction:column;gap:8px}
+.reminder-section-body.hidden{display:none}
+.reminder-section-head[aria-expanded="true"] .reminder-chevron{transform:rotate(180deg)}
+.reminder-section-head[aria-expanded="false"] .reminder-chevron{transform:none}
+.reminder-row{display:block;padding:0;overflow:hidden}
+.reminder-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;
+  border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+.reminder-head:active{background:#f1f4f7}
+.reminder-head .reminder-main{flex:1 1 auto;min-width:0}
+.reminder-chevron{flex:0 0 auto;font-size:16px;line-height:1;color:#5b6570;transition:transform .15s ease}
+@media(prefers-reduced-motion:reduce){.reminder-chevron{transition:none}}
+.reminder-head[aria-expanded="true"] .reminder-chevron{transform:rotate(180deg)}
+.reminder-details{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px}
+.reminder-details.hidden{display:none}
+.reminder-dose{align-self:flex-start;padding:2px 8px;border-radius:999px;background:#e8f2ff;
+  color:#144e8c;font-size:calc(12px * var(--text-scale));font-weight:700}
+.reminder-dose.hidden{display:none}
+.reminder-banner-text.clamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme="dark"] .reminder-section-head{background:#1f252c;border-color:#2c333b;color:#e6ebf0}
+:root[data-theme="dark"] .reminder-section-count{background:#2c333b}
+:root[data-theme="dark"] .reminder-dose{background:#14324f;color:#bcd8f5}
+:root[data-theme="dark"] .reminder-head:active{background:#232a32}
+
+/* ---- Tur 34: ilaç detay sayfası (#68) ---------------------------------- */
+.md-head{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;margin:0 0 12px}
+.md-head-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.md-name{font-size:calc(18px * var(--text-scale));font-weight:700;overflow-wrap:anywhere}
+.md-dose{font-size:calc(12.5px * var(--text-scale));color:#5b6570}
+.md-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.md-cell{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #e4e6e8;
+  border-radius:12px;background:#fafbfc;min-width:0}
+.md-label{font-size:calc(11.5px * var(--text-scale));color:#6b7480}
+.md-value{font-size:calc(14.5px * var(--text-scale));overflow-wrap:anywhere}
+.md-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.md-actions button{flex:1 1 auto;min-width:96px}
+.md-section{margin:14px 0 6px;font-size:calc(13.5px * var(--text-scale));color:#3c454f}
+.md-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.md-reminder,.md-log{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e6e8;
+  border-radius:10px;background:#fafbfc;font-size:calc(13px * var(--text-scale))}
+.md-reminder.off{opacity:.6}
+.md-reminder-clock{flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums}
+.md-reminder-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-reminder-next{flex:0 0 auto;color:#5b6570;font-size:calc(12px * var(--text-scale))}
+.md-log-when{flex:1 1 auto;min-width:0;font-variant-numeric:tabular-nums}
+.md-log-state{flex:0 0 auto;font-weight:700;color:#16845d}
+.md-empty{margin:0 0 10px}
+.md-reminders-open{width:100%;margin:0 0 4px}
+:root[data-theme="dark"] .md-cell,:root[data-theme="dark"] .md-reminder,:root[data-theme="dark"] .md-log{background:#1b2027;border-color:#2c333b}
+:root[data-theme="dark"] .md-dose,:root[data-theme="dark"] .md-label,:root[data-theme="dark"] .md-reminder-next{color:#9aa6b2}
+:root[data-theme="dark"] .md-section{color:#c3ccd6}
+:root[data-theme="dark"] .md-log-state{color:#4fc99a}
+
+/* ---- Tur 34: doz alanı + alarm dozu ----------------------------------- */
+.dose-row{display:flex;gap:8px;align-items:stretch}
+.dose-row input{flex:0 0 96px;min-width:0}
+.dose-row select{flex:1 1 auto;min-width:0}
+.alarm-dose{margin:0 0 8px;font-size:calc(14px * var(--text-scale));font-weight:700;color:#144e8c}
+.alarm-dose.hidden{display:none}
+:root[data-theme="dark"] .alarm-dose{color:#bcd8f5}

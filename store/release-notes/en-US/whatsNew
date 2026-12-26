@@ -1,4 +1,5 @@
-• The barcode/QR reader now works in the APK: scan the code on the medicine box and the field fills itself
-• Scanning a known barcode opens that medicine instead of creating a duplicate; one barcode cannot be assigned to two medicines
-• No camera permission is requested (Google shows the scanning screen); manual entry stays available without Play Services
-• Added a "Barcode / QR" field and a "Scan" button to the medicine form
+• The reminders screen is calmer: rows collapse to one line and expand into "next time · dose · actions"
+• The list is grouped into Today · Upcoming · Off sections; "Off" starts collapsed
+• The "not taken" banner stays on one line and expands with "All"
+• Tapping a medicine card opens a detail page: stock, days left, reminder times, recent doses
+• Medicine records now store a dose amount ("1 tablet" / "2 capsules") shown in reminders, the alarm window and notifications

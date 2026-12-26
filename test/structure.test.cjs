@@ -498,17 +498,18 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   await new Promise(resolve => setTimeout(resolve, 40));
   const pdoc = t28.document;
   const p$ = id => pdoc.getElementById(id);
-  const pageIds = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"];
-  check("beş menü de sayfa sınıfında", pageIds.filter(id => p$(id).classList.contains("page-dialog")), pageIds);
+  // Tur 34: ilaç detay sayfası da aynı düzeni kullanır (altı sayfa).
+  const pageIds = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"];
+  check("altı menü de sayfa sınıfında", pageIds.filter(id => p$(id).classList.contains("page-dialog")), pageIds);
   check("hepsinde geri düğmesi · başlık · gövde", pageIds.filter(id => {
     const dialog = p$(id);
     return Boolean(dialog.querySelector(".page-head .page-back")) && Boolean(dialog.querySelector(".page-head h2"))
       && Boolean(dialog.querySelector(".page-body"));
   }), pageIds);
   check("geri düğmeleri ‹ taşır", pageIds.map(id => p$(id).querySelector(".page-back").textContent),
-    ["‹", "‹", "‹", "‹", "‹"]);
+    ["‹", "‹", "‹", "‹", "‹", "‹"]);
   check("tur 25 davranışı korunur (modal değil)",
-    [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"\]/.test(appJs),
+    [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"\]/.test(appJs),
      /dialog\.show\(\);/.test(appJs)], [true, true, true]);
   check("üst çubuk sabit ve ad ortalı", [/\.topbar\{position:fixed;top:0;left:0;right:0/.test(css),
     /body\{padding-top:var\(--topbar-h\)\}/.test(css) || /body\{[^}]*padding-top:var\(--topbar-h\)/.test(css),
