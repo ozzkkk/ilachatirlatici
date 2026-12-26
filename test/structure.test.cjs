@@ -102,10 +102,12 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(18px \* var\(--text-scale\)\)\}/.test(css),
     /:root\[data-list-view="compact"\] \.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)], [true, true]);
   // Üst çubuk düğmeleri: 46 px kutu, 24-25 px simge, 34 px logo.
-  check("üst çubuk düğmeleri büyük", [/\.topbar \.icon-button\.topbar-icon\{[^}]*width:46px;height:46px/.test(css),
+  check("üst çubuk düğmeleri büyük", [/:root\{--topbar-h:64px;--topbar-btn:46px/.test(css),
+    /\.topbar \.icon-button\.topbar-icon\{[^}]*width:var\(--topbar-btn\);height:var\(--topbar-btn\)/.test(css),
     /\.topbar \.icon-button\.topbar-icon\{[^}]*font-size:25px/.test(css),
-    /\.topbar \.home-button \.menu-ico-svg\{width:24px;height:24px/.test(css),
-    /\.brand-logo\{[^}]*width:34px;height:34px/.test(css)], [true, true, true, true]);
+    /\.topbar \.home-button \.menu-ico-svg\{width:24px;height:24px/.test(css)], [true, true, true, true]);
+  check("logo küçültüldü (34 → 26 px)", [/\.topbar \.brand-logo\{width:26px;height:26px/.test(css),
+    /\.brand-logo\{[^}]*width:34px;height:34px/.test(css)], [true, true]);
   check("üst çubuk yüksekliği ve ad puntosu", [/\.topbar\{height:64px/.test(css), /\.topbar\{height:auto;min-height:66px/.test(css),
     /\.brand strong\{font-size:var\(--list-title-size\)/.test(css)], [true, true, true]);
   check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
@@ -273,10 +275,10 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   // Tur 24 hatası: kapalıyken display:flex yüzünden sayfa açılışta görünüyordu.
   check("sayfa kapalıyken gizli", /dialog\.page-dialog:not\(\[open\]\)\{display:none\}/.test(css), true);
   check("sayfa yalnızca açıkken flex", /dialog\.page-dialog\[open\]\{display:flex/.test(css), true);
-  check("tam ekran sayfa, uygulamayla aynı genişlik", [
-    /dialog\.page-dialog\{[^}]*position:fixed;inset:0/.test(css),
+  check("tam ekran sayfa, üst çubuğun altında", [
+    /dialog\.page-dialog\{[^}]*position:fixed;left:0;right:0;bottom:0;top:var\(--topbar-h\)/.test(css),
     /dialog\.page-dialog\{[^}]*width:100%;max-width:900px/.test(css),
-    /dialog\.page-dialog\{[^}]*height:100vh;height:100dvh/.test(css),
+    /dialog\.page-dialog\{[^}]*z-index:800/.test(css),
     /dialog\.page-dialog\{[^}]*border-radius:0/.test(css)], [true, true, true, true]);
   check("sayfa geçişi ve hareket azaltma", [/@keyframes page-in/.test(css),
     /prefers-reduced-motion:reduce\)\{dialog\.page-dialog\[open\]\{animation:none\}/.test(css)], [true, true]);
@@ -436,21 +438,23 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("modal testleri sonrası konsol hatası yok", modalApp.errors.length, 0);
   modalApp.close();
 
-  // ---- Tur 26: düğmeler solda · ad sağda · "Bugün" kartı ----------------
+  // ---- Tur 26/28: düğmeler solda · ad ortada · "Bugün" kartı ------------
   const t26 = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], stub: window => { window.console.warn = () => {}; } });
   await new Promise(resolve => setTimeout(resolve, 40));
   const tdoc = t26.document;
   const t$ = id => tdoc.getElementById(id);
   const topbar = tdoc.querySelector(".topbar");
-  check("üst çubuk sırası: düğmeler · ad", [...topbar.children].map(node => node.id || node.className),
-    ["topbar-actions", "brand"]);
+  check("üst çubuk sırası: düğmeler · ad · denge", [...topbar.children].map(node => node.id || node.className),
+    ["topbar-actions", "brand", "topbar-spacer"]);
   check("düğmeler üst çubuğun solunda", [topbar.firstElementChild.contains(t$("openMenu")),
     topbar.firstElementChild.contains(t$("homeButton"))], [true, true]);
-  check("logo ve ad sağda", [topbar.lastElementChild.classList.contains("brand"),
+  check("logo ve ad ortada", [topbar.children[1].classList.contains("brand"),
     Boolean(tdoc.querySelector(".brand .brand-logo"))], [true, true]);
-  check("sağa yaslama kuralları", [/:?\.topbar \.brand\{flex-direction:row-reverse;justify-content:flex-end/.test(css),
-    /\.topbar-actions\{[^}]*margin-right:auto/.test(css),
-    /\.topbar \.brand strong\{[^}]*text-align:right/.test(css)], [true, true, true]);
+  check("logo adın solunda", [tdoc.querySelector(".brand").firstElementChild.classList.contains("brand-logo"),
+    tdoc.querySelector(".brand").lastElementChild.tagName], [true, "STRONG"]);
+  check("ortalamа kuralları", [/\.topbar \.brand\{flex:1 1 auto;justify-content:center/.test(css),
+    /\.topbar-spacer\{[^}]*width:calc\(var\(--topbar-btn\) \* 2 \+ var\(--topbar-btn-gap\)\)/.test(css),
+    /\.topbar \.brand-logo\{width:26px;height:26px/.test(css)], [true, true, true]);
   check("filtre satırı kaldırıldı", [tdoc.querySelector("#filterChips"), tdoc.querySelector("#chipsRow")], [null, null]);
   check("arama satırı aramayla başlar", [...t$("searchRow").children].map(node => node.className.split(" ")[0]),
     ["search-wrap", "sort-control"]);
@@ -488,6 +492,75 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("kalan gün metni tek kaynaktan (app.js)", /days \+ " günlük kaldı"/.test(fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8")), true);
   check("Tur 27 öncesi/sonrası konsol hatası yok", t27.errors.length, 0);
   t27.close();
+
+  // ---- Tur 28: menüler arşiv görünümü gibi tam sayfa ---------------------
+  const t28 = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()], stub: window => { window.console.warn = () => {}; } });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  const pdoc = t28.document;
+  const p$ = id => pdoc.getElementById(id);
+  const pageIds = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"];
+  check("beş menü de sayfa sınıfında", pageIds.filter(id => p$(id).classList.contains("page-dialog")), pageIds);
+  check("hepsinde geri düğmesi · başlık · gövde", pageIds.filter(id => {
+    const dialog = p$(id);
+    return Boolean(dialog.querySelector(".page-head .page-back")) && Boolean(dialog.querySelector(".page-head h2"))
+      && Boolean(dialog.querySelector(".page-body"));
+  }), pageIds);
+  check("geri düğmeleri ‹ taşır", pageIds.map(id => p$(id).querySelector(".page-back").textContent),
+    ["‹", "‹", "‹", "‹", "‹"]);
+  check("tur 25 davranışı korunur (modal değil)",
+    [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"\]/.test(appJs),
+     /dialog\.show\(\);/.test(appJs)], [true, true, true]);
+  check("üst çubuk sabit ve ad ortalı", [/\.topbar\{position:fixed;top:0;left:0;right:0/.test(css),
+    /body\{padding-top:var\(--topbar-h\)\}/.test(css) || /body\{[^}]*padding-top:var\(--topbar-h\)/.test(css),
+    /\.topbar-spacer\{/.test(css)], [true, true, true]);
+  check("sayfa açıkken arka plan kilitli", [/\.page-open\{overflow:hidden\}/.test(css) || /body\.page-open\{overflow:hidden\}/.test(css),
+    /body\.page-open \.fab-wrap\{display:none\}/.test(css)], [true, true]);
+
+  // Açılış / kapanış davranışı: aynı anda tek sayfa, Esc ve 🏠 kapatır.
+  p$("openMenu").click();
+  p$("openSettings").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("ayarlar sayfa olarak açıldı", [p$("settingsDialog").open, pdoc.body.classList.contains("page-open")], [true, true]);
+  check("sayfa açıkken arka plan kaymaz", pdoc.documentElement.style.overflow, "hidden");
+  check("sayfa açıkken üst çubuk yerinde", [Boolean(pdoc.querySelector(".topbar #openMenu")),
+    Boolean(pdoc.querySelector(".topbar #homeButton")), Boolean(pdoc.querySelector(".topbar .brand"))], [true, true, true]);
+  pdoc.dispatchEvent(new t28.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("Esc sayfayı kapatır", [p$("settingsDialog").open, pdoc.body.classList.contains("page-open")], [false, false]);
+  check("kapanınca kaydırma kilidi açılır", pdoc.documentElement.style.overflow, "");
+  p$("openMenu").click();
+  p$("openReminders").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  p$("openMenu").click();
+  p$("openSettings").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("menüden menüye geçişte tek sayfa açık",
+    [p$("reminderDialog").open, p$("settingsDialog").open], [false, true]);
+  p$("homeButton").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("🏠 açık sayfayı kapatır", [p$("settingsDialog").open, pdoc.body.classList.contains("page-open")], [false, false]);
+  p$("openMenu").click();
+  p$("openHistory").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("kullanım geçmişi de sayfa", [p$("historyDialog").open,
+    Boolean(pdoc.querySelector("#historyDialog .page-foot"))], [true, true]);
+  p$("closeHistory").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  p$("openMenu").click();
+  p$("openSnapshots").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("yedek geçmişi de sayfa", [p$("snapshotDialog").open, p$("closeSnapshots").classList.contains("page-back")], [true, true]);
+  p$("closeSnapshots").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  p$("openMenu").click();
+  p$("contactSupport").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("iletişim de sayfa", [p$("contactDialog").open,
+    Boolean(pdoc.querySelector("#contactDialog .page-body .contact-actions"))], [true, true]);
+  p$("contactClose").click();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  check("Tur 28 sonrası konsol hatası yok", t28.errors.length, 0);
+  t28.close();
 
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");

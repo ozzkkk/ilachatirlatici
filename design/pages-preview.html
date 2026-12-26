@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tur 28 · menüler arşiv görünümü gibi tam sayfa açılıyor</title>
+<link rel="stylesheet" href="../styles.css?v=preview28">
+<style>
+  /* Önizleme kabuğu: sabit üst çubuk ve --topbar-h gerçek uygulama kabuğuna göre
+     hesaplanır; bu sayfalarda pane ölçüsü geçerli olduğu için sıfırlanır. */
+  :root{--topbar-h:0px}
+  body{padding-top:0!important}
+</style>
+<style>
+  body{background:#eef1f4;padding:18px;margin:0}
+  .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;max-width:1180px;margin:0 auto}
+  .pane{width:340px;background:#f5f6f8;border:1px solid #d5dae0;border-radius:16px;overflow:hidden;
+    box-shadow:0 6px 20px #0b1c2414}
+  .pane.dark{background:#12161a;border-color:#2c333b}
+  .pane-cap{font:600 12px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+    color:#5b646d;padding:9px 13px;background:#fff;border-bottom:1px solid #e3e7ea}
+  .pane.dark .pane-cap{background:#1b2027;color:#a8b3bd;border-bottom-color:#2c333b}
+  .pane iframe{display:block;width:100%;height:500px;border:0;background:transparent}
+  .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
+    background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
+  .notes h1{font-size:17px;margin:0 0 10px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{margin-bottom:9px}
+  .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .sticky-note{margin-top:12px;padding:10px 12px;border-left:3px solid #176b52;background:#eef7f2;border-radius:8px;font-size:13px}
+  .solo body{background:transparent;padding:0}
+  .solo .wrap{display:block;max-width:none}
+  .solo .notes,.solo .pane-cap{display:none}
+  /* Önizlemede sayfa pane içinde kalır: fixed yerine stage'e göre konumlanır. */
+  .stage{position:relative;height:500px;overflow:hidden}
+  .stage .topbar{position:static;max-width:none;margin:0}
+  .stage dialog.page-dialog{position:absolute;top:56px;bottom:0;left:0;right:0;max-width:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="pane">
+    <div class="pane-cap">Ayarlar</div>
+    <iframe title="Ayarlar sayfası" src="./pages-preview.html?page=settings&solo=1"></iframe>
+  </div>
+  <div class="pane dark">
+    <div class="pane-cap">Kullanım geçmişi (koyu)</div>
+    <iframe title="Kullanım geçmişi" src="./pages-preview.html?page=history&theme=dark&solo=1"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-cap">İletişim</div>
+    <iframe title="İletişim" src="./pages-preview.html?page=contact&solo=1"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-cap">Yedek geçmişi</div>
+    <iframe title="Yedek geçmişi" src="./pages-preview.html?page=snapshots&solo=1"></iframe>
+  </div>
+  <div class="notes">
+    <h1>Tur 28 — tek açılış biçimi: tam sayfa</h1>
+    <ol>
+      <li><b>Hepsi arşiv görünümü gibi açılıyor.</b> Ayarlar, Hatırlatıcılar, İletişim, Kullanım geçmişi ve
+          Yedek geçmişi artık modal pencere (karartılmış arka plan + ortada kutu) değil; arşiv görünümüyle aynı
+          mantıkta tam sayfa. Sayfa <code>&lt;dialog&gt;</code> ama <code>show()</code> ile <b>modal olmayan</b>
+          biçimde açılır — bu yüzden üst çubuk karartılmaz.</li>
+      <li><b>Üst çubuk görünür ve çalışır.</b> <code>☰</code> menü ve <code>🏠</code> ana ekran düğmeleri sayfa
+          açıkken de yerinde: ☰ ile menüden başka bir sayfaya geçilir, 🏠 açık sayfayı kapatıp listeye döner.
+          Üst çubuk <code>position:fixed</code>; sayfalar <code>top:var(--topbar-h)</code> ile onun altında başlar.</li>
+      <li><b>Aynı açılış/kapanış dili:</b> her sayfanın başında <b>‹ Geri</b> + başlık + sağda simge; gövde
+          kaydırılır; varsa işlemler altta sabit şeritte (Ayarlar → <i>Test bildirimi · Kaydet</i>,
+          Geçmiş → <i>Doz kaydı · Doktor raporu · CSV</i>). Esc ve ‹ Geri kapatır; sayfa gövdesine dokunmak
+          artık <b>kapatmaz</b> (pencere değil, sayfa).</li>
+      <li><b>Aynı anda tek sayfa:</b> menüden başka bir sayfaya geçerken önceki kendiliğinden kapanır.</li>
+      <li><b>Uygulama adı ortada, logo küçüldü.</b> Üst çubukta sıra: <code>☰ 🏠</code> (solda) ·
+          <b>logo + “İlaç Takip”</b> (ortada) · denge boşluğu (sağda). Logo <b>34 → 26 px</b> ve adın
+          <b>solunda</b>. Sağdaki boşluk düğmelerin genişliği kadar olduğu için ad gerçekten ortalanır.</li>
+    </ol>
+    <div class="sticky-note"><b>Not:</b> Paneller gerçek <code>styles.css</code>’i kullanır; üst çubuk burada
+      <code>position:static</code> ile pane içine alınmıştır. Görsel doğrulama sizde.</div>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const solo = params.get("solo") === "1";
+  const page = params.get("page") || "settings";
+  if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  const wrap = document.getElementById("wrap");
+  if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
+
+  const ikon = name => `<svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+  const baslik = (id, ad, ikonAdi) => `
+    <header class="page-head">
+      <button type="button" class="page-back" aria-label="Geri — ilaç listesine dön" title="Geri">‹</button>
+      <h2 id="${id}">${ad}</h2>
+      <span class="page-ico" aria-hidden="true">${ikon(ikonAdi)}</span>
+    </header>`;
+
+  const govdeler = {
+    settings: `
+      <div class="settings-grid">
+        <label>Tema<select><option>Sistem</option></select></label>
+        <label>Yazı boyutu<select><option>Normal</option></select></label>
+        <label>Liste görünümü<select><option>Kart (geniş)</option></select></label>
+      </div>
+      <hr class="menu-separator" role="separator">
+      <label class="switch-row"><input type="checkbox" checked> Bildirimleri aç</label>
+      <div class="settings-grid">
+        <label>Kaç gün önce<input type="number" value="3"></label>
+        <label>Hangi tarihe göre<select><option>Mevcut doz bitişi (hesaplanan)</option></select></label>
+      </div>
+      <label class="switch-row"><input type="checkbox" checked> Bildirim sesi</label>
+      <label class="switch-row"><input type="checkbox" checked> Titreşim</label>
+      <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir.</p>
+      <footer class="page-foot">
+        <button type="button" class="secondary">Test bildirimi</button>
+        <button type="button" class="primary">Kaydet</button>
+      </footer>`,
+    history: `
+      <p class="hint page-hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları.</p>
+      <div class="history-summary">
+        <div class="history-card"><span class="history-card-label">7 günlük uyum</span>
+          <span class="history-ring" style="--pct:86;--ring:#16845d"><strong>%86</strong></span></div>
+        <div class="history-card" data-tone="orta"><span class="history-card-label">30 günlük uyum</span>
+          <span class="history-ring" style="--pct:72;--ring:#dd8a1f"><strong>%72</strong></span></div>
+      </div>
+      <h3 class="history-subtitle">Bugünün dozları</h3>
+      <div class="history-today">
+        <div class="history-today-row"><span>09:00 · PROGRAF 1 MG</span>
+          <span class="selection-actions"><button type="button" class="secondary">Aldım</button>
+          <button type="button" class="secondary">Atladım</button></span></div>
+      </div>
+      <footer class="page-foot">
+        <button type="button" class="secondary">＋ Doz kaydı</button>
+        <button type="button" class="secondary">Doktor raporu (PDF)</button>
+        <button type="button" class="secondary">Geçmişi CSV indir</button>
+      </footer>`,
+    contact: `
+      <p class="hint page-hint">Sürüm 2026.12.25.32 · Sorun ve önerilerinizi GitHub'da açabilirsiniz.</p>
+      <div class="review-actions contact-actions">
+        <a class="primary link-button" href="#" onclick="return false">GitHub'da sorun bildir</a>
+        <a class="secondary link-button" href="#" onclick="return false">Gizlilik politikası</a>
+      </div>`,
+    snapshots: `
+      <p class="hint page-hint">Liste her değiştiğinde bu cihazda son 10 kopya saklanır.</p>
+      <div class="snapshot-list">
+        <div class="snapshot-row"><span>24.12.2026 · 12:00</span><span>3 ilaç</span>
+          <button type="button" class="secondary">Geri yükle</button></div>
+        <div class="snapshot-row"><span>24.12.2026 · 09:15</span><span>3 ilaç</span>
+          <button type="button" class="secondary">Geri yükle</button></div>
+      </div>
+      <footer class="page-foot"><button type="button" class="secondary">Geçmişi temizle</button></footer>`
+  };
+
+  const basliklar = {
+    settings: ["settingsTitle", "Ayarlar", "gear"],
+    history: ["historyTitle", "Kullanım geçmişi", "chart"],
+    contact: ["contactTitle", "İletişim", "mail"],
+    snapshots: ["snapshotTitle", "Yedek geçmişi", "clock"]
+  };
+  const [id, ad, ikonAdi] = basliklar[page] || basliklar.settings;
+
+  wrap.insertAdjacentHTML("beforeend", `
+    <div class="stage">
+      <header class="topbar" style="height:auto;min-height:54px;padding:8px 12px">
+        <div class="topbar-actions">
+          <button type="button" class="icon-button topbar-icon" aria-label="Menüyü aç">☰</button>
+          <button type="button" class="icon-button topbar-icon" aria-label="Ana ekran">${ikon("home")}</button>
+        </div>
+        <span class="brand"><img class="brand-logo" src="../icons/icon-192.png" alt="" width="26" height="26"><strong>İlaç Takip</strong></span>
+        <span class="topbar-spacer" aria-hidden="true"></span>
+      </header>
+      <dialog class="page-dialog" open aria-labelledby="${id}">
+        ${baslik(id, ad, ikonAdi)}
+        <div class="page-body">${govdeler[page] || govdeler.settings}</div>
+      </dialog>
+    </div>`);
+</script>
+
+<svg class="icon-sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.6 12 3.4l9 7.2"/><path d="M5.6 9.6V20.6h12.8V9.6"/><path d="M10 20.6v-5.6h4v5.6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 20v-6M11 20V7M16 20v-9M21 20V4"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7 12 13l8.5-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></symbol>
+</svg>
+</body>
+</html>

@@ -220,11 +220,15 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 .icon-button{flex:0 0 auto;border:1px solid #d5d7da;border-radius:10px;background:#fff;color:#222;font-size:20px;line-height:1;padding:8px 11px;cursor:pointer}
 .icon-button:hover{background:#f1f3f5}
 .icon-button:focus-visible{outline:2px solid #176b52;outline-offset:2px}
-.brand{flex:1 1 auto;display:flex;align-items:center;gap:9px;min-width:0}
+.brand{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0}
 .brand strong{font-size:calc(19px * var(--text-scale));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Tur 26: logo + uygulama adı sağa yaslandı; logo satırın en sağında durur. */
-.topbar .brand{flex-direction:row-reverse;justify-content:flex-end;text-align:right}
-.topbar .brand strong{flex:0 1 auto;min-width:0;text-align:right}
+/* Tur 28: logo + uygulama adı üst çubuğun ortasında; logo adın solunda ve
+   biraz küçültüldü (26 px). Sağdaki boşluk düğmelerin genişliği kadar olduğu
+   için ad gerçekten ortalanır (yalnız flex:1 ile sağa kayardı). */
+.topbar .brand{flex:1 1 auto;justify-content:center;text-align:center;min-width:0}
+.topbar .brand strong{flex:0 1 auto;min-width:0}
+.topbar .brand-logo{width:26px;height:26px;border-radius:7px}
+.topbar-spacer{flex:0 0 auto;width:calc(var(--topbar-btn) * 2 + var(--topbar-btn-gap))}
 .brand-logo{flex:0 0 auto;border-radius:8px;display:block;width:34px;height:34px}
 .app-version{flex:0 0 auto;color:#7b838a;font-size:calc(11px * var(--text-scale));font-variant-numeric:tabular-nums}
 
@@ -295,11 +299,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sort-bar .selection-bar #selectionCount{font-size:calc(12px * var(--text-scale));font-weight:700;color:#176b52}
 .sort-bar .selection-actions{gap:6px}
 .sort-bar .selection-bar button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
-/* Tur 26: ☰ ve 🏠 üst çubuğun solunda; logo + uygulama adı sağda.
-   Tur 22'deki "sağda düğmeler" düzeni bu turda ters çevrildi. */
-.topbar-actions{display:flex;align-items:center;gap:6px;margin-right:auto;flex:0 0 auto}
+/* Tur 28: ☰ ve 🏠 üst çubuğun solunda; logo + ad ortada. Üst çubuk artık
+   sabittir (position:fixed): menü sayfaları açıkken de düğmeler görünür ve
+   kullanılabilir kalır. İçerik, üst çubuğun yüksekliği kadar aşağıdan başlar. */
+.topbar-actions{display:flex;align-items:center;gap:var(--topbar-btn-gap);flex:0 0 auto}
 .topbar .icon-button.topbar-icon{display:inline-flex;align-items:center;justify-content:center;
-  width:46px;height:46px;padding:0;border-radius:12px;font-size:25px;line-height:1}
+  width:var(--topbar-btn);height:var(--topbar-btn);padding:0;border-radius:12px;font-size:25px;line-height:1}
 .topbar .home-button .menu-ico-svg{width:24px;height:24px;stroke-width:1.9}
 .topbar .topbar-icon:active{background:#e9edf0}
 :root[data-theme="dark"] .topbar .topbar-icon:active{background:#2a323b}
@@ -918,6 +923,18 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .side-menu .menu-foot button:focus-visible,
 :root[data-theme="dark"] .side-menu .side-menu-close:focus-visible{outline-color:#4fd1a1}
 
+/* ---- Tur 28: sabit üst çubuk ve sayfa panelleri ------------------------ */
+/* --topbar-h JS ile ölçülür (syncTopbarHeight); CSS'teki 64px yalnızca ilk
+   boyama için yedektir. */
+:root{--topbar-h:64px;--topbar-btn:46px;--topbar-btn-gap:6px}
+.topbar{position:fixed;top:0;left:0;right:0;max-width:900px;margin:0 auto;z-index:900}
+body{padding-top:var(--topbar-h)}
+.app-update-notice{top:var(--topbar-h)}
+@media(max-width:400px){:root{--topbar-btn:42px}}
+/* Sayfa açıkken arka plan kaymaz, ＋ düğmesi gizlenir (sayfa tam ekrandır). */
+body.page-open{overflow:hidden}
+body.page-open .fab-wrap{display:none}
+
 /* ---- Tur 15: uygulama adı = ilaç adı büyüklüğü ------------------------- */
 /* Tek kaynak: --list-title-size. Üst çubuktaki "İlaç Takip" ile listedeki ilaç
    adları aynı puntoyu kullanır; punto ölçeği (Ayarlar → Yazı boyutu) ikisini
@@ -931,23 +948,28 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .medicine-title{font-size:var(--list-title-size)}
 :root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
 
-/* ---- Tur 25: hatırlatıcılar ayrı bir menü sayfası ---------------------- */
-/* Native <dialog> korunur (Esc, odak tuzağı, geri tuşu) ama görünüm ayrı bir
-   sayfa: tam ekran, uygulamayla aynı genişlikte, üstte geri düğmesi.
+/* ---- Tur 25/28: menüler ayrı bir sayfa olarak açılır ------------------- */
+/* Tur 25'te hatırlatıcılar sayfa oldu; Tur 28'de Ayarlar, İletişim, Kullanım
+   geçmişi ve Yedek geçmişi de aynı düzeni aldı. Sayfa, modal pencere DEĞİL:
+   native <dialog> show() ile açılır, arşiv görünümü gibi tam sayfa kaplar ve
+   üst çubuk (☰ · 🏠 · ad) görünür/kullanılabilir kalır.
    ÖNEMLİ: kapalıyken display:none — aksi halde yazar kuralı (display:flex)
    UA'nın "dialog:not([open]){display:none}" kuralını ezer ve sayfa açılışta
    görünür kalır (Tur 24 hatası). */
 dialog.page-dialog{
-  position:fixed;inset:0;margin:0 auto;padding:0;
-  width:100%;max-width:900px;height:100vh;height:100dvh;max-height:none;
+  position:fixed;left:0;right:0;bottom:0;top:var(--topbar-h);margin:0 auto;padding:0;
+  width:100%;max-width:900px;height:auto;max-height:none;
   border:0;border-radius:0;background:#f5f6f8;color:#222;overflow:hidden;
-  box-shadow:0 0 40px #0003;
+  box-shadow:none;z-index:800;
 }
 dialog.page-dialog:not([open]){display:none}
 dialog.page-dialog[open]{display:flex;flex-direction:column;animation:page-in .16s ease-out}
+/* Sayfa içeriği üst çubuğun hemen altında başlar; ilk öğe boşluk bırakmaz. */
+dialog.page-dialog .page-body{padding-top:6px}
+dialog.page-dialog .page-body > :first-child{margin-top:8px}
 @keyframes page-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){dialog.page-dialog[open]{animation:none}}
-dialog.page-dialog::backdrop{background:#f5f6f8}
+dialog.page-dialog::backdrop{background:transparent}
 .page-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;
   padding:calc(9px + env(safe-area-inset-top,0px)) 14px 9px;
   background:#fff;border-bottom:1px solid #e3e7ea}
@@ -969,10 +991,13 @@ dialog.page-dialog::backdrop{background:#f5f6f8}
 dialog.page-dialog .page-hint{margin:10px 0 0;color:#6b747c}
 dialog.page-dialog .reminder-list{flex:0 0 auto;max-height:none;overflow:visible;margin:10px 0 12px;padding:0}
 dialog.page-dialog .reminder-list .hint{margin:0}
-.page-foot{flex:0 0 auto;display:flex;gap:8px;
+.page-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;
   padding:10px calc(14px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
   background:#fff;border-top:1px solid #e3e7ea}
+dialog.page-dialog .page-foot button{flex:1 1 auto;padding:12px 12px;font-size:calc(14px * var(--text-scale))}
 dialog.page-dialog .page-foot .primary{flex:1 1 auto;padding:13px 14px;font-size:calc(15px * var(--text-scale))}
+/* İletişim sayfasındaki bağlantılar düğme gibi görünür. */
+dialog.page-dialog .contact-actions{justify-content:flex-start;margin-top:14px}
 /* Sayfa içindeki hatırlatıcı kartı: başlık + saat üstte, işlemler altta tek sırada. */
 dialog.page-dialog .reminder-row{flex-direction:column;align-items:stretch;gap:8px;padding:12px 13px;
   background:#fff;border:1px solid #e3e7ea;border-radius:12px}
@@ -980,8 +1005,8 @@ dialog.page-dialog .reminder-main{flex:1 1 auto;width:100%}
 dialog.page-dialog .reminder-main strong{font-size:calc(15.5px * var(--text-scale))}
 dialog.page-dialog .reminder-actions{width:100%;gap:6px}
 dialog.page-dialog .reminder-actions button{flex:1 1 auto;padding:9px 10px;font-size:calc(12.5px * var(--text-scale))}
-:root[data-theme="dark"] dialog.page-dialog{background:#0f1418;color:#e6e9ec;box-shadow:0 0 40px #0006}
-:root[data-theme="dark"] dialog.page-dialog::backdrop{background:#0f1418}
+:root[data-theme="dark"] dialog.page-dialog{background:#0f1418;color:#e6e9ec}
+:root[data-theme="dark"] dialog.page-dialog::backdrop{background:transparent}
 :root[data-theme="dark"] .page-head,:root[data-theme="dark"] dialog.page-dialog .page-foot{background:#1b2027;border-color:#2c333b}
 :root[data-theme="dark"] .page-back{background:#242a31;border-color:#3a434c;color:#e6e9ec}
 :root[data-theme="dark"] .page-back:hover{background:#2c333b}

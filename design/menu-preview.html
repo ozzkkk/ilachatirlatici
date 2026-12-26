@@ -6,6 +6,12 @@
 <title>Menü çekmecesi · görsel kontrol</title>
 <link rel="stylesheet" href="../styles.css">
 <style>
+  /* Önizleme kabuğu: sabit üst çubuk ve --topbar-h gerçek uygulama kabuğuna göre
+     hesaplanır; bu sayfalarda pane ölçüsü geçerli olduğu için sıfırlanır. */
+  :root{--topbar-h:0px}
+  body{padding-top:0!important}
+</style>
+<style>
   body{max-width:none;margin:0;padding:0;background:#eef1f4;box-shadow:none}
   .pv-wrap{display:flex;align-items:flex-start;gap:18px;padding:18px;min-height:100vh}
   /* Önizleme: çekmece sabit değil, sayfa akışında durur. */

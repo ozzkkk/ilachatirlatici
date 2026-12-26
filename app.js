@@ -262,6 +262,8 @@ function applyTextScale() {
   const scale = String(settings.textScale || DEFAULT_SETTINGS.textScale);
   document.documentElement.style.setProperty("--text-scale", scale);
   document.documentElement.setAttribute("data-text-scale", scale);
+  // Punto değişince üst çubuk yüksekliği de değişir; sayfa paneli hizası güncellenir.
+  syncTopbarHeight();
 }
 const dateSourceLabel = source => source === "prescribed" ? "doz bitiş tarihi" : source === "both" ? "doz bitişi ve mevcut doz bitişi" : "mevcut doz bitişi";
 // Ayar seçimine göre bir ilaç için hangi tarih(ler) bildirim üretir.
@@ -274,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.31";
+const APP_BUILD = "2026.12.25.32";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1630,15 +1632,11 @@ async function consumeNativeAlarmActions() {
 function openRemindersDialog() {
   hideAddMenu();
   renderReminderList();
-  const dialog = $("reminderDialog");
-  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+  openPageDialog($("reminderDialog"));
 }
 $("openReminders").addEventListener("click", openRemindersDialog);
 $("addReminder").addEventListener("click", openRemindersDialog);
 $("closeReminders").addEventListener("click", () => $("reminderDialog").close());
-$("reminderDialog").addEventListener("click", event => {
-  if (event.target === $("reminderDialog")) $("reminderDialog").close();
-});
 $("newReminder").addEventListener("click", () => openReminderForm());
 $("cancelReminder").addEventListener("click", () => { $("reminderFormDialog").close(); $("reminderForm").reset(); });
 $("reminderFormDialog").addEventListener("click", event => {
@@ -1927,6 +1925,8 @@ function goHomeScreen() {
   currentPage = 1;
   setMenuOpen(false);
   hideAddMenu();
+  // Tur 28: açık bir menü sayfası varsa 🏠 onu kapatıp listeye döner.
+  closeOpenPages();
   render();
   checkMedicineAlerts();
   try { window.scrollTo({top: 0, behavior: "smooth"}); } catch (error) { window.scrollTo(0, 0); }
@@ -2242,9 +2242,9 @@ const CONTACT_ISSUES_URL = "https://github.com/ozzkkk/ilachatirlatici/issues/new
 if ($("contactIssues")) $("contactIssues").setAttribute("href", CONTACT_ISSUES_URL);
 $("contactSupport").addEventListener("click", () => {
   hideAddMenu();
+  setMenuOpen(false);
   applyVersionLabels();
-  const dialog = $("contactDialog");
-  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+  openPageDialog($("contactDialog"));
 });
 $("contactClose").addEventListener("click", () => $("contactDialog").close());
 $("manualAdd").addEventListener("click", () => { hideAddMenu(); openMedicine(); });
@@ -3555,14 +3555,10 @@ function detectTimeZoneChange(sync = true) {
 function openHistory() {
   hideAddMenu();
   renderHistory();
-  const dialog = $("historyDialog");
-  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+  openPageDialog($("historyDialog"));
 }
 $("openHistory").addEventListener("click", openHistory);
 $("closeHistory").addEventListener("click", () => $("historyDialog").close());
-$("historyDialog").addEventListener("click", event => {
-  if (event.target === $("historyDialog")) $("historyDialog").close();
-});
 $("historyCsv").addEventListener("click", exportHistoryCsv);
 $("historyPdf").addEventListener("click", exportMedicinePdf);
 $("addDoseEntry").addEventListener("click", openDoseDialog);
@@ -3591,6 +3587,44 @@ function elementIsVisible(node) {
 function focusableWithin(root) {
   return [...root.querySelectorAll(FOCUSABLE_SELECTOR)].filter(elementIsVisible);
 }
+// ---- Tur 28: menüler tam sayfa açılır (arşiv görünümü gibi) --------------
+// Ayarlar, Hatırlatıcılar, İletişim, Kullanım geçmişi ve Yedek geçmişi modal
+// pencere değil; arşiv görünümüyle aynı mantıkta tam sayfa açılır. Üst çubuk
+// (☰ · 🏠 · ad) görünür ve kullanılabilir kalır: bu yüzden native <dialog>
+// modal olarak değil, show() ile (modal olmayan) açılır.
+const PAGE_DIALOG_IDS = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog"];
+function pageDialogs() {
+  return PAGE_DIALOG_IDS.map(id => $(id)).filter(dialog => Boolean(dialog));
+}
+// Üst çubuk yüksekliği ölçülür; sayfalar bu şeridin altında başlar (CSS: --topbar-h).
+function syncTopbarHeight() {
+  const bar = document.querySelector(".topbar");
+  const height = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty("--topbar-h", (height > 0 ? height : 64) + "px");
+}
+// Açık sayfa varsa arka plan kaymaz ve klavye odağı arka plana kaçmaz.
+function syncPageState() {
+  const open = pageDialogs().some(dialog => dialog.open);
+  document.body.classList.toggle("page-open", open);
+  // Sayfa açıkken sayfa arkası kaymasın (html kaydırıcısı kilitlenir).
+  document.documentElement.style.overflow = open ? "hidden" : "";
+  const main = document.querySelector("main");
+  if (main && "inert" in main) main.inert = open;
+}
+// Aynı anda tek menü sayfası açık kalır: menüden menüye geçiş temiz olur.
+function openPageDialog(dialog) {
+  if (!dialog) return;
+  for (const other of pageDialogs()) if (other !== dialog && other.open) other.close();
+  syncTopbarHeight();
+  if (typeof dialog.show === "function") dialog.show();
+  else if (typeof dialog.showModal === "function") dialog.showModal();
+  syncPageState();
+}
+function closeOpenPages() {
+  for (const dialog of pageDialogs()) if (dialog.open) dialog.close();
+  syncPageState();
+}
+
 const dialogOpeners = new WeakMap();
 // Açılış sırasına göre pencere yığını: en son açılan en üsttedir.
 const modalStack = [];
@@ -3644,6 +3678,7 @@ function installDialogFocusManagement() {
     });
     dialog.show = function () {
       rememberOpener(this);
+      if (!modalStack.includes(this)) modalStack.push(this);
       const result = show ? show.call(this, ...arguments) : undefined;
       focusFirstWithin(this);
       return result;
@@ -3656,7 +3691,10 @@ function installDialogFocusManagement() {
       return result;
     };
     // Tarayıcının kendi ESC davranışıyla kapanan pencerelerde de odak geri döner.
-    dialog.addEventListener("close", () => restoreOpener(dialog));
+    dialog.addEventListener("close", () => {
+      restoreOpener(dialog);
+      syncPageState();
+    });
   }
 }
 document.addEventListener("keydown", event => {
@@ -3690,6 +3728,9 @@ document.addEventListener("keydown", event => {
   }
 });
 installDialogFocusManagement();
+syncTopbarHeight();
+window.addEventListener("resize", syncTopbarHeight);
+for (const dialog of pageDialogs()) dialog.addEventListener("close", syncPageState);
 
 // Kilit ekranı ve PIN ayarları
 $("lockUnlock").addEventListener("click", unlockWithPin);
@@ -3731,8 +3772,7 @@ $("backupFileInput").addEventListener("change", event => restoreBackupFile(event
 $("openSnapshots").addEventListener("click", () => {
   hideAddMenu();
   renderSnapshots();
-  const dialog = $("snapshotDialog");
-  if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+  openPageDialog($("snapshotDialog"));
 });
 $("closeSnapshots").addEventListener("click", () => $("snapshotDialog").close());
 $("clearSnapshots").addEventListener("click", () => {
@@ -3740,9 +3780,6 @@ $("clearSnapshots").addEventListener("click", () => {
   try { localStorage.removeItem(SNAPSHOT_STORE); } catch {}
   renderSnapshots();
   $("status").textContent = "Otomatik yedek geçmişi temizlendi.";
-});
-$("snapshotDialog").addEventListener("click", event => {
-  if (event.target === $("snapshotDialog")) $("snapshotDialog").close();
 });
 
 // ---- Bildirim ayarları ekranı -------------------------------------------
@@ -3835,8 +3872,7 @@ async function sendTestNotification() {
 $("openSettings").addEventListener("click", () => {
   hideAddMenu();
   renderSettingsDialog();
-  const dialog=$("settingsDialog");
-  if(dialog&&typeof dialog.showModal==="function")dialog.showModal();
+  openPageDialog($("settingsDialog"));
 });
 $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
 $("settingEnabled").addEventListener("change", event => {
@@ -3887,9 +3923,6 @@ $("applySettings").addEventListener("click", () => {
   $("status").textContent=settings.notificationsEnabled
     ? "Bildirim ayarları kaydedildi: "+dateSourceLabel(settings.dateSource)+", "+settings.daysBefore+" gün önce."
     : "Bildirim ayarları kaydedildi: bildirimler kapalı.";
-});
-$("settingsDialog").addEventListener("click", event => {
-  if (event.target === $("settingsDialog")) $("settingsDialog").close();
 });
 
 function showAppUpdateNotice(message, actionLabel, reloadOnClick) {
