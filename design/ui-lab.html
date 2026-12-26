@@ -330,6 +330,29 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">Q</span><h2>Yedek gerçekten dosyaya yazılıyor (APK)</h2>
+      <small>uygulandı (2026.12.25.34) · İndirilenler/İlaç Takip · paylaşım menüsü · PDF/CSV dahil</small></div>
+    <p class="note">Bulgu: uygulama tamamen çevrimdışı olduğu için yedek yalnız cihazdaki <b>son 10 kopyada</b> duruyordu;
+      üstelik Capacitor WebView'ında indirme dinleyicisi olmadığı için <code>a[download]</code> yolu APK'da
+      <b>sessizce hiçbir şey yapmıyordu</b> — yani dosya yedeği telefonda tutmuyordu.</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Native köprü:</b> <code>SaveFilePlugin.kt</code> (MainActivity'de kayıtlı, <code>@CapacitorPlugin(name="SaveFile")</code>).
+        <code>save</code> dosyayı <b>İndirilenler/İlaç Takip/</b> klasörüne yazar: Android 10+ MediaStore (izin yok),
+        Android 9 ve altında <code>WRITE_EXTERNAL_STORAGE</code> (<code>maxSdkVersion="28"</code>) istenir.
+        Uygulama silinse bile dosya telefonda kalır.</li>
+      <li><b>Paylaş:</b> yeni menü satırı <b>Yedeği paylaş</b> → <code>FILE_SEND</code> paylaşım menüsü
+        (WhatsApp · Drive · e-posta), <code>FileProvider</code> ile. Drive'a giden yedek telefon kaybında da durur.</li>
+      <li><b>Tek yol:</b> yedek JSON, PDF ve CSV aynı <code>deliverFile()</code> yardımcısından geçer; tarayıcıda
+        eski indirme davranışı korunur. Kaydetme reddedilirse otomatik paylaşıma düşer.</li>
+      <li><b>Durum satırı yolu gösterir:</b> “kaydedildi: İndirilenler/İlaç Takip/ilac-takip-yedek-2026-12-24.json”.</li>
+      <li>Android/Google otomatik yedeği bilinçli olarak <b>kapalı</b> (<code>allowBackup="false"</code>) — sağlık verisi
+        Google hesabına kendiliğinden çıkmaz.</li>
+    </ul>
+    <p class="note">Test: <code>test/backup-file.test.cjs</code> (27 kontrol) — köprü çağrısı, dosya adı/MIME,
+      base64 içeriğin gerçek yedek olduğu, paylaş akışı ve kaydetme hatasında paylaşıma düşme.</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">P</span><h2>Üst çubuğun sağ ucunda saat</h2>
       <small>uygulandı (2026.12.25.33) · canlı saat · ad hâlâ ortada · dar ekranda 13.5 px</small></div>
     <p class="note">Üst çubukta adın olduğu bölümün en sağına, cihazın o anki saatini gösteren küçük bir saat eklendi

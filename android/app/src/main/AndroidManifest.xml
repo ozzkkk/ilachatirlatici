@@ -74,6 +74,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Yedek/rapor dosyasını İndirilenler klasörüne yazma (yalnız Android 9 ve altı;
+         Android 10+ MediaStore kullanır ve izin gerektirmez). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
     <!-- Tam ekran alarm (kilit ekranında çalan ilaç/randevu alarmı) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

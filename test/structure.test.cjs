@@ -293,7 +293,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ["Kısayollar", "Yedekleme", "Dışa aktarma", "Arşiv"]);
   check("çekmecede kapat düğmesi", /id="closeMenu"[^>]*aria-label="Menüyü kapat"/.test(navHtml), true);
   check("çekmece simgeleri sprite'tan", [(html.match(/<symbol id="i-[a-z]+"/g) || []).length,
-    (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 11], [13, true]);
+    (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 12], [14, true]);
   check("çekmece özeti ve alt not", [/id="menuSummary"/.test(navHtml), /menu-foot-note/.test(navHtml)], [true, true]);
   check("çekmece arşiv sayacı", [/id="archiveViewLabel"/.test(navHtml), /id="archiveCount" class="menu-count"/.test(navHtml)], [true, true]);
   check("çekmece kart ve satır CSS", [/\.side-menu\{width:min\(86vw,330px\)/.test(css),

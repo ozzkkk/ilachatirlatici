@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.33">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.34">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.33">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.34">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.33" defer></script>
+  <script src="./app.js?v=2026.12.25.34" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -41,6 +41,7 @@
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7.5 13.5 12 9l4.5 4.5"/><path d="M4 3h16"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.4 10.8 15.6 6.7M8.4 13.2l7.2 4.1"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></symbol>
     <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M8.5 16.5h7"/></symbol>
     <symbol id="i-csv" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9.5h18M9 9.5v10M15 9.5v10"/></symbol>
@@ -85,6 +86,10 @@
       <button id="exportBackup" type="button">
         <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-download"/></svg></span>
         <span class="menu-text"><strong>Yedek indir</strong><small>Tüm veriler tek dosyada</small></span>
+      </button>
+      <button id="shareBackup" type="button">
+        <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-share"/></svg></span>
+        <span class="menu-text"><strong>Yedeği paylaş</strong><small>WhatsApp, Drive, e-posta</small></span>
       </button>
       <button id="importBackupButton" type="button">
         <span class="menu-ico" aria-hidden="true"><svg class="menu-ico-svg"><use href="#i-upload"/></svg></span>

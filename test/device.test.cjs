@@ -120,6 +120,8 @@ app.window.URL.revokeObjectURL = () => {};
 app.window.HTMLAnchorElement.prototype.click = function () {};
 app.document.getElementById("openMenu").click();
 app.document.getElementById("exportBackup").click();
+// Tur 30: dosya teslimi async (APK köprüsü) — durum satırı bir sonraki mikro görevde yazılır.
+await new Promise(resolve => setTimeout(resolve, 20));
 const backup = JSON.parse(Buffer.from(backupBlobs[0].parts[0]).toString("utf8"));
 check("yedek sürümü 2", [backup.format, backup.version], ["ilac-takip-backup", 2]);
 check("yedekte ilaç listesi", backup.medicines.length, 1);
