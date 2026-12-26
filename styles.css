@@ -147,7 +147,7 @@ footer{font-size:calc(12px * var(--text-scale))}
 .reminder-row.disabled{opacity:.62}
 .reminder-main{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:3px}
 .reminder-main strong{font-size:calc(15px * var(--text-scale));overflow-wrap:anywhere;word-break:break-word}
-.reminder-detail{font-size:calc(13px * var(--text-scale));color:#176b52;font-weight:600}
+.reminder-when{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0 1px}
 .reminder-next{font-size:calc(12px * var(--text-scale))}
 .reminder-actions{display:flex;gap:6px;flex-wrap:wrap}
 .reminder-actions button{padding:7px 10px;font-size:calc(12px * var(--text-scale))}
@@ -633,7 +633,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .days-ring::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
 .days-ring-inner{position:relative;z-index:1;display:grid;place-items:center;line-height:1;text-align:center}
 .days-ring b{font-size:calc(13px * var(--text-scale));font-weight:800;line-height:1}
-.days-ring small{display:block;font-size:calc(9px * var(--text-scale));font-weight:700;
+.days-ring small{display:block;font-size:calc(8.5px * var(--text-scale));font-weight:700;
   color:#5b646d;line-height:1.1;margin-top:1px}
 :root[data-theme="dark"] .days-ring small{color:#9aa4ae}
 .days-ring[data-tone="urgent"]{--ring:#c0392b}
@@ -990,6 +990,25 @@ dialog.page-dialog .reminder-actions button{flex:1 1 auto;padding:9px 10px;font-
 :root[data-theme="dark"] .page-ico{background:#16241f;color:#4fd1a1}
 :root[data-theme="dark"] dialog.page-dialog .page-hint{color:#9aa4ae}
 :root[data-theme="dark"] dialog.page-dialog .reminder-row{background:#1b2027;border-color:#2c333b}
+
+/* ---- Tur 27: hatırlatıcı kartında saat belirgin ------------------------ */
+/* Kullanım saati artık tek başına ve iri: saat simgeli yeşil kapsül rozet.
+   Tekrar bilgisi ("Günlük · Her gün") yanında küçük etiket olarak durur;
+   "Sıradaki" satırındaki saat de kalın yazılır. */
+.reminder-time{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 8px;
+  border:1px solid #c6e5d7;border-radius:999px;background:#e9f5ef;color:#10463a;
+  font-variant-numeric:tabular-nums}
+.reminder-time .menu-ico-svg{width:15px;height:15px;stroke-width:2;flex:0 0 auto}
+.reminder-time b{font-size:calc(19px * var(--text-scale));font-weight:800;line-height:1.1;letter-spacing:.2px}
+.reminder-repeat{font-size:calc(12px * var(--text-scale));font-weight:700;color:#4f7d6c}
+.reminder-next b{color:#26332d;font-weight:700}
+dialog.page-dialog .reminder-time{padding:5px 13px 5px 9px;gap:7px}
+dialog.page-dialog .reminder-time b{font-size:calc(24px * var(--text-scale))}
+dialog.page-dialog .reminder-time .menu-ico-svg{width:17px;height:17px}
+dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
+:root[data-theme="dark"] .reminder-time{background:#16241f;border-color:#26513f;color:#8fe0bf}
+:root[data-theme="dark"] .reminder-repeat{color:#79a896}
+:root[data-theme="dark"] .reminder-next b{color:#cfd6de}
 
 /* ---- Tur 19: üst bölge, ana ekran düğmesi ve dokunma geri bildirimi ------ */
 /* Dar ekranda düğmeler küçülse de dokunma alanı korunur. */

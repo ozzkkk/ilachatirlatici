@@ -274,7 +274,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.30";
+const APP_BUILD = "2026.12.25.31";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1103,14 +1103,19 @@ function nextOccurrence(reminder, from = new Date()) {
   const list = occurrencesBetween(reminder, from, addDays(startOfDay(from), 400));
   return list.length ? list[0] : null;
 }
+// Tur 27: hatırlatıcı kartında saat tek başına ve iri gösterilir; tekrar bilgisi
+// onun yanında küçük bir etiket olur. Saatlik hatırlatıcıda saat başı önemsiz
+// olduğu için yalnızca dakika (":20") yazılır.
 function reminderLabel(reminder) {
   const name = reminderMedicineName(reminder);
   const repeat = REPEAT_LABELS[reminder.repeat];
-  const when = reminder.repeat === "weekly" ? WEEKDAY_LABELS[reminder.weekday - 1] + " " + reminder.time
-    : reminder.repeat === "monthly" ? "Her ayın " + reminder.dayOfMonth + ". günü " + reminder.time
-    : reminder.repeat === "hourly" ? "Her saat " + reminder.time.split(":")[1] + ". dakika"
-    : "Her gün " + reminder.time;
-  return {name, detail: repeat + " · " + when};
+  const minutes = String(reminder.time || "09:00").split(":")[1] || "00";
+  const when = reminder.repeat === "weekly" ? "Her " + WEEKDAY_LABELS[reminder.weekday - 1]
+    : reminder.repeat === "monthly" ? "Her ayın " + reminder.dayOfMonth + ". günü"
+    : reminder.repeat === "hourly" ? "Her saat :" + minutes
+    : "Her gün";
+  const clock = reminder.repeat === "hourly" ? ":" + minutes : reminder.time;
+  return {name, repeat, when, clock, detail: repeat + " · " + when + " " + clock};
 }
 function reminderMedicineName(reminder) {
   const medicine = reminder.medicineId ? medicines.find(m => m.id === reminder.medicineId) : null;
@@ -1216,13 +1221,24 @@ function renderReminderList() {
     const row = document.createElement("article");
     row.className = "reminder-row" + (reminder.enabled ? "" : " disabled");
     row.dataset.id = reminder.id;
-    row.innerHTML = '<div class="reminder-main"><strong></strong><span class="reminder-detail"></span><span class="reminder-next hint"></span></div>'
+    row.innerHTML = '<div class="reminder-main"><strong></strong>'
+      + '<div class="reminder-when"><span class="reminder-time"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b></b></span>'
+      + '<span class="reminder-repeat"></span></div>'
+      + '<span class="reminder-next hint"></span></div>'
       + '<div class="reminder-actions"><button type="button" class="reminder-toggle secondary"></button><button type="button" class="reminder-edit secondary">Düzenle</button><button type="button" class="reminder-delete danger">Sil</button></div>';
     row.querySelector("strong").textContent = (reminder.kind === "appointment" ? "Randevu · " : "İlaç · ") + reminderDisplayName(reminder);
-    row.querySelector(".reminder-detail").textContent = info.detail;
-    row.querySelector(".reminder-next").textContent = next
-      ? "Sıradaki: " + fmt(next) + " " + timeLabel(next)
-      : (reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı");
+    row.querySelector(".reminder-time b").textContent = info.clock;
+    row.querySelector(".reminder-repeat").textContent = info.repeat + " · " + info.when;
+    // Saat, "Sıradaki" satırında da kalın yazılır; metin aynı kalır (test/okuyucu uyumu).
+    const nextNode = row.querySelector(".reminder-next");
+    if (next) {
+      nextNode.textContent = "Sıradaki: " + fmt(next) + " ";
+      const clockNode = document.createElement("b");
+      clockNode.textContent = timeLabel(next);
+      nextNode.append(clockNode);
+    } else {
+      nextNode.textContent = reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı";
+    }
     const toggle = row.querySelector(".reminder-toggle");
     toggle.textContent = reminder.enabled ? "Kapat" : "Aç";
     toggle.addEventListener("click", () => {
@@ -1682,7 +1698,8 @@ function medicineStatus(m) {
   const end = actualEnd(m) || parseDateValue(m.prescribedEndDate);
   const days = daysUntil(end);
   if (days === null) return null;
-  const label = days < 0 ? "Süresi geçti" : days === 0 ? "Bugün bitiyor" : days + " gün kaldı";
+  // Tur 27: kalan gün belirteci "6 günlük kaldı" biçiminde okunur.
+  const label = days < 0 ? "Süresi geçti" : days === 0 ? "Bugün bitiyor" : days + " günlük kaldı";
   const tone = days <= 3 ? "urgent" : days <= 7 ? "warn" : days <= 14 ? "soon" : "ok";
   return {label, tone, days};
 }
@@ -1796,7 +1813,7 @@ function render() {
     const ringDays = rowStatus ? rowStatus.days : null;
     const ringPct = ringDays === null ? 0 : Math.max(6, Math.min(100, Math.round(Math.abs(ringDays) / 30 * 100)));
     row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')
-      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'gün')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
+      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'günlük')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
     const details = row.querySelector(".details");
     const toggleDetails=()=>{
       const opening=details.classList.contains("hidden");

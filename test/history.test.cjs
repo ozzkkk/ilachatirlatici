@@ -52,7 +52,7 @@ const buildLog = (entries) => Object.fromEntries(entries);
   const $ = id => doc.getElementById(id);
 
   const badges = [...doc.querySelectorAll(".medicine-row .medicine-badge")].map(node => [node.textContent, node.className.replace("medicine-badge ", "")]);
-  check("rozet: 6 doz / günlük 2 → 2 gün kaldı ve acil", badges[0], ["2 gün kaldı", "urgent"]);
+  check("rozet: 6 doz / günlük 2 → 2 günlük kaldı ve acil", badges[0], ["2 günlük kaldı", "urgent"]);
   check("rozet: süresi geçmiş ilaç", badges[1], ["Süresi geçti", "urgent"]);
   const rowNames = [...doc.querySelectorAll(".medicine-row .medicine-title")].map(node => node.textContent.trim());
   check("satır adları", rowNames, ["Parol 500 mg", "Eski İlaç"]);
@@ -231,7 +231,7 @@ const buildLog = (entries) => Object.fromEntries(entries);
   await tick();
   const saved11 = app.saved();
   check("aldım → stok 1 azaldı", [saved11[0].stock, saved11[0].stockDoses["2026-12-24"]], [9, 1]);
-  check("satır rozeti güncellendi", doc11.querySelector(".medicine-row .medicine-badge").textContent, "4 gün kaldı");
+  check("satır rozeti güncellendi", doc11.querySelector(".medicine-row .medicine-badge").textContent, "4 günlük kaldı");
   doc11.querySelector("#historyToday .dose-taken").click();
   await tick();
   check("ikinci aldım sayılmaz (tek doz)", app.saved()[0].stock, 9);

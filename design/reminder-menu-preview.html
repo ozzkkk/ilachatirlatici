@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tur 25 · hatırlatıcılar ayrı menü sayfası</title>
+<title>Tur 27 · hatırlatıcı sayfası — saatler belirgin</title>
 <!-- Gerçek uygulama stilleri: sayfa index.html'in #reminderDialog yapısını kullanır. -->
-<link rel="stylesheet" href="../styles.css?v=preview25">
+<link rel="stylesheet" href="../styles.css?v=preview27">
 <style>
   body{background:#eef1f4;padding:18px;margin:0}
   .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;max-width:1120px;margin:0 auto}
@@ -19,6 +19,7 @@
   .notes{flex:1 1 320px;min-width:300px;font:14px/1.65 Arial,Helvetica,sans-serif;color:#2b333b;
     background:#fff;border:1px solid #d5dae0;border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #0b1c2414}
   .notes h1{font-size:17px;margin:0 0 10px}
+  .notes h2{font-size:15px;margin:18px 0 8px;color:#3c4750}
   .notes ol{margin:0;padding-left:20px}
   .notes li{margin-bottom:9px}
   .notes code{background:#f1f3f5;border-radius:5px;padding:1px 5px;font-size:12.5px}
@@ -44,7 +45,16 @@
     <iframe title="Koyu tema hatırlatıcı sayfası" src="./reminder-menu-preview.html?theme=dark&solo=1"></iframe>
   </div>
   <div class="notes">
-    <h1>Tur 25 — hatırlatıcılar ayrı menü sayfası</h1>
+    <h1>Tur 27 — hatırlatıcı sayfasında saatler belirgin</h1>
+    <ol>
+      <li><b>Kullanım saati artık kartın en iri öğesi:</b> saat simgeli yeşil rozet içinde
+          <b>24 px</b> (liste kartlarında 19 px), koyu temada <code>#16241f</code> zemin + <code>#8fe0bf</code> saat.</li>
+      <li><b>Tekrar bilgisi yanında küçük etiket:</b> “Günlük · Her gün”, “Haftalık · Her Cuma”,
+          “Aylık · Her ayın 5. günü”. Saatlik hatırlatıcıda rozet yalnızca dakikayı yazar (<code>:20</code>).</li>
+      <li><b>“Sıradaki” satırındaki saat de kalın</b> — tarih normal, saat vurgulu.</li>
+      <li>Aşağıdaki sayfa görünümü (Tur 25) korunuyor: tam ekran sayfa, ‹ Geri, sayaç, sabit alt şerit.</li>
+    </ol>
+    <h2>Tur 25 — hatırlatıcılar ayrı menü sayfası</h2>
     <ol>
       <li><b>Açılır pencere/çekmece değil, sayfa.</b> Tam ekran (<code>inset:0</code>), uygulamayla aynı genişlik
           (<code>max-width:900px</code>), 160 ms yumuşak sayfa geçişi (<code>prefers-reduced-motion</code> açıksa kapalı).</li>
@@ -71,11 +81,15 @@
   const wrap = document.getElementById("wrap");
   if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
 
-  const uyari = (ad, saat, sirada, kapali) => `
+  // Tur 27: kullanım saati iri rozet olarak öne çıkar, tekrar bilgisi yanında durur.
+  const uyari = (ad, tekrar, saat, sirada, kapali) => `
     <article class="reminder-row${kapali ? " disabled" : ""}">
       <div class="reminder-main">
         <strong>${ad}</strong>
-        <span class="reminder-detail">${saat}</span>
+        <div class="reminder-when">
+          <span class="reminder-time"><svg class="menu-ico-svg" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b>${saat}</b></span>
+          <span class="reminder-repeat">${tekrar}</span>
+        </div>
         <span class="reminder-next hint">${sirada}</span>
       </div>
       <div class="reminder-actions">
@@ -97,9 +111,9 @@
         <div class="page-body">
           <p class="hint page-hint">Saatlik · günlük · haftalık · aylık ilaç ve randevu alarmları. Alarm çalınca 5 dk erteleyebilirsiniz; 4 ertelemeden sonra kapanır.</p>
           <div class="reminder-list">
-            ${uyari("İlaç · BENIPIN 4 MG 30 FTB", "Günlük · Her gün 11:00", "Sıradaki: 27.12.2026 11:00")}
-            ${uyari("İlaç · NEXIVOL 5 MG 28 TABLET", "Günlük · Her gün 09:00", "Sıradaki: 26.12.2026 09:00")}
-            ${uyari("Randevu · Kardiyoloji kontrolü", "Aylık · Her ayın 5'i 14:30", "Kapalı", true)}
+            ${uyari("İlaç · PROGRAF 1 MG 50 KAPSÜL", "Günlük · Her gün", "09:00", "Sıradaki: 27.12.2026 <b>09:00</b>")}
+            ${uyari("İlaç · LUSTRAAL 50 MG 28 CENTIKL", "Haftalık · Her Cuma", "08:30", "Sıradaki: 25.12.2026 <b>08:30</b>")}
+            ${uyari("Randevu · Kardiyoloji kontrolü", "Aylık · Her ayın 5. günü", "14:30", "Kapalı", true)}
           </div>
         </div>
         <footer class="page-foot">
@@ -112,6 +126,7 @@
 
 <svg class="icon-sprite" aria-hidden="true" width="0" height="0" style="position:absolute">
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3l-2 3h14l-2-3V8a5 5 0 0 0-5-5Z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></symbol>
 </svg>
 </body>
 </html>
