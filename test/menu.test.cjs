@@ -361,6 +361,22 @@ check("konsol hatası yok", app.errors.length, 0);
   search("");
   check("PDF sonrası konsol hatası yok", app.errors.length, 0);
 
+  // --- Tur 23: toplu seçim çubuğu yalnızca seçim varken görünür ----------
+  const selApp = createApp({ when: [2026, 12, 25, 9, 30],
+    records: [medicine(), medicine({ id: "m2", name: "Majezik 100 mg" })] });
+  const s$ = id => selApp.document.getElementById(id);
+  check("seçim yokken toplu seçim çubuğu gizli", s$("sortBar").classList.contains("hidden"), true);
+  selApp.document.querySelector(".medicine-check").click();
+  check("satır seçilince çubuk kendiliğinden çıkar",
+    [s$("sortBar").classList.contains("hidden"), s$("selectionCount").textContent], [false, "1 seçili"]);
+  s$("selectAll").click();
+  check("çubuktaki tümünü seç hepsini seçer",
+    [selApp.document.querySelectorAll(".medicine-check:checked").length, s$("selectionCount").textContent], [2, "2 seçili"]);
+  s$("clearSelection").click();
+  check("seçim bitince çubuk yine gizlenir", s$("sortBar").classList.contains("hidden"), true);
+  check("seçim akışında konsol hatası yok", selApp.errors.length, 0);
+  selApp.close();
+
   // --- Tur 22: boş listede üst bölge sade kalır ---------------------------
   const emptyApp = createApp({ when: [2026, 12, 25, 9, 30], records: [] });
   const eDoc = emptyApp.document;

@@ -9,9 +9,9 @@ const ASSETS = [
   "./",
   "./index.html",
   "./privacy.html",
-  "./manifest.webmanifest?v=2026.12.25.26",
-  "./styles.css?v=2026.12.25.26",
-  "./app.js?v=2026.12.25.26",
+  "./manifest.webmanifest?v=2026.12.25.27",
+  "./styles.css?v=2026.12.25.27",
+  "./app.js?v=2026.12.25.27",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./assets/fonts/DejaVuSans-TR.ttf"

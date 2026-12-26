@@ -39,7 +39,11 @@
     <iframe title="Koyu tema" src="./top-area-preview.html?theme=dark&solo=1&state=list"></iframe>
   </div>
   <div class="pane">
-    <div class="pane-cap">Boş liste · yeni sade hâl</div>
+    <div class="pane-cap">Seçim yapıldı · çubuk çıktı</div>
+    <iframe title="Seçim yapılmış" src="./top-area-preview.html?theme=light&solo=1&state=select"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-cap">Boş liste · sade hâl</div>
     <iframe title="Boş liste" src="./top-area-preview.html?theme=light&solo=1&state=empty"></iframe>
   </div>
   <div class="notes">
@@ -59,6 +63,12 @@
       <li><b>Yinelenen boş metin kalktı.</b> <code>#status</code> boşken hiç yer kaplamaz
           (<code>.status:empty{display:none}</code>); “Henüz ilaç kaydı yok.” mesajı yalnızca liste kartında yazılır.</li>
       <li><b>Bugün özeti sıkıştı</b>: tek bakışta okunan 2 satır (taşan metin kırpılır), küçük <b>Geçmiş</b> düğmesi.</li>
+      <li><b>Tur 23 — toplu seçim çubuğu gizli doğuyor.</b> Hiçbir ilaç seçili değilken ne <code>#sortBar</code>
+          ne de “tümünü seç” kutusu görünür; bir satırın tikine dokununca çubuk kendiliğinden çıkar
+          (“N seçili · Arşivle · Sil · Vazgeç”), <b>Vazgeç</b> ile yine gizlenir.</li>
+      <li><b>Tur 23 — yazı ve düğmeler büyüdü.</b> Uygulama adı <code>--list-title-size</code> üzerinden
+          <b>20 px</b> (masaüstü 26, kompakt 18) — ilaç adları aynı değişkeni kullandığı için ikisi eşit kalır.
+          ☰ ve 🏠 düğmeleri <b>46×46 px</b> (dar ekranda 42), simge 24-25 px, logo 34 px, üst çubuk 64 px.</li>
     </ol>
     <div class="sticky-note"><b>Not:</b> Paneller gerçek <code>styles.css</code>’i kullanır (iframe içinde
       <code>data-theme</code> değişir). Görsel doğrulama sizde — ters görünen bir şey olursa söyleyin.</div>
@@ -74,14 +84,24 @@
   const wrap = document.getElementById("wrap");
   if (solo) { document.body.classList.add("solo"); wrap.innerHTML = ""; }
 
-  const mysqli = empty ? "" : `
+  const secili = params.get("state") === "select";
+  const secimCubugu = secili ? `
     <section class="sort-bar">
-      <label class="select-all-wrap" title="Tümünü seç / seçimi kaldır"><input type="checkbox" aria-label="Bu sayfadaki ilaçların tümünü seç veya seçimi kaldır"></label>
-    </section>
+      <label class="select-all-wrap" title="Tümünü seç / seçimi kaldır"><input type="checkbox" checked aria-label="Bu sayfadaki ilaçların tümünü seç veya seçimi kaldır"></label>
+      <div class="selection-bar">
+        <span id="selectionCount" class="selection-count">1 seçili</span>
+        <span class="selection-actions">
+          <button type="button" class="secondary">Arşivle</button>
+          <button type="button" class="danger">Sil</button>
+          <button type="button" class="secondary">Vazgeç</button>
+        </span>
+      </div>
+    </section>` : "";
+  const mysqli = empty ? "" : secimCubugu + `
     <section class="medicine-list">
       <article class="medicine-row" data-tone="warn">
         <div class="row-head">
-          <label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"></label>
+          <label class="medicine-select"><input type="checkbox" class="medicine-check" aria-label="Seç"${secili ? " checked" : ""}></label>
           <div style="min-width:0;flex:1">
             <div class="medicine-title-line">
               <button type="button" class="medicine-title medicine-title-toggle">BENIPIN 4 MG 30 FTB</button>

@@ -341,6 +341,18 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#0f5132">K</span><h2>Seçim çubuğu gizli · büyük başlık ve düğmeler</h2>
+      <small>uygulandı (2026.12.25.27)</small></div>
+    <p class="note">İki geri bildirim: (1) “tümünü seç” kutusu boş ekranda tek başına duruyordu, (2) uygulama adı ve
+      ☰ / 🏠 düğmeleri küçük kalmıştı. Artık <b>toplu seçim çubuğu yalnızca seçim varken</b> görünür: bir satırın
+      tikine dokununca “N seçili · Arşivle · Sil · Vazgeç” şeridi çıkar, <b>Vazgeç</b> ile kaybolur.
+      Uygulama adı <code>--list-title-size</code> ile <b>20 px</b> (masaüstü 26, kompakt 18) — ilaç adları aynı
+      değişkeni kullandığı için eşitlik korunur; ☰ ve 🏠 <b>46 × 46 px</b> (dar ekranda 42), simge 24-25 px,
+      logo 34 px, üst çubuk 64 px. Görsel kontrol:
+      <a href="./top-area-preview.html"><code>design/top-area-preview.html</code></a></p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">J</span><h2>Üst bölge sadeleşti · boş liste temiz</h2>
       <small>uygulandı (2026.12.25.26) · ☰/🏠 üst çubukta · kısa çipler · boş listede filtre yok</small></div>
     <p class="note">Ekran görüntüsündeki dağınıklık üç kaynaktan geliyordu: (1) iri ☰ + 🏠 düğmeleri kendi satırını
