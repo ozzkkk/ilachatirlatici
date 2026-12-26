@@ -81,7 +81,8 @@ jobs:
           const addMenuStart = html.indexOf('<div id="addMenu"');
           const addMenuEnd = html.indexOf('</div>', addMenuStart);
           const addMenu = addMenuStart >= 0 && addMenuEnd > addMenuStart ? html.slice(addMenuStart, addMenuEnd) : '';
-          for (const id of ['manualAdd', 'importDocument', 'importImage', 'scanBarcode', 'addReminder']) {
+          // Tur 35: görselden ilaç ekleme (OCR) ve karekod kaldırıldı; menüde üç yol kaldı.
+          for (const id of ['manualAdd', 'importDocument', 'addReminder']) {
             if (!new RegExp('id="' + id + '"').test(addMenu)) throw new Error(id + ' must be inside the İlaç Ekle menu');
           }
           // Cache adı elle yazılmamalı; servis çalışanı kendi ?v= parametresinden türetmeli.
@@ -97,8 +98,9 @@ jobs:
               if (!pattern.test(text)) throw new Error(file + ' does not reference ' + asset + ' with build ' + build);
             }
           }
-          // OCR kodu Tesseract.js v5 API'sine (data.lines/data.words) bağlı: major sürüm sabitlenmeli.
-          if (!/tesseract\.js@5\.\d+\.\d+\//.test(html)) throw new Error('Tesseract.js must be pinned to an exact v5 release');
+          // Tur 35: OCR (Tesseract.js) tamamen kaldırıldı; PDF aktarımı metin katmanından yapılır.
+          if (/tesseract\.js/i.test(html + app)) throw new Error('OCR dependency must stay removed');
+          if (!/getTextContent\(\)/.test(app)) throw new Error('PDF import must read the text layer');
           for (const path of ['app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'version.json', 'package.json',
                               'capacitor.config.json', 'scripts/build-web.mjs', 'tools/set-version.mjs',
                               'assets/fonts/DejaVuSans-TR.ttf',
@@ -124,5 +126,5 @@ jobs:
           if (!androidManifest.includes('android:allowBackup="false"')) throw new Error('Android backups must stay disabled (data is device-only)');
           if (!app.includes('syncNativeNotifications') || !app.includes('LocalNotifications')) throw new Error('Native notification bridge is missing');
           if (!fs.readFileSync('package.json', 'utf8').includes('@capacitor/local-notifications')) throw new Error('@capacitor/local-notifications dependency is missing');
-          console.log('Manifest, icons, DOM references, single-source build and pinned OCR dependency are valid.');
+          console.log('Manifest, icons, DOM references, single-source build and no-OCR import path are valid.');
           NODE
