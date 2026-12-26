@@ -95,11 +95,19 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     /\.brand strong\{font-size:var\(--list-title-size\);line-height:1\.2\}/.test(css),
     /(^|\n)\.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)
   ], [true, true]);
-  check("punto ölçekli tek kaynak", [/:root\{--list-title-size:calc\(21px \* var\(--text-scale\)\)\}/.test(css),
-    /@media\(max-width:560px\)\{:root\{--list-title-size:calc\(17px \* var\(--text-scale\)\)\}\}/.test(css),
-    /@media\(min-width:700px\)\{:root\{--list-title-size:calc\(23px \* var\(--text-scale\)\)\}\}/.test(css)], [true, true, true]);
-  check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(16px \* var\(--text-scale\)\)\}/.test(css),
+  // Tur 23: ad ve düğmeler büyütüldü (telefon 20 px, masaüstü 26 px).
+  check("punto ölçekli tek kaynak", [/:root\{--list-title-size:calc\(24px \* var\(--text-scale\)\)\}/.test(css),
+    /@media\(max-width:560px\)\{:root\{--list-title-size:calc\(20px \* var\(--text-scale\)\)\}\}/.test(css),
+    /@media\(min-width:700px\)\{:root\{--list-title-size:calc\(26px \* var\(--text-scale\)\)\}\}/.test(css)], [true, true, true]);
+  check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(18px \* var\(--text-scale\)\)\}/.test(css),
     /:root\[data-list-view="compact"\] \.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)], [true, true]);
+  // Üst çubuk düğmeleri: 46 px kutu, 24-25 px simge, 34 px logo.
+  check("üst çubuk düğmeleri büyük", [/\.topbar \.icon-button\.topbar-icon\{[^}]*width:46px;height:46px/.test(css),
+    /\.topbar \.icon-button\.topbar-icon\{[^}]*font-size:25px/.test(css),
+    /\.topbar \.home-button \.menu-ico-svg\{width:24px;height:24px/.test(css),
+    /\.brand-logo\{[^}]*width:34px;height:34px/.test(css)], [true, true, true, true]);
+  check("üst çubuk yüksekliği ve ad puntosu", [/\.topbar\{height:64px/.test(css), /\.topbar\{height:auto;min-height:66px/.test(css),
+    /\.brand strong\{font-size:var\(--list-title-size\)/.test(css)], [true, true, true]);
   check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
   check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*padding:0 0 0 19px/.test(css)
     && /\.medicine-select\{[^}]*width:17px/.test(css), true);

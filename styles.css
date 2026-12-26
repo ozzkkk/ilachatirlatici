@@ -12,7 +12,7 @@ body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-ser
 .medicine-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.danger{border:1px solid #d7a2a2;border-radius:8px;padding:11px 14px;background:#fff1f1;color:#a32121;font-size:15px;font-weight:600;cursor:pointer}.danger:hover{background:#ffe3e3}
 
 /* Compact header and bulk-selection controls */
-.topbar{height:54px;padding:0 16px;font-size:19px}
+.topbar{height:64px;padding:0 16px;font-size:20px}
 .toolbar{padding:8px 12px;margin-bottom:4px}
 .toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;width:100%}
 .toolbar .secondary,.toolbar .danger{padding:9px 12px;font-size:14px}
@@ -162,7 +162,7 @@ footer{font-size:calc(12px * var(--text-scale))}
 
 /* Üst satır menü: İlaç Ekle · Arşivle ▾ · Hatırlatıcı · Sil
    Menü, uygulama adıyla aynı satırda durur; dar ekranda kendi satırına iner. */
-.topbar{height:auto;min-height:54px;flex-wrap:wrap;gap:8px 10px;padding:7px 12px}
+.topbar{height:auto;min-height:66px;flex-wrap:wrap;gap:8px 10px;padding:7px 12px}
 .topbar>strong{flex:1 1 auto;min-width:0}
 .topbar-menu{position:relative;flex:0 1 auto;max-width:100%;padding:0;margin:0;background:none;justify-content:flex-end}
 .topbar-menu .toolbar-actions{width:auto;max-width:100%;justify-content:flex-end}
@@ -222,7 +222,7 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 .icon-button:focus-visible{outline:2px solid #176b52;outline-offset:2px}
 .brand{flex:1 1 auto;display:flex;align-items:center;gap:9px;min-width:0}
 .brand strong{font-size:calc(19px * var(--text-scale));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand-logo{flex:0 0 auto;border-radius:8px;display:block}
+.brand-logo{flex:0 0 auto;border-radius:8px;display:block;width:34px;height:34px}
 .app-version{flex:0 0 auto;color:#7b838a;font-size:calc(11px * var(--text-scale));font-variant-numeric:tabular-nums}
 
 /* Menü çekmecesi (soldan açılır) */
@@ -296,8 +296,8 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
    ve sıralama kalır. Böylece üst bölge tek satır daha kısalır. */
 .topbar-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
 .topbar .icon-button.topbar-icon{display:inline-flex;align-items:center;justify-content:center;
-  width:38px;height:38px;padding:0;border-radius:10px;font-size:19px;line-height:1}
-.topbar .home-button .menu-ico-svg{width:19px;height:19px;stroke-width:1.9}
+  width:46px;height:46px;padding:0;border-radius:12px;font-size:25px;line-height:1}
+.topbar .home-button .menu-ico-svg{width:24px;height:24px;stroke-width:1.9}
 .topbar .topbar-icon:active{background:#e9edf0}
 :root[data-theme="dark"] .topbar .topbar-icon:active{background:#2a323b}
 /* Filtre çipleri + arama + sıralama aynı satırda; dar ekranda arama/sıralama alta iner. */
@@ -891,10 +891,10 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
    adları aynı puntoyu kullanır; punto ölçeği (Ayarlar → Yazı boyutu) ikisini
    birlikte büyütür. Kompakt listede satırlar sıkıştığı için değişken küçülür ve
    başlık da aynı oranda küçülür (ikisi yine eşit kalır). */
-:root{--list-title-size:calc(21px * var(--text-scale))}
-@media(max-width:560px){:root{--list-title-size:calc(17px * var(--text-scale))}}
-@media(min-width:700px){:root{--list-title-size:calc(23px * var(--text-scale))}}
-:root[data-list-view="compact"]{--list-title-size:calc(16px * var(--text-scale))}
+:root{--list-title-size:calc(24px * var(--text-scale))}
+@media(max-width:560px){:root{--list-title-size:calc(20px * var(--text-scale))}}
+@media(min-width:700px){:root{--list-title-size:calc(26px * var(--text-scale))}}
+:root[data-list-view="compact"]{--list-title-size:calc(18px * var(--text-scale))}
 .brand strong{font-size:var(--list-title-size);line-height:1.2}
 .medicine-title{font-size:var(--list-title-size)}
 :root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
@@ -903,7 +903,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Dar ekranda düğmeler küçülse de dokunma alanı korunur. */
 @media(max-width:400px){
   .chips-row{gap:5px}
-  .topbar .icon-button.topbar-icon{width:34px;height:34px;font-size:18px}
-  .topbar .home-button .menu-ico-svg{width:18px;height:18px}
+  .topbar .icon-button.topbar-icon{width:42px;height:42px;font-size:23px}
+  .topbar .home-button .menu-ico-svg{width:22px;height:22px}
   .filter-chip{padding:6px 9px;font-size:calc(12px * var(--text-scale))}
 }
