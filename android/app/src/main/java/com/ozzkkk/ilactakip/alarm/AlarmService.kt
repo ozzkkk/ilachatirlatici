@@ -3,7 +3,6 @@ package com.ozzkkk.ilactakip.alarm
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -18,7 +17,6 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
-import androidx.core.app.NotificationCompat
 
 /**
  * Alarm çalarken çalışan ön plan servisi: alarm sesini döngüde çalar, titreşim verir ve
@@ -61,17 +59,13 @@ class AlarmService : Service() {
             putExtra("doneLabel", doneLabel)
         }
         activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val contentIntent = PendingIntent.getActivity(
-            this,
-            (id + "|" + at).hashCode(),
-            activityIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = buildNotification(title, body, contentIntent)
+        // Bildirim tek yerden üretilir (AlarmNotifier): servis başlatılamadığında da aynı
+        // bildirim gösterilebilsin diye kimlik ve içerik ortak tutulur.
+        val notification = AlarmNotifier.build(this, id, at, title, body, sound, vibrate, snooze, doneLabel)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            startForeground(AlarmNotifier.NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(AlarmNotifier.NOTIFICATION_ID, notification)
         }
         // Uygulama kapalıyken tam ekran bildirimi kilit ekranında pencereyi açar.
         try {
@@ -84,22 +78,6 @@ class AlarmService : Service() {
         handler.removeCallbacks(stopTask)
         handler.postDelayed(stopTask, MAX_RINGING_MS)
         return START_NOT_STICKY
-    }
-
-    private fun buildNotification(title: String, body: String, contentIntent: PendingIntent): Notification {
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(contentIntent)
-            .setFullScreenIntent(contentIntent, true)
-            .build()
     }
 
     private fun startRinging(sound: Boolean, vibrate: Boolean) {
@@ -156,7 +134,6 @@ class AlarmService : Service() {
         const val ACTION_START = "com.ozzkkk.ilactakip.action.ALARM_START"
         private const val TAG = "AlarmService"
         private const val CHANNEL_ID = "ilac_alarm_full_screen"
-        private const val NOTIFICATION_ID = 4201
         private const val MAX_RINGING_MS = 10 * 60 * 1000L
 
         fun createChannel(context: Context) {

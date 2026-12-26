@@ -74,6 +74,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Alarmın uyku (Doze) sırasında gecikmemesi için pil optimizasyonundan muafiyet.
+         Doğrudan "arka planda çalışmasına izin ver" penceresini açabilmek için gerekir;
+         izin verilmezse ayar listesi gösterilir. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Yedek/rapor dosyasını İndirilenler klasörüne yazma (yalnız Android 9 ve altı;
          Android 10+ MediaStore kullanır ve izin gerektirmez). -->
     <uses-permission

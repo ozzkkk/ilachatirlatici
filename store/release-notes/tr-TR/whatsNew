@@ -1,3 +1,3 @@
-• APK'da "Yedek indir" artık gerçekten çalışıyor: dosya İndirilenler/İlaç Takip klasörüne kaydediliyor
-• Yeni "Yedeği paylaş" düğmesi: yedeği WhatsApp, Drive veya e-posta ile gönderin
-• PDF ve CSV dışa aktarmaları da telefona kaydediliyor; üst çubuğun sağında saat var
+• Alarm uygulama kapalıyken çalmıyor sorunu giderildi: Hatırlatıcılar sayfasında izin kartı
+• "5 sn sonra dene" ile alarmı uygulamayı kapatıp test edebilirsiniz
+• Servis başlatılamazsa alarm artık bildirim + ses ile geliyor; yedek dosyaları İndirilenler'e kaydediliyor

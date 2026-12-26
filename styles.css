@@ -1053,3 +1053,30 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
   .today-card{padding:11px 12px 12px}
   .today-card-art{width:70px}
 }
+
+/* ---- Tur 31: alarm izinleri kartı (hatırlatıcılar sayfası) ------------- */
+/* Android, uygulama kapalıyken alarmın çalması için "Alarmlar ve hatırlatıcılar"
+   izni + tam ekran bildirim izni + pil kısıtlamasının kaldırılması gerekir.
+   Kart bu üç durumu tek bakışta gösterir; durum rozetleri renk + metinle verilir. */
+.alarm-perm{margin:10px 0 12px;padding:12px 13px;border:1px solid #e0e4e8;border-radius:14px;background:#fff}
+.alarm-perm.hidden{display:none}
+.alarm-perm-title{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:calc(15px * var(--text-scale));line-height:1.3}
+.alarm-perm .hint{margin:0 0 9px;font-size:calc(12.5px * var(--text-scale));line-height:1.45;color:#6b747c}
+.alarm-perm-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.alarm-perm-list li{display:flex;align-items:center;gap:8px;justify-content:space-between;
+  padding:8px 10px;border-radius:10px;background:#f4f6f8;font-size:calc(13px * var(--text-scale))}
+.alarm-perm-name{font-weight:600;color:#2b333b}
+.alarm-perm-badge{flex:0 0 auto;border-radius:999px;padding:3px 9px;font-size:calc(11.5px * var(--text-scale));font-weight:700;background:#e6e9ec;color:#5b646d}
+.alarm-perm-list li[data-state="on"]{background:#eef8f3}
+.alarm-perm-list li[data-state="on"] .alarm-perm-badge{background:#176b52;color:#fff}
+.alarm-perm-list li[data-state="off"]{background:#fdf1ef}
+.alarm-perm-list li[data-state="off"] .alarm-perm-badge{background:#b3261e;color:#fff}
+.alarm-perm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.alarm-perm-actions button{flex:1 1 auto;padding:11px 12px;font-size:calc(13.5px * var(--text-scale))}
+.alarm-perm-ok{border-color:#9bc8b7 !important;background:#eef8f3 !important}
+:root[data-theme="dark"] .alarm-perm{background:#1b2027;border-color:#2c333b}
+:root[data-theme="dark"] .alarm-perm-list li{background:#232a32}
+:root[data-theme="dark"] .alarm-perm-name{color:#e6ebef}
+:root[data-theme="dark"] .alarm-perm-badge{background:#2c333b;color:#b3bcc4}
+:root[data-theme="dark"] .alarm-perm-list li[data-state="on"]{background:#173029}
+:root[data-theme="dark"] .alarm-perm-list li[data-state="off"]{background:#3a1f1e}

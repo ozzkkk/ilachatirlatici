@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.34">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.35">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.34">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.35">
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.34" defer></script>
+  <script src="./app.js?v=2026.12.25.35" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -296,6 +296,21 @@
     </header>
     <div class="page-body">
       <p class="hint page-hint">Saatlik · günlük · haftalık · aylık ilaç ve randevu alarmları. Alarm çalınca 5 dk erteleyebilirsiniz; 4 ertelemeden sonra kapanır.</p>
+      <!-- Tur 31: uygulama kapalıyken alarmın çalması için gereken izinler -->
+      <section id="alarmPermCard" class="alarm-perm hidden" aria-live="polite" aria-labelledby="alarmPermTitle">
+        <h3 id="alarmPermTitle" class="alarm-perm-title"><span aria-hidden="true">⏰</span> Uygulama kapalıyken çalması için</h3>
+        <p id="alarmPermHint" class="hint">Android, arka planda çalışan uygulamalara alarm kurmayı kısıtlar. Aşağıdaki izinler kapalıysa alarm gecikir veya hiç çalmaz.</p>
+        <ul class="alarm-perm-list">
+          <li id="alarmPermExact" data-state="unknown"><span class="alarm-perm-name">Tam zamanlı alarm</span><span class="alarm-perm-badge">Bilinmiyor</span></li>
+          <li id="alarmPermFull" data-state="unknown"><span class="alarm-perm-name">Kilit ekranında pencere</span><span class="alarm-perm-badge">Bilinmiyor</span></li>
+          <li id="alarmPermBattery" data-state="unknown"><span class="alarm-perm-name">Pil kısıtlaması yok</span><span class="alarm-perm-badge">Bilinmiyor</span></li>
+          <li id="alarmPermNotify" data-state="unknown"><span class="alarm-perm-name">Bildirimler</span><span class="alarm-perm-badge">Bilinmiyor</span></li>
+        </ul>
+        <div class="alarm-perm-actions">
+          <button id="alarmPermGrant" type="button" class="primary">İzin ver</button>
+          <button id="alarmPermTest" type="button" class="secondary">5 sn sonra dene</button>
+        </div>
+      </section>
       <div id="reminderList" class="reminder-list"></div>
     </div>
     <footer class="page-foot">

@@ -1,3 +1,3 @@
-• "Download backup" now really works in the app: the file is saved to Downloads/İlaç Takip
-• New "Share backup" button: send your backup via WhatsApp, Drive or e-mail
-• PDF and CSV exports are saved to the phone too; the top bar now shows a clock on the right
+• Fixed alarms not ringing while the app is closed: new permission card on the Reminders page
+• "Try in 5 s" sets a test alarm so you can close the app and check
+• If the alarm service can't start, the alarm now arrives as a notification with sound; backups save to Downloads

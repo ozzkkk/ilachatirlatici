@@ -78,6 +78,7 @@ object AlarmScheduler {
         )
     }
 
+    /** Alarmı kurar; tam zamanlı kurulabildiyse true döner (yaklaşık alarmda false). */
     fun schedule(
         context: Context,
         id: String,
@@ -88,8 +89,8 @@ object AlarmScheduler {
         vibrate: Boolean,
         snooze: Int,
         doneLabel: String = "Tamam"
-    ) {
-        if (id.isBlank() || at <= System.currentTimeMillis()) return
+    ): Boolean {
+        if (id.isBlank() || at <= System.currentTimeMillis()) return false
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = alarmIntent(context, id, at, title, body, sound, vibrate, snooze, doneLabel)
         val showActivityIntent = Intent(context, AlarmActivity::class.java).apply {
@@ -109,6 +110,8 @@ object AlarmScheduler {
             showActivityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        // exact=false: "Alarmlar ve hatırlatıcılar" izni yok, alarm yaklaşık kuruldu.
+        var exact = true
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 // Çalar saat olarak kurulur: tam zamanlıdır ve "Rahatsız etme"den muaftır.
@@ -117,16 +120,29 @@ object AlarmScheduler {
                 manager.setExact(AlarmManager.RTC_WAKEUP, at, pending)
             }
         } catch (error: SecurityException) {
-            Log.w(TAG, "Tam zamanlı alarm izni yok, yaklaşık alarm kuruluyor", error)
+            Log.w(TAG, "Tam zamanlı alarm izni yok, uyanık tutan tam zamanlı alarm deneniyor", error)
+            exact = false
             try {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                exact = true
             } catch (fallback: Exception) {
-                Log.w(TAG, "setExactAndAllowWhileIdle başarısız, set() kullanılıyor", fallback)
-                manager.set(AlarmManager.RTC_WAKEUP, at, pending)
+                Log.w(TAG, "setExactAndAllowWhileIdle başarısız, uyanık tutan alarm deneniyor", fallback)
+                try {
+                    // Uyku (Doze) sırasında da çalışır; tam zamanlı değildir (en fazla 9 dk kayar).
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                } catch (idle: Exception) {
+                    Log.w(TAG, "setAndAllowWhileIdle başarısız, set() kullanılıyor", idle)
+                    try {
+                        manager.set(AlarmManager.RTC_WAKEUP, at, pending)
+                    } catch (last: Exception) {
+                        Log.w(TAG, "Alarm kurulamadı", last)
+                        return false
+                    }
+                }
             }
         } catch (error: Exception) {
             Log.w(TAG, "Alarm kurulamadı", error)
-            return
+            return false
         }
         val all = readAll(context)
         all[id + "@" + at] = JSONObject().apply {
@@ -141,6 +157,7 @@ object AlarmScheduler {
             put("doneLabel", doneLabel)
         }
         writeAll(context, all)
+        return exact
     }
 
     fun cancel(context: Context, id: String) {

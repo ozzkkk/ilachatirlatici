@@ -330,6 +330,33 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">R</span><h2>Uygulama kapalıyken alarm çalsın</h2>
+      <small>uygulandı (2026.12.25.35) · izin kartı · 5 sn deneme alarmı · bildirim yedeği</small></div>
+    <p class="note"><b>Şikâyet:</b> “Alarm uygulama kapalıyken çalmıyor.”</p>
+    <ul style="margin:0 0 10px;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.7">
+      <li><b>Kök neden 1 — izin:</b> Android 13/14+ hedefleyen uygulamalarda
+        <code>SCHEDULE_EXACT_ALARM</code> varsayılan olarak <b>kapalı</b> gelir. <code>setAlarmClock</code>
+        <code>SecurityException</code> atıyor, eski kod bunu yutup yaklaşık <code>set()</code> alarmına düşüyordu.
+        Uyku (Doze) sırasında <code>set()</code> alarmı saatlerce gecikebilir.</li>
+      <li><b>Kök neden 2 — servis:</b> Android 12+ arka planda ön plan servisi başlatmayı kısıtlar. Muafiyet
+        <b>tam zamanlı</b> alarmla gelir; yaklaşık alarmda servis başlamıyor, hata yalnız log'a yazılıyordu →
+        ses, titreşim, pencere: hiçbiri.</li>
+      <li><b>Çözüm — izin kartı:</b> Hatırlatıcılar sayfasının başında dört satır (tam zamanlı alarm · kilit
+        ekranında pencere · pil kısıtlaması yok · bildirimler). Kapalı olan kırmızı; tek düğme sıradaki eksik
+        izin ekranını açar. Ayar ekranından dönünce durum tazelenir, izin geldiyse alarmlar yeniden kurulur.</li>
+      <li><b>Çözüm — yedek yol:</b> servis yine başlatılamazsa <code>AlarmNotifier</code> aynı bildirimi
+        (yüksek öncelik + tam ekran niyeti + kanal sesi) doğrudan gösterir; alarm sessiz kalmaz.</li>
+      <li><b>Çözüm — zincir:</b> <code>setAlarmClock</code> → <code>setExactAndAllowWhileIdle</code> →
+        <code>setAndAllowWhileIdle</code> → <code>set</code>. Hangi yolun kullanıldığı JS'e <code>exact</code>
+        olarak döner.</li>
+      <li><b>Deneme:</b> “5 sn sonra dene” düğmesi 5 saniyelik alarm kurar — uygulamayı kapat, bekle, gör.</li>
+      <li><b>Sınır:</b> Ayarlardan <i>durdurulan</i> uygulamanın alarmları silinir (bir kez açmak gerekir);
+        bazı üreticiler “otomatik başlatma”yı ayrıca ister.</li>
+    </ul>
+    <p class="note">Test: <code>test/alarm-permission.test.cjs</code> (22 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#176b52">Q</span><h2>Yedek gerçekten dosyaya yazılıyor (APK)</h2>
       <small>uygulandı (2026.12.25.34) · İndirilenler/İlaç Takip · paylaşım menüsü · PDF/CSV dahil</small></div>
     <p class="note">Bulgu: uygulama tamamen çevrimdışı olduğu için yedek yalnız cihazdaki <b>son 10 kopyada</b> duruyordu;
