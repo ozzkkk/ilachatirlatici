@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.32";
+const APP_BUILD = "2026.12.25.33";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -3602,6 +3602,29 @@ function syncTopbarHeight() {
   const height = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
   document.documentElement.style.setProperty("--topbar-h", (height > 0 ? height : 64) + "px");
 }
+/* ---- Tur 29: üst çubuğun sağ ucunda saat ------------------------------- */
+// Saat, adı ortalayan denge boşluğunun üstünde mutlak konumda durur (CSS:
+// .topbar-clock), böylece uygulama adı tam ortada kalır. Saniye başına kontrol
+// edilir ama metin yalnızca değiştiğinde yazılır — gereksiz yeniden düzen yok.
+const TOPBAR_CLOCK_STEPS = { hour: "2-digit", minute: "2-digit", hour12: false };
+function topbarClockText(date) {
+  try {
+    return date.toLocaleTimeString("tr-TR", TOPBAR_CLOCK_STEPS);
+  } catch (error) {
+    return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+  }
+}
+function syncTopbarClock() {
+  const clock = $("topbarClock");
+  if (!clock) return;
+  const now = new Date();
+  const text = topbarClockText(now);
+  if (clock.textContent !== text) clock.textContent = text;
+  if (clock.getAttribute("aria-label") !== "Saat " + text) {
+    clock.setAttribute("aria-label", "Saat " + text);
+    clock.title = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  }
+}
 // Açık sayfa varsa arka plan kaymaz ve klavye odağı arka plana kaçmaz.
 function syncPageState() {
   const open = pageDialogs().some(dialog => dialog.open);
@@ -3729,6 +3752,8 @@ document.addEventListener("keydown", event => {
 });
 installDialogFocusManagement();
 syncTopbarHeight();
+syncTopbarClock();
+window.setInterval(syncTopbarClock, 1000);
 window.addEventListener("resize", syncTopbarHeight);
 for (const dialog of pageDialogs()) dialog.addEventListener("close", syncPageState);
 
@@ -4010,7 +4035,7 @@ try {
     setTimeout(openHistory, 0);
   }
 } catch (error) { console.warn("Geçmiş bağlantısı açılamadı:", error); }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopbarClock();reconcileStock();detectTimeZoneChange();render();checkMedicineAlerts();syncNativeNotifications();consumeNativeAlarmActions().then(()=>{syncFullScreenAlarms(true);checkReminders();});}});
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);

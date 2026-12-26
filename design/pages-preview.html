@@ -33,7 +33,7 @@
   .solo .notes,.solo .pane-cap{display:none}
   /* Önizlemede sayfa pane içinde kalır: fixed yerine stage'e göre konumlanır. */
   .stage{position:relative;height:500px;overflow:hidden}
-  .stage .topbar{position:static;max-width:none;margin:0}
+  .stage .topbar{position:relative;max-width:none;margin:0}
   .stage dialog.page-dialog{position:absolute;top:56px;bottom:0;left:0;right:0;max-width:none}
 </style>
 </head>
@@ -168,6 +168,7 @@
         </div>
         <span class="brand"><img class="brand-logo" src="../icons/icon-192.png" alt="" width="26" height="26"><strong>İlaç Takip</strong></span>
         <span class="topbar-spacer" aria-hidden="true"></span>
+        <span class="topbar-clock" style="top:50%" role="timer" aria-label="Saat 21:45">21:45</span>
       </header>
       <dialog class="page-dialog" open aria-labelledby="${id}">
         ${baslik(id, ad, ikonAdi)}
