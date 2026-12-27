@@ -1,5 +1,2 @@
-• Ertelenen alarm artık gizlenmiyor: doz "Alınmadı" listesinde ve hatırlatıcılar menüsünde görünüyor
-• Listedeki "Aldım" ya da hatırlatıcıdaki "Kullandım" ile doz kaydedilip çalan alarm kapatılıyor
-• Kullanım geçmişi kart düzeni: bugünün dozları · ilaç bazında uyum · son kayıtlar
-• "Aldım" rengi durumu anlatıyor: alındı yeşil, vakti geçti kırmızı, vakti gelmedi beyaz
-• Hatırlatıcılar menüsündeki "Yaklaşan" bölümü kaldırıldı (Aktif · Kapalı)
+• Kullanım geçmişinde "Bugünün dozları" ve "Son kayıtlar" artık kendi içinde kaymıyor
+• Üç bölüm de ilaç bazında uyum kartı gibi tamamen akıyor; kaydırma yalnız sayfada

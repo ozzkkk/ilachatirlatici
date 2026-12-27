@@ -384,7 +384,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-day.today{outline:2px solid #176b52;outline-offset:1px}
 .history-day.future,.history-day.empty{background:#fafbfc;color:#c2c8cc}
 .history-subtitle{font-size:calc(13px * var(--text-scale));margin:14px 0 6px;color:#3d444b}
-.history-today{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto}
+/* Tur 37: "Bugünün dozları" ve "Son kayıtlar" kendi içinde kaymaz; ilaç bazında
+   uyum listesi gibi tamamen akar (kaydırma yalnız sayfanın kendisinde). */
+.history-today{display:flex;flex-direction:column;gap:6px}
 .history-dose{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;
   border:1px solid #e3e5e8;border-radius:8px;background:#fff;font-size:calc(13px * var(--text-scale))}
 .history-dose.taken{background:#f2f9f5;border-color:#cfe6da}
@@ -393,8 +395,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-dose-state{font-size:calc(11px * var(--text-scale));color:#6b7570}
 .history-dose-actions{display:flex;gap:6px;margin-left:auto}
 .history-dose-actions button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
-.history-log{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0;
-  max-height:200px;overflow:auto}
+.history-log{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0}
 .history-log-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;
   background:#f8f9fa;font-size:calc(12px * var(--text-scale))}
 .history-log-when{min-width:104px;color:#6b7570}
