@@ -1,2 +1,4 @@
-• Kullanım geçmişinde "Bugünün dozları" ve "Son kayıtlar" artık kendi içinde kaymıyor
-• Üç bölüm de ilaç bazında uyum kartı gibi tamamen akıyor; kaydırma yalnız sayfada
+• Kilit ekranı düzeltmesi: alarm artık kilit ekranının üzerinde açılıyor; PIN/desen ekranı alarmı gizlemiyor
+• Alarm penceresi opak tema ile çiziliyor; ekran uyanınca pencere önde kalıyor
+• Android 14+ "kilit ekranında pencere" izni kapalıysa ayarlarda açık uyarı ve tek dokunuşla izin
+• Güncelleme düzeltmesi: tüm APK'lar aynı sabit anahtarla imzalanıyor, yeni sürüm eskisinin üzerine kuruluyor

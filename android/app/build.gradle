@@ -47,6 +47,19 @@ android {
         }
     }
     signingConfigs {
+        // Tur 38: DEBUG imzası depodaki sabit anahtarla yapılır.
+        // Sorun: GitHub runner'ı her derlemede rastgele bir debug keystore üretiyordu; imza
+        // değiştiği için yeni APK eskisinin ÜZERİNE kurulamıyordu (kullanıcı uygulamayı
+        // kaldırıp yeniden kurmak zorunda kalıyordu). Sabit anahtar sayesinde versionCode
+        // arttığı sürece APK güncelleme olarak kurulur.
+        // Not: bu bir TEST anahtarıdır (parola depoda); Play yayını için release anahtarı kullanılır.
+        debug {
+            storeFile rootProject.file("app/ilactakip-debug.p12")
+            storeType "PKCS12"
+            storePassword System.getenv("ILAC_DEBUG_STORE_PASSWORD") ?: "ilactakip"
+            keyAlias System.getenv("ILAC_DEBUG_KEY_ALIAS") ?: "ilactakip"
+            keyPassword System.getenv("ILAC_DEBUG_KEY_PASSWORD") ?: "ilactakip"
+        }
         release {
             if (hasKeystore) {
                 storeFile file(keystorePath.toString())
@@ -57,6 +70,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Sabit debug anahtarı (yukarıdaki signingConfigs.debug) — güncelleme kurulabilsin.
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

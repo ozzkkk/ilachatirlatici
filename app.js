@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.41";
+const APP_BUILD = "2026.12.25.42";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1957,9 +1957,18 @@ function renderAlarmPermCard() {
   }
   const hint = $("alarmPermHint");
   if (hint) {
-    hint.textContent = allOn
-      ? "İzinler tamam: alarm uygulama kapalıyken de çalar. Yine de emin olmak için sınamak ister misiniz?"
-      : "Android, arka planda çalışan uygulamalara alarm kurmayı kısıtlar. Kırmızı satırlar kapalıysa alarm gecikir veya hiç çalmaz.";
+    if (allOn) {
+      hint.textContent = "İzinler tamam: alarm uygulama kapalıyken de çalar ve kilit ekranında pencere açılır. "
+        + "Yine de emin olmak için sınamak ister misiniz?";
+    } else if (missing && missing.key === "fullScreen") {
+      // Tur 38: bu izin kapalıyken alarm yalnız ses + bildirim olarak gelir, kilit ekranında
+      // pencere açılmaz — kullanıcının bildirdiği "ses var, pencere yok" durumu.
+      hint.textContent = "“Kilit ekranında pencere” izni kapalı: alarm çalar ve ekran yanar ama "
+        + "alarm penceresi görünmez. İzni vermek için soldaki düğmeye dokunun (Android 14+).";
+    } else {
+      hint.textContent = "Android, arka planda çalışan uygulamalara alarm kurmayı kısıtlar. "
+        + "Kırmızı satırlar kapalıysa alarm gecikir veya hiç çalmaz.";
+    }
   }
 }
 async function refreshAlarmPermStatus(options = {}) {

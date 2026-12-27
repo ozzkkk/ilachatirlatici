@@ -101,6 +101,15 @@ class AlarmService : Service() {
             putExtra("doneLabel", doneLabel)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
+        // Tur 38: Android 14+ "tam ekran bildirim" izni kapalıysa sistem yalnız sesli/ışıklı
+        // bildirim gösterir, pencere açılmaz. Durumu günlüğe yaz (uygulama içi izin kartı da
+        // bunu kırmızı gösterir) ve pencereyi yine de doğrudan açmayı dene.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (!manager.canUseFullScreenIntent()) {
+                Log.w(TAG, "Tam ekran bildirim izni kapalı: kilit ekranında alarm penceresi açılmaz")
+            }
+        }
         try {
             startActivity(activityIntent)
         } catch (error: Exception) {
