@@ -52,12 +52,13 @@ const reminder = overrides => ({
   $("openReminders").click();
 
   const sections = [...doc.querySelectorAll(".reminder-section")];
-  check("bölümler: Bugün · Yaklaşan · Kapalı", sections.map(s => s.dataset.section), ["today", "upcoming", "off"]);
+  // Tur 36: "Yaklaşan" bölümü kaldırıldı → Aktif · Kapalı
+  check("bölümler: Aktif · Kapalı", sections.map(s => s.dataset.section), ["active", "off"]);
   check("bölüm adları + sayıları", sections.map(s => [s.querySelector(".reminder-section-name").textContent,
-    s.querySelector(".reminder-section-count").textContent]), [["Bugün", "2"], ["Yaklaşan", "1"], ["Kapalı", "1"]]);
+    s.querySelector(".reminder-section-count").textContent]), [["Aktif", "3"], ["Kapalı", "1"]]);
   check("varsayılan açık bölümler", sections.map(s => [s.querySelector(".reminder-section-head").getAttribute("aria-expanded"),
     s.querySelector(".reminder-section-body").classList.contains("hidden")]),
-    [["true", false], ["true", false], ["false", true]]);
+    [["true", false], ["false", true]]);
   check("kapalı bölümün satırı DOM'da duruyor", doc.querySelectorAll("#reminderList .reminder-row").length, 4);
 
   // Satır kapalıyken tek satır: ayrıntılar gizli
@@ -76,7 +77,9 @@ const reminder = overrides => ({
   // Bugünün 09:00'u geçtiği için sıradaki tekrar yarındır.
   check("açık satırda sıradaki saat", row().querySelector(".reminder-next").textContent, "Sıradaki: 25.12.2026 09:00");
   check("açık satırda işlem düğmeleri", [...row().querySelectorAll(".reminder-actions button")].map(b => b.className.split(" ")[0]),
-    ["reminder-toggle", "reminder-edit", "reminder-delete"]);
+    ["reminder-take", "reminder-toggle", "reminder-edit", "reminder-delete"]);
+  // Saati (09:00) geçtiği için "Kullandım" görünür: ertelenen/geciken doz elle kapatılabilir.
+  check("saati geçmiş dozda Kullandım görünür", row().querySelector(".reminder-take").classList.contains("hidden"), false);
   // #69: doz miktarı ilaç kaydından gelir, yoksa chip hiç çizilmez
   check("doz chip'i kayıttan", [row().querySelector(".reminder-dose").textContent,
     row().querySelector(".reminder-dose").classList.contains("hidden")], ["Bir kullanımda 1 tablet", false]);
@@ -85,7 +88,7 @@ const reminder = overrides => ({
     row2.querySelector(".reminder-dose").textContent], [true, ""]);
 
   // Bölüm başlığı katlar/açar
-  const offSection = sections[2];
+  const offSection = sections[1]; // Aktif · Kapalı
   offSection.querySelector(".reminder-section-head").click();
   check("kapalı bölüm açıldı", offSection.querySelector(".reminder-section-body").classList.contains("hidden"), false);
   offSection.querySelector(".reminder-section-head").click();

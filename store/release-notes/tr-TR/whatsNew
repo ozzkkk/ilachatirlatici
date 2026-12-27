@@ -1,4 +1,5 @@
-• "Alındı · Bekliyor · Alınmadı" kartlarına dokununca o gruptaki ilaçlar listeleniyor (saat · ad · doz)
-• Görselden ilaç ekleme (OCR) ve barkod/karekod okuyucu kaldırıldı; ilgili kod ve izinler temizlendi
-• PDF'ten ilaç ekleme duruyor: artık metin katmanından okunuyor, daha hızlı ve çevrimdışı
-• Excel/CSV ile içe aktarma ve elle ekleme değişmedi
+• Ertelenen alarm artık gizlenmiyor: doz "Alınmadı" listesinde ve hatırlatıcılar menüsünde görünüyor
+• Listedeki "Aldım" ya da hatırlatıcıdaki "Kullandım" ile doz kaydedilip çalan alarm kapatılıyor
+• Kullanım geçmişi kart düzeni: bugünün dozları · ilaç bazında uyum · son kayıtlar
+• "Aldım" rengi durumu anlatıyor: alındı yeşil, vakti geçti kırmızı, vakti gelmedi beyaz
+• Hatırlatıcılar menüsündeki "Yaklaşan" bölümü kaldırıldı (Aktif · Kapalı)

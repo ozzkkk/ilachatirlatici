@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.39";
+const APP_BUILD = "2026.12.25.40";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1315,27 +1315,24 @@ function renderReminderBanner() {
 //   • Satır kapalıyken TEK satır: saat rozeti + ad + tekrar bilgisi.
 //   • Dokununca açılır: "Sıradaki" saati, doz miktarı (#69) ve işlem düğmeleri.
 //   • Liste "Bugün · Yaklaşan · Kapalı" bölümlerine ayrılır; "Kapalı" varsayılan kapalı.
+// Tur 36: "Yaklaşan" bölümü kaldırıldı — açık hatırlatıcılar tek listede ("Aktif"),
+// kapalı olanlar ayrı ve varsayılan olarak katlı bölümde toplanır.
 const REMINDER_SECTIONS = [
-  {id: "today", label: "Bugün", open: true},
-  {id: "upcoming", label: "Yaklaşan", open: true},
+  {id: "active", label: "Aktif", open: true},
   {id: "off", label: "Kapalı", open: false}
 ];
-const reminderSectionOpen = {today: true, upcoming: true, off: false};
+const reminderSectionOpen = {active: true, off: false};
 const expandedReminderIds = new Set();
-// Satırın hangi bölüme düştüğü: kapalı → "off", bugün bir tekrarı var → "today".
-function reminderSectionOf(reminder, now) {
-  if (!reminder.enabled) return "off";
-  const next = nextOccurrence(reminder);
-  const pending = pendingOccurrence(reminder, now, readReminderLog());
-  const dayKey = date => date ? date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate() : "";
-  const today = dayKey(now);
-  if (pending && dayKey(pending.due) === today) return "today";
-  return dayKey(next) === today ? "today" : "upcoming";
+// Satırın bölümü: kapalı hatırlatıcı "off", diğerleri "active".
+function reminderSectionOf(reminder) {
+  return reminder.enabled ? "active" : "off";
 }
 function reminderRowNode(reminder) {
   const info = reminderLabel(reminder);
   const next = reminder.enabled ? nextOccurrence(reminder) : null;
-  const expanded = expandedReminderIds.has(reminder.id);
+  const snoozePending = pendingOccurrence(reminder, new Date(), readReminderLog());
+  const expanded = expandedReminderIds.has(reminder.id)
+    || Boolean(snoozePending && snoozePending.entry && snoozePending.entry.state === "snoozed");
   const row = document.createElement("article");
   row.className = "reminder-row" + (reminder.enabled ? "" : " disabled");
   row.dataset.id = reminder.id;
@@ -1346,7 +1343,10 @@ function reminderRowNode(reminder) {
     + '<span class="reminder-chevron" aria-hidden="true">⌄</span></button>'
     + '<div class="reminder-details' + (expanded ? "" : " hidden") + '">'
     + '<span class="reminder-next hint"></span><span class="reminder-dose hidden"></span>'
-    + '<div class="reminder-actions"><button type="button" class="reminder-toggle secondary"></button>'
+    + '<span class="reminder-snooze hidden"></span>'
+    + '<div class="reminder-actions">'
+    + '<button type="button" class="reminder-take primary hidden">Kullandım</button>'
+    + '<button type="button" class="reminder-toggle secondary"></button>'
     + '<button type="button" class="reminder-edit secondary">Düzenle</button>'
     + '<button type="button" class="reminder-delete danger">Sil</button></div></div>';
   row.querySelector("strong").textContent = (reminder.kind === "appointment" ? "Randevu · " : "İlaç · ") + reminderDisplayName(reminder);
@@ -1367,6 +1367,32 @@ function reminderRowNode(reminder) {
   const dose = reminderDoseText(reminder);
   doseNode.textContent = dose ? "Bir kullanımda " + dose : "";
   doseNode.classList.toggle("hidden", !dose);
+  // Tur 36: ertelenen (ya da saati geçmiş) doz satırda görünür ve tek dokunuşla
+  // "Kullandım" denerek kapatılabilir — hatırlatıcı menüsünde ertelenen alarm
+  // artık görünmez değil.
+  const pending = pendingOccurrence(reminder, new Date(), readReminderLog());
+  const snoozeNode = row.querySelector(".reminder-snooze");
+  const takeButton = row.querySelector(".reminder-take");
+  const snoozed = Boolean(pending && pending.entry && pending.entry.state === "snoozed");
+  // "Kullandım": ertelenen doz ya da saati geçmiş işaretsiz doz için gösterilir.
+  const awaitingDone = Boolean(pending) && (snoozed
+    || (!pending.entry && pending.due && pending.due.getTime() <= Date.now()));
+  if (snoozeNode) {
+    if (snoozed) {
+      const dueText = pending.due ? timeLabel(pending.due) : "";
+      snoozeNode.textContent = "Ertelendi" + (dueText ? " · " + dueText + "\u2019de tekrar çalacak" : "")
+        + (Number(pending.entry.snooze) ? " · " + Number(pending.entry.snooze) + "/" + SNOOZE_LIMIT : "");
+    }
+    snoozeNode.classList.toggle("hidden", !snoozed);
+  }
+  if (takeButton) {
+    takeButton.classList.toggle("hidden", !awaitingDone);
+    takeButton.addEventListener("click", async () => {
+      await markDoseFromList(reminder, pending.at);
+      // Sıradaki alarmı da kontrol et (sırada başka doz varsa kapanmasın).
+      window.setTimeout(checkReminders, 200);
+    });
+  }
   const head = row.querySelector(".reminder-head");
   const details = row.querySelector(".reminder-details");
   head.addEventListener("click", () => {
@@ -1411,7 +1437,7 @@ function renderReminderList() {
   }
   const now = new Date();
   const sorted = [...reminders].sort((a, b) => Number(b.enabled) - Number(a.enabled) || String(a.time).localeCompare(String(b.time)));
-  const buckets = {today: [], upcoming: [], off: []};
+  const buckets = {active: [], off: []};
   for (const reminder of sorted) buckets[reminderSectionOf(reminder, now)].push(reminder);
   for (const section of REMINDER_SECTIONS) {
     const items = buckets[section.id];
@@ -3116,24 +3142,29 @@ const ADHERENCE_REPORT_DAYS = 30;
 function adherenceByMedicine(days = ADHERENCE_REPORT_DAYS, now = new Date()) {
   const log = readReminderLog();
   const from = addDays(startOfDay(now), -(days - 1));
-  const rows = [];
+  // Tur 36: aynı ilaca bağlı birden çok hatırlatıcı tek satırda toplanır (ilaç bazında uyum).
+  const byKey = new Map();
   for (const reminder of reminders) {
     if (reminder.kind !== "medicine") continue;
-    let expected = 0, taken = 0, missed = 0;
+    const key = reminder.medicineId || reminderDisplayName(reminder);
+    const row = byKey.get(key) || {id: key, name: reminderDisplayName(reminder), expected: 0, taken: 0, missed: 0};
     for (const at of occurrencesBetween(reminder, from, now)) {
-      expected += 1;
+      row.expected += 1;
       const entry = log[reminderLogKey(reminder.id, at)];
       if (!entry) continue;
-      if (entry.state === "taken") taken += 1;
-      else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
+      if (entry.state === "taken") row.taken += 1;
+      else if (entry.state === "skipped" || entry.state === "missed" || entry.state === "snoozed") row.missed += 1;
     }
-    if (!expected) continue;
-    const total = taken + missed;
+    if (row.expected) byKey.set(key, row);
+  }
+  const rows = [];
+  for (const row of byKey.values()) {
+    const total = row.taken + row.missed;
     rows.push({
-      id: reminder.id,
-      name: reminderDisplayName(reminder),
-      expected, taken, missed, total,
-      percent: total ? Math.round(taken * 100 / total) : null
+      id: row.id,
+      name: row.name,
+      expected: row.expected, taken: row.taken, missed: row.missed, total,
+      percent: total ? Math.round(row.taken * 100 / total) : null
     });
   }
   return rows.sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || a.name.localeCompare(b.name, "tr"));
@@ -3735,23 +3766,53 @@ function renderHistory() {
     empty.textContent = "Bugün için planlı ilaç dozu yok. Hatırlatıcı eklemek için “🔔 Hatırlatıcı” ekranını kullanın.";
     today.append(empty);
   }
+  // Tur 36: bugünün dozları kart olarak çizilir; "Aldım" düğmesinin rengi durumu anlatır.
+  const doseToneOf = dose => {
+    const state = dose.entry && dose.entry.state;
+    if (state === "taken") return "ok";                       // yeşil: alındı
+    if (dose.at.getTime() > Date.now()) return "wait";        // beyaz: henüz vakti gelmedi
+    return "miss";                                            // kırmızı: vakti geçti / alınmadı
+  };
   for (const dose of doses) {
     const row = document.createElement("div");
-    row.className = "history-dose" + (dose.entry && dose.entry.state === "taken" ? " taken" : "");
-    row.innerHTML = '<span class="history-dose-time"></span><span class="history-dose-name"></span>'
+    row.className = "history-dose-card" + (dose.entry && dose.entry.state === "taken" ? " taken" : "");
+    row.dataset.tone = doseToneOf(dose);
+    const inner = document.createElement("div");
+    inner.className = "history-dose";
+    row.append(inner);
+    inner.innerHTML = '<span class="history-dose-time"></span><span class="history-dose-name"></span>'
       + '<span class="history-dose-state"></span><span class="history-dose-actions">'
-      + '<button type="button" class="primary dose-taken">Aldım</button>'
+      + '<button type="button" class="primary dose-taken"></button>'
       + '<button type="button" class="secondary dose-skipped">Atladım</button>'
       + '<button type="button" class="secondary dose-snoozed">Ertele</button>'
       + '<button type="button" class="secondary dose-note">Not</button></span>';
-    row.querySelector(".history-dose-time").textContent = timeLabel(dose.at);
-    row.querySelector(".history-dose-name").textContent = reminderMedicineName(dose.reminder);
+    const takenButton = inner.querySelector(".dose-taken");
+    const taken = Boolean(dose.entry && dose.entry.state === "taken");
+    // "Aldım": alındıysa yeşil ve "Alındı" yazar; vakti geçmişse kırmızı; vakti gelmemişse beyaz.
+    // Renk kuralı: alındı → yeşil · vakti geçti/alınmadı → kırmızı · vakti gelmedi → beyaz.
+    takenButton.className = "dose-taken";
+    takenButton.dataset.tone = row.dataset.tone;
+    takenButton.textContent = taken ? "Alındı" : "Aldım";
+    takenButton.setAttribute("aria-pressed", String(taken));
+    inner.querySelector(".history-dose-time").textContent = timeLabel(dose.at);
+    inner.querySelector(".history-dose-name").textContent = reminderMedicineName(dose.reminder);
+    const doseText = reminderDoseText(dose.reminder);
+    if (doseText) {
+      const badge = document.createElement("span");
+      badge.className = "history-dose-dose";
+      badge.textContent = doseText;
+      inner.querySelector(".history-dose-name").append(badge);
+    }
     const stateLabel = dose.entry ? (HISTORY_STATE_LABELS[dose.entry.state] || dose.entry.state) : "Bekliyor";
-    row.querySelector(".history-dose-state").textContent = stateLabel;
-    row.querySelector(".dose-taken").addEventListener("click", () => markDose(dose.reminder, dose.at, "taken"));
-    row.querySelector(".dose-skipped").addEventListener("click", () => markDose(dose.reminder, dose.at, "skipped"));
-    row.querySelector(".dose-snoozed").addEventListener("click", () => snoozeDose(dose.reminder, dose.at));
-    row.querySelector(".dose-note").addEventListener("click", () => openNoteDialog(dose.reminder, dose.at));
+    inner.querySelector(".history-dose-state").textContent = stateLabel;
+    takenButton.addEventListener("click", () => {
+      markDose(dose.reminder, dose.at, "taken");
+      // Kullanım geçmişinden işaretlemek de çalan alarmı kapatır.
+      stopRingingAlarm(dose.reminder);
+    });
+    inner.querySelector(".dose-skipped").addEventListener("click", () => markDose(dose.reminder, dose.at, "skipped"));
+    inner.querySelector(".dose-snoozed").addEventListener("click", () => snoozeDose(dose.reminder, dose.at));
+    inner.querySelector(".dose-note").addEventListener("click", () => openNoteDialog(dose.reminder, dose.at));
     const stored = doseNoteFor(dose.reminder.id, dose.at);
     if (stored.note || stored.reason) {
       const badge = document.createElement("span");
@@ -3798,9 +3859,13 @@ const TODAY_STAT_LABELS = {taken: "Alınan ilaçlar", waiting: "Bekleyen ilaçla
 let todayStatOpen = "";        // açık grup: "" · "taken" · "waiting" · "missed"
 let todayDoseGroups = {taken: [], waiting: [], missed: []};
 function todayDoseGroupOf(dose) {
-  if (dose.entry && dose.entry.state === "taken") return "taken";
-  if (!dose.entry || !TERMINAL_STATES.includes(dose.entry.state)) return "waiting";
-  return "missed";
+  const state = dose.entry && dose.entry.state;
+  if (state === "taken") return "taken";
+  // Tur 36: ertelenen alarm "henüz alınmadı" sayılır → Alınmadı listesinde görünür.
+  // (Saati gelmemiş dozlar bekleyen sayılır; saati geçip işaretlenmeyenler de bekler.)
+  if (state === "snoozed") return "missed";
+  if (state && TERMINAL_STATES.includes(state)) return "missed";
+  return "waiting";
 }
 function renderTodayStatPanel() {
   const panel = $("todayStatPanel");
@@ -3834,17 +3899,66 @@ function renderTodayStatPanel() {
   for (const dose of doses) {
     const item = document.createElement("li");
     item.className = "today-stat-row";
-    item.dataset.state = state;
-    item.innerHTML = '<span class="today-stat-row-time"></span><span class="today-stat-row-name"></span><span class="today-stat-row-dose"></span>';
+    const taken = Boolean(dose.entry && dose.entry.state === "taken");
+    item.dataset.state = taken ? "taken" : state;
+    item.innerHTML = '<span class="today-stat-row-time"></span><span class="today-stat-row-name"></span>'
+      + '<span class="today-stat-row-dose"></span>'
+      + '<span class="today-stat-row-act"></span>';
     item.querySelector(".today-stat-row-time").textContent = timeLabel(dose.at);
     item.querySelector(".today-stat-row-name").textContent = reminderMedicineName(dose.reminder);
     const doseLabel = reminderDoseText(dose.reminder);
     const doseNode = item.querySelector(".today-stat-row-dose");
     doseNode.textContent = doseLabel;
     doseNode.classList.toggle("hidden", !doseLabel);
+    // Tur 36: listeden "Aldım" ile doz işaretlenir ve çalan alarm (varsa) kapanır.
+    const act = item.querySelector(".today-stat-row-act");
+    if (taken) {
+      const done = document.createElement("span");
+      done.className = "today-stat-row-done";
+      done.textContent = "Alındı";
+      act.append(done);
+    } else {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "primary today-stat-row-take";
+      button.textContent = "Aldım";
+      button.setAttribute("aria-label", reminderMedicineName(dose.reminder) + " dozunu aldım olarak işaretle");
+      button.addEventListener("click", () => markDoseFromList(dose.reminder, dose.at));
+      act.append(button);
+    }
     list.append(item);
   }
   panel.append(list);
+}
+// Tur 36: listeden "Aldım" — doz kaydedilir, o an çalan alarm (uygulama içi ya da
+// APK'nın tam ekran alarmı) kapatılır. Böylece alarmı ayrıca durdurmak gerekmez.
+async function markDoseFromList(reminder, at) {
+  markDose(reminder, at, "taken");
+  await stopRingingAlarm(reminder);
+  $("status").textContent = reminderMedicineName(reminder) + " alındı olarak işaretlendi; alarm kapatıldı.";
+  renderTodayStatPanel();
+  renderReminderList();
+}
+async function stopRingingAlarm(reminder) {
+  // 1) Uygulama içi alarm penceresi bu hatırlatıcı için açıksa "Kullandım" akışı çalışır.
+  const dialog = $("alarmDialog");
+  if (dialog && dialog.open && alarmCurrent && (!reminder || alarmCurrent.reminder.id === reminder.id)) {
+    completeAlarm();
+    return true;
+  }
+  // 2) APK'da çalan tam ekran alarm varsa durdurulur (sıradaki varsa o başlar).
+  const plugin = fullScreenAlarmPlugin();
+  if (!plugin || typeof plugin.stop !== "function") return false;
+  try {
+    const info = await refreshRinging();
+    if (!info || !info.ringing) return false;
+    await plugin.stop({action: "taken"});
+    await refreshRinging();
+    return true;
+  } catch (error) {
+    console.warn("Çalan alarm durdurulamadı:", error);
+    return false;
+  }
 }
 // Karta dokunma: aynı karta tekrar dokunmak listeyi kapatır.
 function toggleTodayStat(state) {
