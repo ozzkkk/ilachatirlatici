@@ -62,7 +62,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("her form alanı etiketli", inputs.filter(node => !labelled(node)).map(node => node.id), []);
   check("görsellerin alt metni var", [...doc.querySelectorAll("img")].filter(node => node.getAttribute("alt") === null).length, 0);
   check("ikon düğmelerinin erişilebilir adı var",
-    [...doc.querySelectorAll("button.icon-button, button.expand")]
+    [...doc.querySelectorAll("button.icon-button, button.kebab")]
       .filter(node => !(node.getAttribute("aria-label") || node.textContent.trim())).length, 0);
 
   const dialogs = [...doc.querySelectorAll("dialog")];
@@ -120,12 +120,12 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("her satırda seçim kutusu", rows.filter(row => row.querySelector(".medicine-select input[type=checkbox]")).length, 3);
   check("satırlarda fotoğraf alanı yok (kaldırıldı)", rows.filter(row => row.querySelector(".medicine-thumb")).length, 0);
   check("satır tikleri etiketli", rows.filter(row => row.querySelector(".medicine-check")?.getAttribute("aria-label")).length, 3);
-  check("başlık düğmesi ayrıntı durumunu bildirir",
-    rows.map(row => row.querySelector(".medicine-title-toggle")?.getAttribute("aria-expanded")), ["false", "false", "false"]);
-  check("ayrıntılar başta kapalı", rows.filter(row => row.querySelector(".details.hidden")).length, 3);
+  check("⋮ düğmesi başta kapalı",
+    rows.map(row => row.querySelector(".kebab")?.getAttribute("aria-expanded")), ["false", "false", "false"]);
+  check("menüler başta kapalı", rows.filter(row => row.querySelector(".medicine-menu.hidden")).length, 3);
   check("beş bilgi satırı", rows[0].querySelectorAll(".medicine-meta").length, 5);
   const firstRowOrder = [...rows[0].querySelectorAll("input, button")].map(node => node.className.split(" ")[0]);
-  check("sekme sırası: kutu → başlık → ayrıntı", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "expand"]);
+  check("sekme sırası: kutu → başlık → ⋮", firstRowOrder.slice(0, 3), ["medicine-check", "medicine-title", "kebab"]);
   check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
   check("arama ve sıralama arama satırında", [$("searchRow").contains($("searchInput")), $("searchRow").contains($("sortMedicines"))], [true, true]);
   check("üst çubukta arama kutusu yok", Boolean(doc.querySelector(".topbar #searchInput")), false);
@@ -203,15 +203,16 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("yumuşak hareket + hareket azaltma", [/:@keyframes/.test(css) || /@keyframes details-in/.test(css),
     /@media\(prefers-reduced-motion:reduce\)/.test(css)], [true, true]);
   check("boş liste çağrı ekranı CSS", [/\.empty-state\{display:grid/.test(css), /\.empty-add\{margin-top:10px\}/.test(css)], [true, true]);
-  // Tur 16: satır işlemleri tek sırada — Düzenle · ＋ Stok ekle · −1 doz · Sil.
-  const detailButtons = [...vdoc.querySelectorAll(".medicine-row .details .medicine-actions button")];
-  check("satır işlem sırası", detailButtons.map(button => button.textContent),
-    ["Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
-  check("işlemler tek kapsayıcıda", [vdoc.querySelectorAll(".medicine-row .details > .medicine-actions").length,
-    vdoc.querySelectorAll(".medicine-row .details .stock-actions").length], [2, 0]);
-  check("işlem düğmeleri aynı boyda", [/\.details \.medicine-actions button\{padding:10px 13px;min-height:40px/.test(css),
-    /\.details \.medicine-actions button\{padding:9px 11px;font-size:calc\(12\.5px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
-  check("sil düğmesi en sağda ve tehlike rengi", [detailButtons[3].className, /danger\{border:1px solid #d7a2a2/.test(css)], ["delete danger", true]);
+  // Tur 39: satır işlemleri ⋮ menüsünde tek sırada — Ayrıntılar · Düzenle · ＋ Stok ekle · −1 doz · Sil.
+  const menuItems = [...vdoc.querySelectorAll(".medicine-row .medicine-menu button")];
+  check("menü öğe sırası", menuItems.map(button => button.textContent),
+    ["Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
+  check("menüler satır başına bir kapsayıcı ve role=menu", [vdoc.querySelectorAll(".medicine-row > .medicine-menu").length,
+    vdoc.querySelectorAll(".medicine-row .medicine-menu[role=menu]").length], [2, 2]);
+  check("menü öğeleri aynı boyda ve ölçekli", [/\.medicine-menu button\{padding:12px 14px;min-height:40px/.test(css),
+    /\.medicine-menu button\{font-size:calc\(15px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
+  check("sil öğesi tehlike renginde, menüde düz stilde", [menuItems[4].classList.contains("danger"),
+    /\.medicine-menu \.danger\{background:none;border:0;/.test(css)], [true, true]);
 
   // Tur 12: kompakt görünüm + kalan gün halkası (kart görünümünde gizli).
   const ring = firstRow.querySelector(".days-ring");
@@ -256,9 +257,9 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     [/ilac-takip-foto/.test(appJs), /ilac-takip-image-cache/.test(appJs), /PHOTO_PROXIES/.test(appJs)], [false, false, false]);
   check("fotoğraf CSS kuralları yok",
     [/\.photo-/.test(css), /\.thumb-plus/.test(css), /\.medicine-photo/.test(css)], [false, false, false]);
-  check("satırda yalnızca kutu, başlık ve ayrıntı düğmesi var",
+  check("satırda yalnızca kutu, başlık ve ⋮ düğmesi var",
     [...rows[0].querySelectorAll(".row-head input, .row-head button")].map(node => node.className.split(" ")[0]),
-    ["medicine-check", "medicine-title", "expand"]);
+    ["medicine-check", "medicine-title", "kebab"]);
   check("prospektüs alanları (eski) hâlâ yok", [doc.querySelector(".prospektus"), doc.querySelector(".medicine-full-name"),
     doc.getElementById("prospektusDialog")], [null, null, null]);
 

@@ -478,6 +478,41 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#155e75">M</span><h2>İlaç kartlarında ⋮ açılır menü</h2>
+      <small>uygulandı (2026.12.25.43) · kullanıcı isteği #82</small></div>
+    <p class="note"><b>İstek:</b> “İlaçların sağındaki oku, üç nokta açılır menü ile değiştirelim ve Düzenle · ＋ Stok ekle · −1 doz · Sil seçeneklerini buraya taşıyalım.”</p>
+    <div class="demo" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="position:relative;border-radius:16px;background:#20262d;border:1px solid #2c333c;padding:14px 16px;min-width:230px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:#e8eef2">PANTPAS 40 MG</div>
+            <div style="font-size:12px;color:#9fb0bb;margin-top:6px">Reçete: 20.12.2026 · Bitiş: 30.12.2026</div>
+            <div style="font-size:12px;color:#7ec8a9;margin-top:3px">Mevcut miktar: 28 · Günlük: 2</div>
+          </div>
+          <span style="font-size:20px;color:#8fa3b0;padding:2px 6px;border-radius:8px;background:#2a3138">⋮</span>
+        </div>
+        <div style="position:absolute;right:12px;top:40px;min-width:150px;background:#1b2027;border:1px solid #2c333c;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);padding:8px;display:flex;flex-direction:column;gap:2px;z-index:3">
+          <span style="padding:10px 14px;border-radius:10px;font-size:13px;color:#e7ecf0">Ayrıntılar</span>
+          <span style="padding:10px 14px;border-radius:10px;font-size:13px;color:#e7ecf0">Düzenle</span>
+          <span style="padding:10px 14px;border-radius:10px;font-size:13px;color:#e7ecf0">＋ Stok ekle</span>
+          <span style="padding:10px 14px;border-radius:10px;font-size:13px;color:#e7ecf0">−1 doz</span>
+          <span style="padding:10px 14px;border-radius:10px;font-size:13px;color:#f0a8a8;font-weight:700">Sil</span>
+        </div>
+      </div>
+      <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
+        <div style="padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Değişen:</b> ⌄ oku + alttaki düğme satırı kaldırıldı → tek ⋮ düğmesi
+        </div>
+        <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+          <b style="color:#f0c76a">Kurallar:</b> aynı anda tek menü · dışa dokunma/Escape kapatır · kart gövdesi detay sayfasını açmaya devam eder · arşivde “Sil” yerine “Arşivden çıkar”
+        </div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px">Menü kartın köşesinden taşar; koyu temada ayrı arka plan, odak halkası ve <code>role="menu"</code> desteği var.</p>
+    <p class="note">Test: <code>test/medicine-menu.test.cjs</code> (37 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>

@@ -154,11 +154,11 @@ const reminder = overrides => ({
   check("detay işlem düğmeleri", [...ddoc.querySelectorAll(".md-actions button")].map(b => b.className.split(" ")[0]),
     ["primary", "secondary", "secondary"]);
 
-  // ⌄ düğmesi hızlı işlemleri açar, detayı açmaz
+  // ⋮ düğmesi hızlı işlemleri açar, detayı açmaz
   detail.close();
-  firstRow.querySelector(".expand").click();
+  firstRow.querySelector(".kebab").click();
   await tick(40);
-  check("⌄ hızlı işlemleri açar", [detail.open, firstRow.querySelector(".details").classList.contains("hidden")], [false, false]);
+  check("⋮ hızlı işlemleri açar", [detail.open, firstRow.querySelector(".medicine-menu").classList.contains("hidden")], [false, false]);
 
   // Seçim kutusu ne detayı ne işlemleri açar
   const check1 = firstRow.querySelector(".medicine-check");
