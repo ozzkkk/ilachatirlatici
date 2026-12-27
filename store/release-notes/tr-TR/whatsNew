@@ -1,4 +1,4 @@
-• Kilit ekranı düzeltmesi: alarm artık kilit ekranının üzerinde açılıyor; PIN/desen ekranı alarmı gizlemiyor
-• Alarm penceresi opak tema ile çiziliyor; ekran uyanınca pencere önde kalıyor
-• Android 14+ "kilit ekranında pencere" izni kapalıysa ayarlarda açık uyarı ve tek dokunuşla izin
-• Güncelleme düzeltmesi: tüm APK'lar aynı sabit anahtarla imzalanıyor, yeni sürüm eskisinin üzerine kuruluyor
+• İlaç kartlarındaki ok, ⋮ açılır menüyle değişti: Ayrıntılar, Düzenle, ＋ Stok ekle, −1 doz ve Sil tek menüde
+• Arşiv görünümünde "Sil" yerine "Arşivden çıkar" çıkar
+• Aynı anda tek menü açık kalır; dışa dokunmak veya Escape kapatır
+• Kart gövdesine dokunmak detay sayfasını yine açar; koyu tema ve erişilebilirlik desteği eklendi

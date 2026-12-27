@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.42";
+const APP_BUILD = "2026.12.25.43";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -307,7 +307,8 @@ function writeStoredChoice(key, value) {
 let sortKey = readStoredChoice(SORT_STORE, SORT_KEYS, "actualEnd");
 // Arama: liste yalnızca adı eşleşen ilaçları gösterir (oturum boyunca).
 let searchQuery = "";
-let expandedMedicineId = null;
+// Tur 39: kart başına ⋮ menüsü — dış tık/Escape ile kapanır (dinleyici bir kez bağlanır).
+let medMenuOutsideBound = false;
 const PAGE_SIZE = 10;
 const todayKey = () => {
   const d=new Date();
@@ -2318,9 +2319,21 @@ function render() {
     if (withAction) root.querySelector(".empty-add").addEventListener("click", () => openMedicine(null));
     return;
   }
+  if (!medMenuOutsideBound) {
+    medMenuOutsideBound = true;
+    const closeAllMenus = () => {
+      document.querySelectorAll(".medicine-row .medicine-menu").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll('.medicine-row .kebab[aria-expanded="true"]').forEach(el => el.setAttribute("aria-expanded", "false"));
+    };
+    document.addEventListener("click", event => {
+      if (event.target && event.target.closest && event.target.closest(".medicine-menu,.kebab")) return;
+      closeAllMenus();
+    });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeAllMenus(); });
+  }
   pageItems.forEach(m => {
     const row = document.createElement("article"); row.className = "medicine-row"; row.dataset.medicineId = m.id;
-    const actual = actualEnd(m),isExpanded=expandedMedicineId===m.id;
+    const actual = actualEnd(m);
     // Kartın sol şeridi ve stok çubuğu durum tonuna göre renklenir.
     const rowStatus = medicineStatus(m);
     row.dataset.tone = rowStatus ? rowStatus.tone : "none";
@@ -2331,35 +2344,44 @@ function render() {
     // Kompakt görünümde kalan gün halkası (kart görünümünde gizli).
     const ringDays = rowStatus ? rowStatus.days : null;
     const ringPct = ringDays === null ? 0 : Math.max(6, Math.min(100, Math.round(Math.abs(ringDays) / 30 * 100)));
-    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title medicine-title-toggle" aria-expanded="'+isExpanded+'" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')
-      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'günlük')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="expand" aria-label="İlaç işlemleri" aria-expanded="'+isExpanded+'">⌄</button></div><div class="details '+(isExpanded?'':'hidden')+'"><div class="medicine-actions"><button type="button" class="edit secondary">Düzenle</button><button type="button" class="stock-add secondary">＋ Stok ekle</button><button type="button" class="stock-minus secondary">−1 doz</button>'+(showingArchive?'<button type="button" class="restore secondary">Arşivden çıkar</button>':'<button type="button" class="delete danger">Sil</button>')+'</div></div>';
-    const details = row.querySelector(".details");
-    const toggleDetails=()=>{
-      const opening=details.classList.contains("hidden");
-      document.querySelectorAll(".medicine-row .details").forEach(el=>el.classList.add("hidden"));
-      document.querySelectorAll(".medicine-row .expand,.medicine-title-toggle").forEach(el=>el.setAttribute("aria-expanded","false"));
-      if(opening){details.classList.remove("hidden");expandedMedicineId=m.id;row.querySelector(".expand").setAttribute("aria-expanded","true");row.querySelector(".medicine-title-toggle").setAttribute("aria-expanded","true");}
-      else expandedMedicineId=null;
+    row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')
+      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'günlük')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="kebab" aria-haspopup="true" aria-expanded="false" aria-label="İlaç işlemleri">⋮</button></div>'
+      +'<div class="medicine-menu hidden" role="menu" aria-label="İlaç işlemleri">'
+      +'<button type="button" class="menu-item menu-detail">Ayrıntılar</button>'
+      +'<button type="button" class="menu-item menu-edit">Düzenle</button>'
+      +'<button type="button" class="menu-item menu-stock-add">＋ Stok ekle</button>'
+      +'<button type="button" class="menu-item menu-stock-minus">−1 doz</button>'
+      +(showingArchive?'<button type="button" class="menu-item menu-restore">Arşivden çıkar</button>':'<button type="button" class="menu-item danger menu-delete">Sil</button>')
+      +'</div>';
+    const menu = row.querySelector(".medicine-menu");
+    const kebab = row.querySelector(".kebab");
+    const closeMenu=()=>{menu.classList.add("hidden");kebab.setAttribute("aria-expanded","false");};
+    const openMenu=()=>{
+      document.querySelectorAll(".medicine-row .medicine-menu").forEach(el=>el.classList.add("hidden"));
+      document.querySelectorAll(".medicine-row .kebab").forEach(el=>el.setAttribute("aria-expanded","false"));
+      menu.classList.remove("hidden");kebab.setAttribute("aria-expanded","true");
     };
-    // Tur 34 (#68): kart gövdesine dokunmak detay sayfasını açar; ⌄ düğmesi hızlı
-    // işlemleri (Düzenle / Stok / −1 doz / Sil) açar. Kaydırma ile silmede tıklama yok sayılır.
+    const runMenuItem=fn=>event=>{event.stopPropagation();closeMenu();fn(event);};
+    // Tur 39 (#82): ⌄ oku yerine ⋮ menüsü — tüm işlemler tek dokunuşla menüde.
+    kebab.addEventListener("click",event=>{
+      event.stopPropagation();
+      if(menu.classList.contains("hidden")) openMenu(); else closeMenu();
+    });
+    // Kart gövdesine dokunmak detay sayfasını açar; ⋮ menü kartın içindedir.
+    // Kaydırma ile silmede tıklama yok sayılır.
     row.querySelector(".row-head").addEventListener("click",event=>{
       if(event.target.closest(".medicine-select")) return;
-      if(event.target.closest(".expand")) return;
+      if(event.target.closest(".kebab,.medicine-menu")) return;
       if(swipeIgnoreClick()) return;
       openMedicineDetail(m.id);
-    });
-    row.querySelector(".expand").addEventListener("click",event=>{
-      event.stopPropagation();
-      toggleDetails();
     });
     row.querySelector(".medicine-check").addEventListener("change", event => {
       if (event.target.checked) selectedIds.add(m.id); else selectedIds.delete(m.id);
       render();
     });
-    row.querySelector(".edit").addEventListener("click", () => openMedicine(m.id));
-    row.querySelector(".stock-add").addEventListener("click", event => {
-      event.stopPropagation();
+    menu.querySelector(".menu-detail").addEventListener("click", runMenuItem(() => openMedicineDetail(m.id)));
+    menu.querySelector(".menu-edit").addEventListener("click", runMenuItem(() => openMedicine(m.id)));
+    menu.querySelector(".menu-stock-add").addEventListener("click", runMenuItem(() => {
       const daily = Number(m.dailyUse) || 0;
       const suggested = daily > 0 ? Math.round(daily * 30) : 30;
       const input = typeof window.prompt === "function" ? window.prompt("Eklenecek miktar (doz/adet):", String(suggested)) : null;
@@ -2367,24 +2389,23 @@ function render() {
       if (!Number.isFinite(amount) || amount <= 0) return;
       const stock = adjustStock(m.id, amount);
       $("status").textContent = m.name + " stoğuna " + amount + " eklendi. Güncel: " + stock + ".";
-    });
-    row.querySelector(".stock-minus").addEventListener("click", event => {
-      event.stopPropagation();
+    }));
+    menu.querySelector(".menu-stock-minus").addEventListener("click", runMenuItem(() => {
       const stock = adjustStock(m.id, -1);
       $("status").textContent = m.name + " stoğundan 1 doz düşüldü. Güncel: " + stock + ".";
-    });
+    }));
     if (showingArchive) {
-      row.querySelector(".restore").addEventListener("click", () => {
+      menu.querySelector(".menu-restore").addEventListener("click", runMenuItem(() => {
         medicines = medicines.map(item => item.id === m.id ? {...item, archived:false} : item);
         selectedIds.delete(m.id); save();
-      });
+      }));
     } else {
-      row.querySelector(".delete").addEventListener("click", () => {
+      menu.querySelector(".menu-delete").addEventListener("click", runMenuItem(() => {
         if (!window.confirm(m.name + " adlı ilacı kalıcı olarak silmek istediğinize emin misiniz?")) return;
         medicines = medicines.filter(item => item.id !== m.id);
         selectedIds.delete(m.id); save();
         $("status").textContent = m.name + " listeden silindi.";
-      });
+      }));
     }
     root.append(row);
   });

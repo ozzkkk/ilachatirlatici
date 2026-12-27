@@ -23,8 +23,10 @@ app = createApp({ records });
 check("aynı içerik: yeni kopya yok", app.snapshots().length, 1);
 
 // Liste değişince (burada silme) kopya eklenir.
-const deleteButton = app.document.querySelector(".medicine-row .details .delete");
-check("sil düğmesi var", Boolean(deleteButton), true);
+const row0 = app.document.querySelector(".medicine-row");
+row0.querySelector(".kebab").click();
+const deleteButton = row0.querySelector(".medicine-menu .menu-delete");
+check("menüde sil öğesi var", Boolean(deleteButton), true);
 deleteButton.click();
 check("silme sonrası liste boş", app.saved().length, 0);
 check("silme sonrası iki kopya", app.snapshots().length, 2);
