@@ -1,7 +1,5 @@
 package com.ozzkkk.ilactakip.alarm
 
-import android.app.KeyguardManager
-import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -55,28 +53,41 @@ class AlarmActivity : AppCompatActivity() {
         handler.postDelayed(closeTask, MAX_OPEN_MS)
     }
 
+    /**
+     * Tur 38 — kilit ekranı sorunu:
+     *  Eski kod `requestDismissKeyguard()` çağırıyordu. Güvenli kilit (PIN/desen/parmak izi)
+     *  varsa bu çağrı kilidi AÇMAZ, ekranın üzerine **kilit ekranının kendisini** getirir:
+     *  alarm sesi çalıyor, ekran yanıyor, kilit ekranı görünüyor ama alarm penceresi
+     *  görünmüyordu. Artık kilit ekranı hiç kaldırılmaya çalışılmaz; pencere
+     *  `showWhenLocked` ile kilit ekranının ÜZERİNE çizilir (kilit açılmadan kullanılabilir).
+     */
     private fun showOverLockScreen() {
+        // Eski API'lerde de çalışan bayraklar (27+ için aşağıdaki yeni API'ler de uygulanır).
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        )
+        applyLockScreenFlags()
+        setVolumeControlStream(AudioManager.STREAM_ALARM)
+    }
+
+    /** 27+ API'ler: pencere kilit ekranının üzerinde kalsın ve ekranı uyandırsın. */
+    private fun applyLockScreenFlags() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                keyguard?.requestDismissKeyguard(this, null)
-            } catch (error: Exception) {
-                // Kilit ekranı açılamazsa pencere yine de üstte gösterilir.
-            }
-        }
-        setVolumeControlStream(AudioManager.STREAM_ALARM)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Bazı üretici yazılımları pencereyi kilit ekranının arkasına atabiliyor:
+        // öne gelince bayraklar tazelenir.
+        applyLockScreenFlags()
     }
 
     private fun buildLayout(): View {

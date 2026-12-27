@@ -59,6 +59,20 @@ jobs:
           done
           echo "::error::Bağımlılıklar 3 denemede kurulamadı."
           exit 1
+      - name: Sabit debug imzası denetimi
+        run: |
+          # Tur 38: GitHub runner'ı her derlemede rastgele debug anahtarı üretiyordu; imza
+          # değişince yeni APK eskisinin üzerine kurulamıyordu (kaldırıp yeniden kurmak
+          # gerekiyordu). Depodaki sabit anahtar kullanılır.
+          test -f android/app/ilactakip-debug.p12 || {
+            echo "::error::android/app/ilactakip-debug.p12 yok: APK güncelleme olarak kurulamaz."
+            exit 1
+          }
+          node -e '
+            const v = require("./version.json").version.split(".").map(Number);
+            const code = v[0] * 1000000 + v[1] * 10000 + v[2] * 100 + v[3];
+            console.log("versionName " + v.join(".") + " · versionCode " + code);
+          '
       - name: Sync web assets into the Android project
         run: npm run sync
       - name: Assemble debug APK
@@ -101,6 +115,15 @@ jobs:
           grep -E "^(e|w): |error: " gradle-build.log | head -12 | while IFS= read -r line; do
             echo "::error::${line//::/_}"
           done
+      - name: İmza parmak izi (sürümler arasında aynı olmalı)
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | grep -iE "certificate SHA-256|Signer #1 certificate DN" | head -4
+          else
+            echo "::warning::apksigner bulunamadı, imza parmak izi yazdırılamadı."
+          fi
       - name: Releases'e yükle (kurulabilir APK)
         if: ${{ inputs.publish_release }}
         env:
@@ -115,6 +138,8 @@ jobs:
             echo
             echo "- Play Console'a yükleme için **release AAB** gerekir (Android Release iş akışı, kendi keystore'unuzla)."
             echo "- Bu APK'yı telefona indirip \"Bilinmeyen kaynaklara izin ver\" diyerek kurabilirsiniz."
+            echo "- Tüm sürümler aynı sabit debug anahtarıyla imzalanır: yeni APK eskisinin **üzerine** kurulur, kaldırmanız gerekmez."
+            echo "- Yalnız 2026.12.25.41 ve öncesi sürümler rastgele anahtarla imzalanmıştı; bir kez kaldırıp kurmanız yeterli."
           } > "$NOTES_FILE"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber

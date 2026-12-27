@@ -439,6 +439,45 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#8a4b1e">W</span><h2>Kilit ekranında alarm + APK güncellemesi</h2>
+      <small>uygulandı (2026.12.25.42) · Android tarafı (Kotlin/imza)</small></div>
+    <p class="note"><b>Şikâyet 1:</b> “Alarm ekran kapalıyken çalıyor, ses geliyor, ekran ışığı yanıyor, kilit ekranı geliyor ama alarm ekrana gelmiyor; kilidi açmadan göremiyorum.”
+      <br><b>Şikâyet 2:</b> “Uygulamayı yeniden yüklediğimde güncelleme yapmıyor; eski uygulamayı kaldırıp tekrar yüklüyorum.”</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="border-radius:16px;background:#0d1114;border:1px solid #2b343d;padding:14px 16px;color:#e6f4ee">
+        <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#8fa3b0;margin-bottom:10px">Kilit ekranı · 09:00</div>
+        <div style="text-align:center;font-size:30px;margin-bottom:4px">⏰</div>
+        <div style="text-align:center;font-size:17px;font-weight:800">İlaç zamanı · PANTPAS 40 MG</div>
+        <div style="text-align:center;font-size:13px;color:#9fb0bb;margin-bottom:12px">Bir kullanımda: 1 tablet · Her gün</div>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <span style="flex:1;text-align:center;padding:11px 0;border-radius:10px;background:#176b52;color:#fff;font-weight:800;font-size:13px">Kullandım</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <span style="flex:1;text-align:center;padding:10px 0;border-radius:10px;background:#243040;color:#fff;font-size:13px">5 dk</span>
+          <span style="flex:1;text-align:center;padding:10px 0;border-radius:10px;background:#243040;color:#fff;font-size:13px">10 dk</span>
+          <span style="flex:1;text-align:center;padding:10px 0;border-radius:10px;background:#243040;color:#fff;font-size:13px">15 dk</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>Önce:</b> kilit ekranı alarmın üstüne geliyordu<br><span style="color:#c99a95">requestDismissKeyguard() → PIN ekranı</span>
+        </div>
+        <div style="flex:1;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Sonra:</b> pencere kilit ekranının üzerinde<br><span style="color:#8fc4ab">showWhenLocked + onResume tazeleme</span>
+        </div>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">Güncelleme:</b> <code style="color:#9fe0c2">android/app/ilactakip-debug.p12</code> sabit anahtar ·
+        tüm APK'lar aynı imza → yeni sürüm eskisinin <b>üzerine</b> kurulur (kaldırmak gerekmez). versionCode her sürümde artar.
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Not:</b> 2026.12.25.41 ve öncesi sürümler rastgele debug anahtarıyla imzalandığı için
+      <b>bir kez</b> kaldırıp kurmak gerekir; sonraki güncellemeler normal kurulur. Android 14+ “tam ekran bildirim” izni kapalıysa
+      alarm yalnız ses + bildirim olarak gelir; Ayarlar → Alarm izinleri kartı izni tek dokunuşla açmanızı sağlar.</p>
+    <p class="note">Test: <code>test/android-lockscreen-update.test.cjs</code> (27 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>

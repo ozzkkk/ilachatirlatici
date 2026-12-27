@@ -1,2 +1,4 @@
-• In usage history, "Today's doses" and "Recent entries" no longer scroll inside their own box
-• All three sections now flow like the per-medicine adherence list; only the page scrolls
+• Lock screen fix: the alarm now opens on top of the lock screen; the PIN/pattern screen no longer hides it
+• The alarm window uses an opaque theme and stays in front when the screen wakes
+• On Android 14+, a clear in-app warning plus one-tap grant when the lock screen window permission is off
+• Update fix: every APK is signed with the same fixed key, so new versions install over the old one

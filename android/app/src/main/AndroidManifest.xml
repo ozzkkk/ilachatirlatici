@@ -33,7 +33,7 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity=""
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:theme="@style/AppTheme.Alarm" />
 
         <service
             android:name=".alarm.AlarmService"
