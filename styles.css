@@ -8,7 +8,7 @@ select:focus:not(:focus-visible),textarea:focus:not(:focus-visible),summary:focu
 html{overflow-x:hidden}
 body{overflow-x:hidden}
 body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-serif}.topbar{height:68px;background:#fff;display:flex;align-items:center;gap:18px;padding:0 18px;box-shadow:0 2px 6px #0001;font-size:20px}.topbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.toolbar{position:relative;z-index:20;display:flex;justify-content:flex-end;gap:12px;padding:14px;background:#fff;margin-bottom:8px}.add-menu-wrap{position:relative;z-index:30}.menu-caret{font-size:13px;margin-left:5px}.add-menu{position:fixed;pointer-events:auto;z-index:1000;left:12px;top:12px;width:min(270px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d5d7da;border-radius:9px;box-shadow:0 8px 24px #0003;padding:6px;display:flex;flex-direction:column;gap:3px}.add-menu button,.menu-upload{display:block;width:100%;text-align:left;padding:12px 11px;border:0;border-radius:6px;background:#fff;color:#222;font-size:15px;font-weight:500;cursor:pointer}.add-menu button:hover,.menu-upload:hover{background:#f1f3f5}.menu-upload input{display:none}.secondary,.primary,.upload{border:1px solid #d5d7da;border-radius:8px;padding:11px 14px;background:#eee;color:#222;font-size:15px;font-weight:600;cursor:pointer}.primary{background:#176b52;color:white;border-color:#176b52}.section-title{background:#f1f2f4;text-align:center;padding:15px;border-bottom:1px solid #ddd}.section-title h1{font-size:25px;margin:8px}.actions{display:none}.upload input{display:none}.status{margin:10px 15px;color:#646b73;font-size:14px}
-.status:empty{display:none}.medicine-list{background:#fff}.medicine-row{position:relative;padding:16px 18px 14px;border-top:1px solid #d7d7d7;background:#fff}.medicine-title{font-size:21px;font-weight:600;margin-bottom:10px;padding-right:24px;overflow-wrap:anywhere}.medicine-meta{font-size:18px;color:#555;margin:7px 0}.medicine-meta.end{color:#858585}.medicine-meta.actual{color:#16845d}.row-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.kebab{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;color:#3c434b;flex-shrink:0}.medicine-menu{position:absolute;right:14px;top:44px;min-width:180px;background:#fff;border:1px solid #d7dde3;border-radius:14px;box-shadow:0 12px 30px #00000026;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:40}.medicine-menu button{border:0;background:none;text-align:left;color:#1d2329;border-radius:10px;cursor:pointer}.medicine-menu button:hover{background:#eef3f0}.medicine-menu .danger{background:none;border:0;color:#a32121;font-weight:600}.medicine-menu .danger:hover{background:#fdeeee}.review{margin:14px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px}.hidden{display:none!important}.review-head,.review-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}.review h2{font-size:19px;margin:4px 0 10px}.hint{font-size:13px;color:#666;line-height:1.45}.import-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-top:1px solid #eee;padding:12px 0}.import-row label,.medicineForm label,form label{font-size:13px;color:#555;display:block}.import-row label:first-child{grid-column:1/-1}.import-row input,form input{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222}.review-actions{justify-content:flex-end;margin-top:12px}.review-actions button{min-width:100px}dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:20px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}form label{margin:12px 0}footer{padding:22px 15px;color:#777;font-size:12px;text-align:center}@media(min-width:700px){body{max-width:900px;margin:0 auto;background:#f5f6f8;box-shadow:0 0 24px #0001;min-height:100vh}.medicine-title{font-size:23px}.medicine-meta{font-size:19px}}
+.status:empty{display:none}.medicine-list{background:#fff}.medicine-row{position:relative;padding:16px 18px 14px;border-top:1px solid #d7d7d7;background:#fff}.medicine-title{font-size:21px;font-weight:600;margin-bottom:10px;padding-right:24px;overflow-wrap:anywhere}.medicine-meta{font-size:18px;color:#555;margin:7px 0}.medicine-meta.end{color:#858585}.medicine-meta.actual{color:#16845d}.row-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.kebab{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;color:#3c434b;flex-shrink:0}.medicine-menu,.reminder-menu{position:absolute;right:14px;top:44px;min-width:180px;background:#fff;border:1px solid #d7dde3;border-radius:14px;box-shadow:0 12px 30px #00000026;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:40}.medicine-menu button,.reminder-menu button{border:0;background:none;text-align:left;color:#1d2329;border-radius:10px;cursor:pointer}.medicine-menu button:hover,.reminder-menu button:hover{background:#eef3f0}.medicine-menu .danger,.reminder-menu .danger{background:none;border:0;color:#a32121;font-weight:600}.medicine-menu .danger:hover,.reminder-menu .danger:hover{background:#fdeeee}.review{margin:14px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px}.hidden{display:none!important}.review-head,.review-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}.review h2{font-size:19px;margin:4px 0 10px}.hint{font-size:13px;color:#666;line-height:1.45}.import-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-top:1px solid #eee;padding:12px 0}.import-row label,.medicineForm label,form label{font-size:13px;color:#555;display:block}.import-row label:first-child{grid-column:1/-1}.import-row input,form input{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222}.review-actions{justify-content:flex-end;margin-top:12px}.review-actions button{min-width:100px}dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:20px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}form label{margin:12px 0}footer{padding:22px 15px;color:#777;font-size:12px;text-align:center}@media(min-width:700px){body{max-width:900px;margin:0 auto;background:#f5f6f8;box-shadow:0 0 24px #0001;min-height:100vh}.medicine-title{font-size:23px}.medicine-meta{font-size:19px}}
 .danger{border:1px solid #d7a2a2;border-radius:8px;padding:11px 14px;background:#fff1f1;color:#a32121;font-size:15px;font-weight:600;cursor:pointer}.danger:hover{background:#ffe3e3}
 
 /* Compact header and bulk-selection controls */
@@ -68,7 +68,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:560px){.section-title{justify-content:flex-start;gap:9px}.section-title .sort-control{margin-right:auto}.section-title .sort-control select{max-width:160px}.section-title h1{margin-left:auto;font-size:20px}}
 
 .medicine-title{display:block;width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;margin:0 0 10px}
-.medicine-title:focus-visible,.kebab:focus-visible,.medicine-menu button:focus-visible{outline:2px solid #16845d;outline-offset:3px;border-radius:4px}
+.medicine-title:focus-visible,.kebab:focus-visible,.reminder-kebab:focus-visible,.medicine-menu button:focus-visible,.reminder-menu button:focus-visible{outline:2px solid #16845d;outline-offset:3px;border-radius:4px}
 .stock-line{color:#28734e}
 
 /* Backup and restore actions are grouped inside the add menu. */
@@ -112,7 +112,7 @@ body{font-size:calc(16px * var(--text-scale))}
 .add-menu button,.menu-upload{font-size:calc(15px * var(--text-scale))}
 .medicine-title{font-size:calc(21px * var(--text-scale));white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .medicine-meta{font-size:calc(18px * var(--text-scale))}
-.medicine-menu button{font-size:calc(15px * var(--text-scale))}
+.medicine-menu button,.reminder-menu button{font-size:calc(15px * var(--text-scale))}
 .medicine-alert{font-size:calc(13px * var(--text-scale))}
 form label,.import-row label,.settings-grid label{font-size:calc(13px * var(--text-scale))}
 form input,.import-row input,.settings-grid input,.settings-grid select{font-size:calc(15px * var(--text-scale))}
@@ -371,12 +371,28 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 12px}
 .history-calendar-head{font-size:calc(10px * var(--text-scale));font-weight:700;color:#7c8681;text-align:center}
 .history-day{display:flex;align-items:center;justify-content:center;aspect-ratio:1;
-  border:1px solid transparent;border-radius:7px;font-size:calc(11px * var(--text-scale));font-weight:600}
+  border:1px solid transparent;border-radius:7px;font-size:calc(11px * var(--text-scale));font-weight:600;font-family:inherit;padding:0;cursor:pointer}
 .history-day.ok{background:#cdeadd;color:#14503c;border-color:#a9d6c3}
 .history-day.partial{background:#fdf0cf;color:#7a5b00;border-color:#ecd9a4}
 .history-day.miss{background:#fbdedb;color:#8d1d16;border-color:#f0bab4}
 .history-day.unknown{background:#eef0f1;color:#6d767b;border-color:#dfe3e5}
 .history-day.today{outline:2px solid #176b52;outline-offset:1px}
+.history-day.selected{outline:2px solid #155e75;outline-offset:1px}
+.history-day.future{cursor:default}
+/* Tur 41 (#86): seçilen günün kayıtları */
+.history-day-panel{margin:10px 0 4px;padding:10px 12px;border:1px solid #d7dde3;border-radius:12px;background:#f7faf9}
+.history-day-panel.hidden{display:none}
+.history-day-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.history-day-head .history-subtitle{margin:0}
+.history-day-close{padding:6px 12px;font-size:calc(12px * var(--text-scale))}
+.history-day-panel .history-day-count{margin:6px 0}
+.history-day-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid #e3e6e9;border-radius:10px;background:#fff;margin:6px 0}
+.history-day-time{font-weight:700;font-size:calc(13px * var(--text-scale))}
+.history-day-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:calc(13px * var(--text-scale))}
+.history-day-state{font-size:calc(12px * var(--text-scale));font-weight:700;color:#3d444b}
+.history-day-row[data-state="taken"] .history-day-state{color:#14503c}
+.history-day-row[data-state="skipped"] .history-day-state,.history-day-row[data-state="missed"] .history-day-state,.history-day-row[data-state="dismissed"] .history-day-state{color:#a32121}
+.history-day-row[data-state="none"] .history-day-state{color:#92400e}
 .history-day.future,.history-day.empty{background:#fafbfc;color:#c2c8cc}
 .history-subtitle{font-size:calc(13px * var(--text-scale));margin:14px 0 6px;color:#3d444b}
 /* Tur 37: "Bugünün dozları" ve "Son kayıtlar" kendi içinde kaymaz; ilaç bazında
@@ -461,12 +477,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .hint,:root[data-theme="dark"] .status,
 :root[data-theme="dark"] footer,:root[data-theme="dark"] .history-card-note{color:#9aa4ae}
 :root[data-theme="dark"] .medicine-row,:root[data-theme="dark"] .section-title,
-:root[data-theme="dark"] .medicine-menu,:root[data-theme="dark"] .pagination,
+:root[data-theme="dark"] .medicine-menu,:root[data-theme="dark"] .reminder-menu,:root[data-theme="dark"] .pagination,
 :root[data-theme="dark"] .import-row{border-color:#2c333c}
-:root[data-theme="dark"] .medicine-menu{background:#1b2027}
-:root[data-theme="dark"] .medicine-menu button{color:#e7ecf0}
-:root[data-theme="dark"] .medicine-menu button:hover{background:#242c34}
-:root[data-theme="dark"] .medicine-menu .danger{color:#f0a8a8}
+:root[data-theme="dark"] .medicine-menu,:root[data-theme="dark"] .reminder-menu{background:#1b2027}
+:root[data-theme="dark"] .medicine-menu button,:root[data-theme="dark"] .reminder-menu button{color:#e7ecf0}
+:root[data-theme="dark"] .medicine-menu button:hover,:root[data-theme="dark"] .reminder-menu button:hover{background:#242c34}
+:root[data-theme="dark"] .medicine-menu .danger,:root[data-theme="dark"] .reminder-menu .danger{color:#f0a8a8}
 :root[data-theme="dark"] .section-title{background:#1b2027}
 :root[data-theme="dark"] input,:root[data-theme="dark"] select,
 :root[data-theme="dark"] .secondary,:root[data-theme="dark"] .upload,
@@ -501,10 +517,10 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .stock-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
 .stock-actions button{padding:9px 12px;font-size:calc(13px * var(--text-scale))}
 /* Tur 39: ⋮ menüsü — öğeler tek sırada, aynı boyda; sıra DOM sırasıyla aynı. */
-.medicine-menu button{padding:12px 14px;min-height:40px;white-space:nowrap}
+.medicine-menu button,.reminder-menu button{padding:12px 14px;min-height:40px;white-space:nowrap}
 @media(max-width:560px){
-  .medicine-menu{right:10px}
-  .medicine-menu button{padding:11px 13px;font-size:calc(14px * var(--text-scale))}
+  .medicine-menu,.reminder-menu{right:10px}
+  .medicine-menu button,.reminder-menu button{padding:11px 13px;font-size:calc(14px * var(--text-scale))}
 }
 .medicine-alert.stock-out{border-color:#e2a1a1;border-left-color:#b3261e;background:#fff1f1;color:#7a1b16}
 .reminder-banner{background:#fff6e5}
@@ -519,6 +535,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .fab{background:#2f9c7a;color:#08120e}
 :root[data-theme="dark"] .icon-button{background:#252c34;color:#e6e9ec;border-color:#39424c}
 :root[data-theme="dark"] .icon-button:hover{background:#2e3740}
+:root[data-theme="dark"] .history-day-panel{background:#171c22;border-color:#2c333c}
+:root[data-theme="dark"] .history-day-row{background:#1b2027;border-color:#2c333c}
+:root[data-theme="dark"] .history-day.selected{outline-color:#7cc7e0}
 :root[data-theme="dark"] .snapshot-row,:root[data-theme="dark"] .reminder-row,
 :root[data-theme="dark"] .history-medicine-row{background:#252c34;border-color:#39424c;color:#e6e9ec}
 :root[data-theme="dark"] .pagination button{background:#252c34;color:#e6e9ec;border-color:#39424c}
@@ -605,7 +624,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .empty-hint{margin:0;color:#5b646d;font-size:calc(13px * var(--text-scale))}
 .empty-add{margin-top:10px}
 /* Yumuşak hareket: yalnız açılma anında, düzeni kaydırmadan. */
-.medicine-menu:not(.hidden){animation:details-in .18s ease-out}
+.medicine-menu:not(.hidden),.reminder-menu:not(.hidden){animation:details-in .18s ease-out}
 @keyframes details-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .fab-menu:not(.hidden){animation:menu-in .18s ease-out}
 @keyframes menu-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -1121,14 +1140,18 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 .reminder-section-body.hidden{display:none}
 .reminder-section-head[aria-expanded="true"] .reminder-chevron{transform:rotate(180deg)}
 .reminder-section-head[aria-expanded="false"] .reminder-chevron{transform:none}
-.reminder-row{display:block;padding:0;overflow:hidden}
+.reminder-row{display:block;padding:0;overflow:visible;position:relative}
 .reminder-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;
   border:0;background:transparent;color:inherit;text-align:left;font:inherit}
 .reminder-head:active{background:#f1f4f7}
 .reminder-head .reminder-main{flex:1 1 auto;min-width:0}
+/* Tur 41 (#86): satır işlemleri ⋮ menüde; başlıkta ok yok. */
+.reminder-headline{display:flex;align-items:center;gap:4px}
+.reminder-headline .reminder-head{flex:1 1 auto;width:auto;min-width:0}
+.reminder-kebab{flex:0 0 auto;border:0;background:none;font-size:20px;line-height:1;color:#5b6570;cursor:pointer;padding:8px 8px}
+.reminder-kebab[aria-expanded="true"]{color:#176b52}
 .reminder-chevron{flex:0 0 auto;font-size:16px;line-height:1;color:#5b6570;transition:transform .15s ease}
 @media(prefers-reduced-motion:reduce){.reminder-chevron{transition:none}}
-.reminder-head[aria-expanded="true"] .reminder-chevron{transform:rotate(180deg)}
 .reminder-details{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px}
 .reminder-details.hidden{display:none}
 .reminder-dose{align-self:flex-start;padding:2px 8px;border-radius:999px;background:#e8f2ff;

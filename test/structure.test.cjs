@@ -209,10 +209,10 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ["Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
   check("menüler satır başına bir kapsayıcı ve role=menu", [vdoc.querySelectorAll(".medicine-row > .medicine-menu").length,
     vdoc.querySelectorAll(".medicine-row .medicine-menu[role=menu]").length], [2, 2]);
-  check("menü öğeleri aynı boyda ve ölçekli", [/\.medicine-menu button\{padding:12px 14px;min-height:40px/.test(css),
-    /\.medicine-menu button\{font-size:calc\(15px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
+  check("menü öğeleri aynı boyda ve ölçekli", [/\.medicine-menu button,\.reminder-menu button\{padding:12px 14px;min-height:40px/.test(css),
+    /\.medicine-menu button,\.reminder-menu button\{font-size:calc\(15px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
   check("sil öğesi tehlike renginde, menüde düz stilde", [menuItems[4].classList.contains("danger"),
-    /\.medicine-menu \.danger\{background:none;border:0;/.test(css)], [true, true]);
+    /\.medicine-menu \.danger,\.reminder-menu \.danger\{background:none;border:0;/.test(css)], [true, true]);
 
   // Tur 12: kompakt görünüm + kalan gün halkası (kart görünümünde gizli).
   const ring = firstRow.querySelector(".days-ring");

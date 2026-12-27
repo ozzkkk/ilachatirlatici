@@ -27,11 +27,11 @@ check("menü öğeleri sınıf adları", ["menu-detail", "menu-edit", "menu-stoc
   .filter(name => appJs.includes(name)).length, 6);
 check("menü etiketleri sıralı", ["Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Arşivden çıkar"]
   .map(label => appJs.indexOf('">' + label + "</button>")).every(index => index > 0), true);
-check("dış tık kapatma dinleyicisi", /closest\("\.medicine-menu,\.kebab"\)/.test(appJs), true);
+check("dış tık kapatma dinleyicisi (paylaşımlı)", /closest\("\.medicine-menu,\.reminder-menu,\.kebab,\.reminder-kebab"\)/.test(appJs), true);
 check("Escape ile kapatma", /event\.key === "Escape"/.test(appJs), true);
 check("tek açık menü kuralı", /openMenu=\(\)=>\{[\s\S]*?querySelectorAll\("\.medicine-row \.medicine-menu"\)/.test(appJs), true);
-check("CSS: menü karta göre konumlanır", /\.medicine-menu\{position:absolute;/.test(css), true);
-check("CSS: koyu tema menü arka planı", /:root\[data-theme="dark"\] \.medicine-menu\{background:#1b2027\}/.test(css), true);
+check("CSS: menü karta göre konumlanır", /\.medicine-menu,\.reminder-menu\{position:absolute;/.test(css), true);
+check("CSS: koyu tema menü arka planı", /:root\[data-theme="dark"\] \.medicine-menu,:root\[data-theme="dark"\] \.reminder-menu\{background:#1b2027\}/.test(css), true);
 check("CSS: ⋮ odak halkası", /\.kebab:focus-visible/.test(css), true);
 check("CSS: eski details/expand kuralları yok", [/\.expand\{/.test(css), /\.medicine-actions\{/.test(css), /\.details \.medicine-actions/.test(css)], [false, false, false]);
 

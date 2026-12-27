@@ -110,6 +110,35 @@ const buildLog = (entries) => Object.fromEntries(entries);
   check("bugün uyumu güncellendi", doc.querySelector("#historySummary .history-card-value").textContent, "%86");
   check("takvimde bugün yeşil", doc.querySelector(".history-day.today")?.className.includes("ok"), true);
 
+  // --- 4b) Tur 41 (#86): takvimden gün seçimi → o günün kayıtları ---------
+  check("takvim günleri düğme oldu", [...new Set(days.map(node => node.tagName))], ["BUTTON"]);
+  const futureCell = days.find(node => node.className.includes("future"));
+  check("gelecek günler pasif", [futureCell?.disabled, Boolean(futureCell?.getAttribute("aria-pressed"))], [true, false]);
+  const cell22 = () => [...doc.querySelectorAll("#historyCalendar .history-day")]
+    .find(node => node.textContent === "22" && node.title.includes("12.2026"));
+  const panel = $("historyDayPanel");
+  check("panel başta gizli", panel.classList.contains("hidden"), true);
+  cell22().click();
+  check("gün seçilince panel açıldı", [panel.classList.contains("hidden"), panel.querySelector("h3").textContent],
+    [false, "22.12.2026 kayıtları"]);
+  check("seçili gün işaretli", [cell22().className.includes("selected"), cell22().getAttribute("aria-pressed")], [true, "true"]);
+  const dayRows = [...panel.querySelectorAll(".history-day-row")].map(row => [
+    row.querySelector(".history-day-time").textContent, row.querySelector(".history-day-state").textContent]);
+  check("günün kayıtları listelendi", dayRows, [["08:00", "Alındı"]]);
+  check("gün sayacı", panel.querySelector(".history-day-count").textContent, "1/1 doz alındı");
+  cell22().click();
+  check("aynı güne tekrar dokunmak kapatır", [panel.classList.contains("hidden"), cell22().className.includes("selected")], [true, false]);
+  cell22().click();
+  panel.querySelector(".history-day-close").click();
+  check("Kapat paneli kapatır", [panel.classList.contains("hidden"), cell22().className.includes("selected")], [true, false]);
+  const missCell = [...doc.querySelectorAll("#historyCalendar .history-day")]
+    .find(node => node.textContent === "23" && node.title.includes("12.2026"));
+  missCell.click();
+  check("aksayan günün kaydı", [...panel.querySelectorAll(".history-day-row")].map(row => row.querySelector(".history-day-state").textContent), ["Kaçırıldı"]);
+  check("aksayan gün sayacı", panel.querySelector(".history-day-count").textContent, "0/1 doz alındı · 1 aksadı");
+  check("depolama sınırı ipucu", /400 doz kaydı/.test(doc.querySelector("#historyDialog .page-hint").textContent), true);
+  panel.querySelector(".history-day-close").click();
+
   // --- 5) Kayıt listesi ---------------------------------------------------
   const logRows = [...doc.querySelectorAll("#historyLog .history-log-row")];
   check("kayıtlar listelendi", logRows.length, 7);

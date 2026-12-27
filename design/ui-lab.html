@@ -535,6 +535,42 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#0f766e">R</span><h2>Hatırlatıcıda ⋮ menü + takvimden gün seçimi</h2>
+      <small>uygulandı (2026.12.25.45) · kullanıcı isteği #86</small></div>
+    <p class="note"><b>İstek:</b> “Hatırlatıcılar menüsünde de ok ile açılan seçenekleri üç nokta ile açılan seçenekler haline getirelim. Bir de takvimden gün seçtiğimizde seçtiğimiz güne göre kayıtları göstersin.”</p>
+    <div class="demo" style="display:flex;gap:14px;flex-wrap:wrap;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="position:relative;border-radius:14px;background:#20262d;border:1px solid #2c333c;padding:10px 12px;min-width:240px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:#e8eef2">İlaç · PANTPAS 40 MG</div>
+            <div style="font-size:11px;color:#9fb0bb">Her gün · 24.12.2026’dan itibaren · 09:00</div>
+          </div>
+          <span style="font-size:18px;color:#8fa3b0;padding:2px 7px;border-radius:8px;background:#2a3138">⋮</span>
+        </div>
+        <div style="position:absolute;right:10px;top:40px;min-width:130px;background:#1b2027;border:1px solid #2c333c;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);padding:8px;display:flex;flex-direction:column;gap:2px;z-index:3">
+          <span style="padding:9px 13px;border-radius:10px;font-size:12px;color:#e7ecf0">Kapat</span>
+          <span style="padding:9px 13px;border-radius:10px;font-size:12px;color:#e7ecf0">Düzenle</span>
+          <span style="padding:9px 13px;border-radius:10px;font-size:12px;color:#f0a8a8;font-weight:700">Sil</span>
+        </div>
+        <div style="font-size:11px;color:#8fc4ab;margin-top:34px">Satıra dokunmak → Sıradaki · Günlük doz · Ertelendi bilgisi</div>
+      </div>
+      <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237">
+        <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#8fc4ab;margin-bottom:6px">Geçmiş takvimi</div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;max-width:180px">
+          <span style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#cdeadd;color:#14503c;font-size:10px;font-weight:700">21</span>
+          <span style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#155e75;color:#eaf6fb;font-size:10px;font-weight:700;outline:2px solid #7cc7e0">22</span>
+          <span style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#fbdedb;color:#8d1d16;font-size:10px;font-weight:700">23</span>
+        </div>
+        <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#0f1418;border:1px solid #2b343d;font-size:11px;color:#cfd8de">
+          <b>22.12.2026 kayıtları</b> · Kapat<br>1/1 doz alındı<br><span style="color:#8fc4ab">08:00 · PANTPAS 40 MG · Alındı</span>
+        </div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Not:</b> Geçmiş ekranı kayıt sınırı ipucu yazıyor: en fazla <b>400 doz kaydı</b> tutulur, eskiler otomatik silinir; “Son kayıtlar” listesi son 60 kaydı, takvim son 5 haftayı gösterir.</p>
+    <p class="note">Test: <code>test/ui-fold.test.cjs</code> (54), <code>test/history.test.cjs</code> (100).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>
