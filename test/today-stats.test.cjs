@@ -64,7 +64,7 @@ check("PDF ve Excel içe aktarma duruyor", [
   const app = createApp({
     when: NOW,
     records: [
-      medicine({ id: "m1", name: "Parol 500 mg", doseAmount: 1, doseUnit: "tablet" }),
+      medicine({ id: "m1", name: "Parol 500 mg", dailyUse: 1, doseUnit: "tablet" }),
       medicine({ id: "m2", name: "Majezik 100 mg" })
     ],
     storage: {

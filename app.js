@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.43";
+const APP_BUILD = "2026.12.25.44";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1190,13 +1190,13 @@ function reminderLabel(reminder) {
   const clock = reminder.repeat === "hourly" ? ":" + minutes : reminder.time;
   return {name, repeat, when, clock, detail: repeat + " · " + when + " " + clock};
 }
-// Tur 34 (#69): ilaç kaydındaki doz miktarı ("1 tablet"). Alanlar boşsa metin üretilmez;
-// böylece eski kayıtların alarm/bildirim metni birebir aynı kalır (stok hesabı da değişmez).
+// Tur 40 (#84): doz metni GÜNLÜK kullanımdan okunur ("2 tablet") — formda "Günlük kullanım" ile
+// "Bir kullanımda (doz)" tek alanda birleştirildi. Eski doseAmount alanı kayıtta kalabilir; yok sayılır.
 const DOSE_UNITS = ["tablet", "kapsül", "ml", "damla", "ölçek"];
 const DEFAULT_DOSE_UNIT = "tablet";
 function doseText(medicine) {
   if (!medicine) return "";
-  const amount = Number(medicine.doseAmount);
+  const amount = Number(medicine.dailyUse);
   const unit = DOSE_UNITS.includes(medicine.doseUnit) ? medicine.doseUnit : DEFAULT_DOSE_UNIT;
   if (!Number.isFinite(amount) || amount <= 0) return "";
   const pretty = Number.isInteger(amount) ? String(amount) : String(amount).replace(".", ",");
@@ -1363,10 +1363,10 @@ function reminderRowNode(reminder) {
   } else {
     nextNode.textContent = reminder.enabled ? "Bu aralıkta alarm yok (bitiş tarihi geçmiş olabilir)." : "Kapalı";
   }
-  // Tur 34 (#69): doz miktarı ilaç kaydından okunur; yoksa satır hiç çizilmez.
+  // Tur 40 (#84): günlük kullanım ilaç kaydından okunur; günlük kullanım 0 ise satır çizilmez.
   const doseNode = row.querySelector(".reminder-dose");
   const dose = reminderDoseText(reminder);
-  doseNode.textContent = dose ? "Bir kullanımda " + dose : "";
+  doseNode.textContent = dose ? "Günlük " + dose : "";
   doseNode.classList.toggle("hidden", !dose);
   // Tur 36: ertelenen (ya da saati geçmiş) doz satırda görünür ve tek dokunuşla
   // "Kullandım" denerek kapatılabilir — hatırlatıcı menüsünde ertelenen alarm
@@ -1632,7 +1632,7 @@ function openAlarm(reminder, at, entry) {
   const alarmDose = $("alarmDose");
   if (alarmDose) {
     const dose = reminderDoseText(reminder);
-    alarmDose.textContent = dose ? "Bir kullanımda: " + dose : "";
+    alarmDose.textContent = dose ? "Günlük: " + dose : "";
     alarmDose.classList.toggle("hidden", !dose);
   }
   $("alarmWhen").textContent = fmt(at) + " " + timeLabel(at) + " · " + REPEAT_LABELS[reminder.repeat] + " hatırlatıcı";
@@ -2188,7 +2188,7 @@ function renderMedicineDetail(id) {
     + '<span class="md-log-state">' + esc(HISTORY_STATE_LABELS[item.entry.state] || item.entry.state || "") + '</span></li>').join("");
   body.innerHTML = '<div class="md-head">'
       + '<div class="md-head-main"><strong class="md-name">' + esc(medicine.name) + '</strong>'
-      + '<span class="md-dose">' + (dose ? esc("Bir kullanımda " + dose) : "Doz bilgisi girilmedi") + '</span></div>'
+      + '<span class="md-dose">' + (dose ? esc("Günlük " + dose) : "Günlük kullanım girilmedi") + '</span></div>'
       + (status ? '<span class="medicine-badge ' + status.tone + '">' + esc(status.label) + '</span>' : "")
       + '</div>'
     + '<div class="md-grid">' + cells.map(pair => '<div class="md-cell"><span class="md-label">'
@@ -2535,8 +2535,7 @@ function openMedicine(id = null) {
   const form=$("medicineForm");
   form.elements.name.value=m.name;form.elements.prescriptionDate.value=m.prescriptionDate;
   form.elements.prescribedEndDate.value=m.prescribedEndDate;form.elements.stock.value=m.stock;form.elements.dailyUse.value=m.dailyUse;
-  // Tur 34 (#69): doz miktarı/birimi. Eski kayıtta alan yok → boş gelir, varsayılan gösterilmez.
-  if(form.elements.doseAmount)form.elements.doseAmount.value=m.doseAmount?String(m.doseAmount):"";
+  // Tur 40 (#84): birim seçmeliği günlük kullanımın yanında; eski doseAmount alanı yok sayılır.
   if(form.elements.doseUnit)form.elements.doseUnit.value=DOSE_UNITS.includes(m.doseUnit)?m.doseUnit:DEFAULT_DOSE_UNIT;
   $("dialogTitle").textContent=id?"İlaç bilgilerini düzenle":"İlaç ekle";$("medicineDialog").showModal();
 }
@@ -2740,7 +2739,6 @@ $("medicineForm").addEventListener("submit",event=>{
     name:form.elements.name.value.trim(),prescriptionDate:form.elements.prescriptionDate.value.trim(),
     prescribedEndDate:form.elements.prescribedEndDate.value.trim(),
     stock:Number(form.elements.stock.value),dailyUse:Number(form.elements.dailyUse.value),
-    doseAmount:form.elements.doseAmount?String(form.elements.doseAmount.value||"").trim():"",
     doseUnit:form.elements.doseUnit?form.elements.doseUnit.value:DEFAULT_DOSE_UNIT
   };
   if(!data.name){form.elements.name.focus();return;}
@@ -2759,7 +2757,7 @@ $("medicineForm").addEventListener("submit",event=>{
   const old=medicines.find(m=>m.id===editingId);
   if(old){
     const changed=Number(old.stock)!==data.stock||Number(old.dailyUse)!==data.dailyUse;
-    medicines=medicines.map(m=>m.id===editingId?{...m,...data,stockUpdatedAt:changed?stockBoundaryKey(m):(m.stockUpdatedAt||stockBoundaryKey(m))}:m);
+    medicines=medicines.map(m=>m.id===editingId?{...m,...data,doseAmount:undefined,stockUpdatedAt:changed?stockBoundaryKey(m):(m.stockUpdatedAt||stockBoundaryKey(m))}:m);
   } else {
     medicines.push({id:uid(),...data,stockUpdatedAt:stockBoundaryKey(null),archived:false});
     showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));

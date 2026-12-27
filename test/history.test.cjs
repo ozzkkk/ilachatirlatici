@@ -98,7 +98,9 @@ const buildLog = (entries) => Object.fromEntries(entries);
   // --- 4) Bugünün dozları: Aldım / Atladım -------------------------------
   const doseRows = () => [...doc.querySelectorAll("#historyToday .history-dose")];
   check("bugünün dozu listelendi", doseRows().length, 1);
-  check("doz saati ve adı", [doseRows()[0].querySelector(".history-dose-time").textContent, doseRows()[0].querySelector(".history-dose-name").textContent], ["08:00", "Parol 500 mg"]);
+  const doseName0 = doseRows()[0].querySelector(".history-dose-name");
+  check("doz saati ve adı", [doseRows()[0].querySelector(".history-dose-time").textContent, doseName0.firstChild.textContent], ["08:00", "Parol 500 mg"]);
+  check("doz rozeti günlük miktarı gösterir", doseName0.querySelector(".history-dose-dose")?.textContent, "2 tablet");
   check("doz başta bekliyor", doseRows()[0].querySelector(".history-dose-state").textContent, "Bekliyor");
   doseRows()[0].querySelector(".dose-taken").click();
   await tick();
