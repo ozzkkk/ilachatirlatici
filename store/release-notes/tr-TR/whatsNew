@@ -1,4 +1,4 @@
-• İlaç kartlarındaki ok, ⋮ açılır menüyle değişti: Ayrıntılar, Düzenle, ＋ Stok ekle, −1 doz ve Sil tek menüde
-• Arşiv görünümünde "Sil" yerine "Arşivden çıkar" çıkar
-• Aynı anda tek menü açık kalır; dışa dokunmak veya Escape kapatır
-• Kart gövdesine dokunmak detay sayfasını yine açar; koyu tema ve erişilebilirlik desteği eklendi
+• İlaç formunda "Günlük kullanım" ile "Bir kullanımda (doz)" tek alanda birleştirildi
+• Birim seçmeliği (tablet/kapsül/ml/damla/ölçek) aynı satıra taşındı
+• Hatırlatıcı, alarm ve detay metinleri artık "Günlük 2 tablet" biçiminde okunur
+• Stok günü tahmini aynı alandan hesaplanmaya devam eder; eski doz alanı temizlenir

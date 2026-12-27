@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.43">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.44">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.43">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.44">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.43" defer></script>
+  <script src="./app.js?v=2026.12.25.44" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -527,14 +527,14 @@
       <label>Reçete tarihi<input name="prescriptionDate" placeholder="GG.AA.YYYY"></label>
       <label>Doz bitiş tarihi<input name="prescribedEndDate" placeholder="GG.AA.YYYY"></label>
       <label>Mevcut ilaç miktarı (tablet/kapsül)<input name="stock" type="number" min="0" step="0.5" value="0"></label>
-      <label>Günlük kullanım (tablet/kapsül)<input name="dailyUse" type="number" min="0" step="0.5" value="0"></label>
       <!-- Tur 33 (issue #70): kutudaki barkod okutulunca kayda yazılır; aynı barkod tekrar
            okutulursa ilaç yeniden eklenmez, mevcut kayıt açılır. -->
-      <!-- Tur 34 (issue #69): bir kullanımda kaç tablet/kapsül alındığı. Stok hesabını
-           DEĞİŞTİRMEZ (stok hâlâ 1 doz = 1 birim); yalnız hatırlatıcı ve alarm metnine yazılır. -->
-      <label for="doseAmount">Bir kullanımda (doz)</label>
+      <!-- Tur 40 (issue #84): "Günlük kullanım" ile "Bir kullanımda (doz)" tek alanda birleştirildi:
+           günde toplam kaç birim alındığı buraya yazılır; birimi yanındaki seçmelik belirler.
+           Değer stok günü tahmininin girdisidir ve hatırlatıcı/alarm metnine "Günlük N birim" yazar. -->
+      <label for="dailyUse">Günlük kullanım (doz)</label>
       <div class="dose-row">
-        <input id="doseAmount" name="doseAmount" type="number" min="0" step="0.5" placeholder="1">
+        <input id="dailyUse" name="dailyUse" type="number" min="0" step="0.5" value="0">
         <select id="doseUnit" name="doseUnit" aria-label="Doz birimi">
           <option value="tablet">tablet</option>
           <option value="kapsül">kapsül</option>

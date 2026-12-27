@@ -265,7 +265,7 @@ function capacitorStub(buffer) {
   const alarmNotification = buffer.scheduled.find(item => item.extra && item.extra.reminderId === "r1");
   check("hatırlatıcı için yerel bildirim planlandı", Boolean(alarmNotification), true);
   check("bildirim başlığı", alarmNotification?.title, "İlaç zamanı");
-  check("bildirim gövdesi ilaç adı + saat", /Parol 500 mg · 15:00/.test(alarmNotification?.body || ""), true);
+  check("bildirim gövdesi ilaç adı + doz + saat", /Parol 500 mg · 2 tablet · 15:00/.test(alarmNotification?.body || ""), true);
   check("bildirim zamanı 15:00", alarmNotification?.schedule?.at?.getHours?.(), 15);
   app.close();
 

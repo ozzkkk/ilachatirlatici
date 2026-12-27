@@ -513,6 +513,28 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#7c2d92">D</span><h2>İlaç formunda tek doz alanı</h2>
+      <small>uygulandı (2026.12.25.44) · kullanıcı isteği #84</small></div>
+    <p class="note"><b>İstek:</b> “Günlük kullanım (tablet/kapsül) ile 1 kullanımda doz aynı işi yapıyor gibi; ikisini birleştirip tek seçenek yapalım.”</p>
+    <div class="demo" style="display:flex;gap:14px;flex-wrap:wrap;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="flex:1;min-width:220px;padding:12px 14px;border-radius:12px;background:#20262d;border:1px solid #40262b">
+        <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#e08c8c;margin-bottom:8px">Önce · iki alan</div>
+        <div style="font-size:13px;color:#cfd8de;margin-bottom:6px">Günlük kullanım (tablet/kapsül) <span style="opacity:.6">[ 0 ]</span></div>
+        <div style="font-size:13px;color:#cfd8de;margin-bottom:6px">Bir kullanımda (doz) <span style="opacity:.6">[ 1 ] [ tablet ⌄ ]</span></div>
+        <div style="font-size:11px;color:#c99a95;margin-top:8px">Aynı şeyi iki kez sorma hissi · metinler farklı kayıtlardan okunuyordu</div>
+      </div>
+      <div style="flex:1;min-width:220px;padding:12px 14px;border-radius:12px;background:#16241f;border:1px solid #284237">
+        <div style="font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#8fc4ab;margin-bottom:8px">Sonra · tek alan</div>
+        <div style="font-size:13px;color:#cfd8de;margin-bottom:6px"><b>Günlük kullanım (doz)</b> <span style="opacity:.6">[ 0 ]</span> <span style="opacity:.6">[ tablet ⌄ ]</span></div>
+        <div style="font-size:11px;color:#8fc4ab;margin-top:8px">Hatırlatıcı/alarm/detay metni: “Günlük 2 tablet”<br>Stok günü tahmini aynı alandan hesaplanır</div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Not:</b> Eski kayıtlardaki ayrı “doz miktarı” bilgisi yok sayılır; kayıt düzenlenip kaydedildiğinde alan temizlenir.
+      Birim seçmeliği (tablet/kapsül/ml/damla/ölçek) günlük kullanımın yanına taşındı.</p>
+    <p class="note">Test: <code>test/ui-fold.test.cjs</code> (47 kontrol, kaynak sözleşmeleri dahil).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>

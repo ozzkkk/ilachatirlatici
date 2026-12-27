@@ -1,4 +1,4 @@
-• The arrow on medicine cards is replaced by a ⋮ menu: Details, Edit, + Add stock, −1 dose and Delete in one place
-• In the archive view, "Delete" becomes "Remove from archive"
-• Only one menu stays open; tapping outside or Escape closes it
-• Tapping the card body still opens the detail page; dark theme and accessibility support added
+• The medicine form merges "Daily use" and "Dose per use" into a single field
+• The unit picker (tablet/capsule/ml/drops/scoop) moved into the same row
+• Reminder, alarm and detail texts now read like "2 tablets daily"
+• Stock day estimation still uses the same field; the old dose field is cleaned up

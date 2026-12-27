@@ -4,9 +4,12 @@
 //   • Bölümler: Bugün · Yaklaşan · Kapalı (varsayılan olarak "Kapalı" kapalı).
 //   • Üst uyarı bandı tek satırda kalır, "Tümü" ile açılır.
 //   • Karta dokunmak ilaç detay sayfasını açar; ⌄ düğmesi hızlı işlemleri açar.
-//   • Doz miktarı ilaç kaydından gelir; stok hesabı değişmez.
+//   • Tur 40 (#84): "Günlük kullanım" ile "Bir kullanımda (doz)" tek alanda birleştirildi;
+//     doz metni günlük kullanım + birimden okunur ("Günlük 2 tablet"), doseAmount emekli.
 //
 //   npm install && node test/ui-fold.test.cjs
+const fs = require("node:fs");
+const path = require("node:path");
 const { createApp, medicine } = require("./boot.cjs");
 
 const results = [];
@@ -33,7 +36,7 @@ const reminder = overrides => ({
   const app = createApp({
     when: NOW,
     records: [
-      medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseAmount: 1, doseUnit: "tablet" }),
+      medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseUnit: "tablet" }),
       medicine({ id: "m2", name: "Majezik 100 mg", stock: 10, dailyUse: 1 })
     ],
     storage: {
@@ -82,10 +85,11 @@ const reminder = overrides => ({
   check("saati geçmiş dozda Kullandım görünür", row().querySelector(".reminder-take").classList.contains("hidden"), false);
   // #69: doz miktarı ilaç kaydından gelir, yoksa chip hiç çizilmez
   check("doz chip'i kayıttan", [row().querySelector(".reminder-dose").textContent,
-    row().querySelector(".reminder-dose").classList.contains("hidden")], ["Bir kullanımda 1 tablet", false]);
+    row().querySelector(".reminder-dose").classList.contains("hidden")], ["Günlük 2 tablet", false]);
   const row2 = doc.querySelector('.reminder-row[data-id="r2"]');
-  check("doz girilmemişse chip gizli", [row2.querySelector(".reminder-dose").classList.contains("hidden"),
-    row2.querySelector(".reminder-dose").textContent], [true, ""]);
+  // Tur 40: doz metni günlük kullanımdan gelir — günlük kullanımı olan her ilaçta chip çizilir.
+  check("chip günlük kullanımdan", [row2.querySelector(".reminder-dose").classList.contains("hidden"),
+    row2.querySelector(".reminder-dose").textContent], [false, "Günlük 1 tablet"]);
 
   // Bölüm başlığı katlar/açar
   const offSection = sections[1]; // Aktif · Kapalı
@@ -123,7 +127,7 @@ const reminder = overrides => ({
   // ======================================================================
   const det = createApp({
     when: NOW,
-    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseAmount: 2, doseUnit: "kapsül" })],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseUnit: "kapsül" })],
     storage: {
       [REMINDER_STORE]: [reminder({ id: "r1", time: "09:00" })],
       [REMINDER_LOG_STORE]: {
@@ -143,7 +147,7 @@ const reminder = overrides => ({
   firstRow.querySelector(".row-head").click();
   await tick(40);
   check("karta dokununca detay açıldı", [detail.open, d$("medicineDetailTitle").textContent], [true, "Parol 500 mg"]);
-  check("detayda doz miktarı", ddoc.querySelector(".md-dose").textContent, "Bir kullanımda 2 kapsül");
+  check("detayda doz miktarı", ddoc.querySelector(".md-dose").textContent, "Günlük 2 kapsül");
   check("detay hücreleri", [...ddoc.querySelectorAll(".md-cell .md-label")].map(n => n.textContent),
     ["Mevcut miktar", "Günlük kullanım", "Kalan süre", "Reçete tarihi", "Doz bitiş tarihi", "Mevcut doz bitişi"]);
   check("detay hatırlatıcı satırı", [ddoc.querySelector(".md-reminder-clock").textContent,
@@ -194,10 +198,19 @@ const reminder = overrides => ({
   // ======================================================================
   // 3) Doz miktarı (#69): form → kayıt → alarm metni
   // ======================================================================
+  // Tur 40 (#84) kaynak sözleşmeleri: iki alan tek satırda birleşti, doseAmount emekli.
+  const htmlSrc = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const appSrc = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  check("formda tek doz alanı", [/Günlük kullanım \(doz\)<\/label>/.test(htmlSrc),
+    /id="doseAmount"/.test(htmlSrc), /id="dailyUse" name="dailyUse"/.test(htmlSrc)], [true, false, true]);
+  check("doz metni günlük kullanımdan okunur", [/function doseText\(medicine\) \{[\s\S]{0,180}Number\(medicine\.dailyUse\)/.test(appSrc),
+    /"Günlük: " \+ dose/.test(appSrc), /"Bir kullanımda: "/.test(appSrc), /"Bir kullanımda " \+ dose/.test(appSrc)],
+    [true, true, false, false]);
+
   // 3a) Uygulama içi alarm penceresi dozu gösterir (yerel köprü yok: pencere JS'te açılır).
   const plain = createApp({
     when: NOW,
-    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseAmount: 1, doseUnit: "tablet" })],
+    records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2, doseUnit: "tablet" })],
     storage: { [REMINDER_STORE]: [reminder({ id: "r1", time: "11:00" })] },
     stub: window => { window.console.warn = () => {}; }
   });
@@ -207,7 +220,7 @@ const reminder = overrides => ({
   await tick(200);
   check("alarm penceresi açıldı", pdoc2.getElementById("alarmDialog").open, true);
   check("alarm penceresinde doz", [pdoc2.getElementById("alarmDose").textContent,
-    pdoc2.getElementById("alarmDose").classList.contains("hidden")], ["Bir kullanımda: 1 tablet", false]);
+    pdoc2.getElementById("alarmDose").classList.contains("hidden")], ["Günlük: 2 tablet", false]);
   check("ilaç adı ayrı satırda kalır", pdoc2.getElementById("alarmName").textContent, "Parol 500 mg");
   check("konsol hatası yok (pencere)", plain.errors.length, 0);
   plain.close();
@@ -236,28 +249,26 @@ const reminder = overrides => ({
   await tick(150);
   const fdoc = dose.document;
   const f$ = id => fdoc.getElementById(id);
-  check("ilaç formunda doz alanları", [Boolean(f$("medicineForm").elements.doseAmount), Boolean(f$("medicineForm").elements.doseUnit)], [true, true]);
+  check("ilaç formunda birleşik alan", [Boolean(f$("medicineForm").elements.dailyUse), Boolean(f$("medicineForm").elements.doseUnit), Boolean(f$("medicineForm").elements.doseAmount)], [true, true, false]);
   const alarmOf = () => buffer.alarms.find(item => /r1/.test(item.id)) || {};
-  check("dozsuz kayıtta gövde değişmedi", alarmOf().body, "Parol 500 mg · 11:00");
+  check("birleşik alandan gövde metni", alarmOf().body, "Parol 500 mg · 2 tablet · 11:00");
 
   fdoc.querySelector(".medicine-row .row-head").click();
   await tick(40);
   fdoc.querySelector(".md-edit").click();
   await tick(40);
   const mform = f$("medicineForm");
-  check("eski kayıtta doz alanı boş", mform.elements.doseAmount.value, "");
-  mform.elements.doseAmount.value = "1";
-  mform.elements.doseUnit.value = "tablet";
+  check("birleşik alan kayıttan dolar", mform.elements.dailyUse.value, "2");
+  mform.elements.dailyUse.value = "3";
+  mform.elements.doseUnit.value = "kapsül";
   mform.dispatchEvent(new dose.window.Event("submit"));
   await tick(150);
   const stored = dose.saved()[0];
-  check("doz kayda yazıldı", [stored.doseAmount, stored.doseUnit], ["1", "tablet"]);
-  // Doz yalnız metni zenginleştirir: günlük kullanım (stok hesabının girdisi) değişmez.
-  check("günlük kullanım değişmedi", stored.dailyUse, 2);
+  check("kullanım kayda yazıldı", [stored.dailyUse, stored.doseUnit, stored.doseAmount], [3, "kapsül", undefined]);
 
   fdoc.dispatchEvent(new dose.window.Event("visibilitychange"));
   await tick(250);
-  check("tam ekran alarm gövdesi dozlu", alarmOf().body, "Parol 500 mg · 1 tablet · 11:00");
+  check("tam ekran alarm gövdesi dozlu", alarmOf().body, "Parol 500 mg · 3 kapsül · 11:00");
   check("konsol hatası yok (doz)", dose.errors.length, 0);
   dose.close();
 
