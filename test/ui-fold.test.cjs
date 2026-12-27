@@ -71,7 +71,9 @@ const reminder = overrides => ({
   check("kapalı satırda ad + saat + tekrar", [row().querySelector("strong").textContent,
     row().querySelector(".reminder-time b").textContent, row().querySelector(".reminder-repeat").textContent],
     ["İlaç · Parol 500 mg", "09:00", "Günlük · Her gün"]);
-  check("satırda ⌄ oku var", Boolean(row().querySelector(".reminder-chevron")), true);
+  check("satırda ⋮ düğmesi var, ok yok", [Boolean(row().querySelector(".reminder-kebab")), Boolean(row().querySelector(".reminder-chevron"))], [true, false]);
+  check("menü başta kapalı", [row().querySelector(".reminder-menu").classList.contains("hidden"),
+    row().querySelector(".reminder-kebab").getAttribute("aria-expanded")], [true, "false"]);
 
   row().querySelector(".reminder-head").click();
   await tick(30);
@@ -79,8 +81,11 @@ const reminder = overrides => ({
     row().querySelector(".reminder-head").getAttribute("aria-expanded")], [false, "true"]);
   // Bugünün 09:00'u geçtiği için sıradaki tekrar yarındır.
   check("açık satırda sıradaki saat", row().querySelector(".reminder-next").textContent, "Sıradaki: 25.12.2026 09:00");
-  check("açık satırda işlem düğmeleri", [...row().querySelectorAll(".reminder-actions button")].map(b => b.className.split(" ")[0]),
-    ["reminder-take", "reminder-toggle", "reminder-edit", "reminder-delete"]);
+  check("açık satırda yalnız Kullandım düğmesi", [...row().querySelectorAll(".reminder-actions button")].map(b => b.className.split(" ")[0]),
+    ["reminder-take"]);
+  check("⋮ menü öğeleri ve etiketler", [...row().querySelectorAll(".reminder-menu button")].map(b => [...b.classList].find(c => c.startsWith("menu-") && c !== "menu-item")),
+    ["menu-toggle", "menu-edit", "menu-delete"]);
+  check("menüde Kapat/Aç etiketi", row().querySelector(".menu-toggle").textContent, "Kapat");
   // Saati (09:00) geçtiği için "Kullandım" görünür: ertelenen/geciken doz elle kapatılabilir.
   check("saati geçmiş dozda Kullandım görünür", row().querySelector(".reminder-take").classList.contains("hidden"), false);
   // #69: doz miktarı ilaç kaydından gelir, yoksa chip hiç çizilmez
@@ -101,6 +106,21 @@ const reminder = overrides => ({
   // Satır kapat → ayrıntılar gizlenir
   row().querySelector(".reminder-head").click();
   check("satır yeniden katlandı", row().querySelector(".reminder-details").classList.contains("hidden"), true);
+
+  // Tur 41 (#86): ⋮ menü davranışı — aç/kapa, tek menü, Escape ile kapanma
+  row().querySelector(".reminder-kebab").click();
+  check("⋮ menü açılır", [row().querySelector(".reminder-menu").classList.contains("hidden"),
+    row().querySelector(".reminder-kebab").getAttribute("aria-expanded")], [false, "true"]);
+  doc.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  check("Escape ⋮ menüyü kapatır", [row().querySelector(".reminder-menu").classList.contains("hidden"),
+    row().querySelector(".reminder-kebab").getAttribute("aria-expanded")], [true, "false"]);
+  const beforeDelete = doc.querySelectorAll(".reminder-row").length;
+  // r3 silinir: banner uyarılarına dahil değil, sonraki bandı testleri etkilenmez.
+  const row3 = doc.querySelector('.reminder-row[data-id="r3"]');
+  row3.querySelector(".reminder-kebab").click();
+  row3.querySelector(".menu-delete").click();
+  check("menüden Sil onay sorar ve siler", doc.querySelectorAll(".reminder-row").length, beforeDelete - 1);
+  check("silme durum metni", $("status").textContent, "Hatırlatıcı silindi.");
 
   // Üst uyarı bandı tek satırda kalır (#65)
   const log = {};

@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.44">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.45">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.44">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.45">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.44" defer></script>
+  <script src="./app.js?v=2026.12.25.45" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -235,9 +235,10 @@
       <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-chart"/></svg></span>
     </header>
     <div class="page-body">
-      <p class="hint page-hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz.</p>
+      <p class="hint page-hint">Son 5 haftanın doz kayıtları, uyum yüzdesi ve bugünün dozları. Takvimden bir gün seçince o günün kayıtları listelenir; bir dozu “Aldım” veya “Atladım” olarak işaretleyebilirsiniz. Uygulama en fazla 400 doz kaydı tutar, eskiler otomatik silinir.</p>
       <div id="historySummary" class="history-summary"></div>
-      <div id="historyCalendar" class="history-calendar" role="img" aria-label="Son 5 haftanın kullanım takvimi"></div>
+      <div id="historyCalendar" class="history-calendar" role="group" aria-label="Son 5 haftanın kullanım takvimi; bir gün seçerek o günün kayıtlarını görebilirsiniz"></div>
+      <div id="historyDayPanel" class="history-day-panel hidden" aria-live="polite"></div>
       <h3 class="history-subtitle">İlaç bazında uyum (son 30 gün)</h3>
       <div id="historyMedicines" class="history-medicines"></div>
       <h3 class="history-subtitle">Bugünün dozları</h3>

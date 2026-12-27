@@ -1,4 +1,4 @@
-• İlaç formunda "Günlük kullanım" ile "Bir kullanımda (doz)" tek alanda birleştirildi
-• Birim seçmeliği (tablet/kapsül/ml/damla/ölçek) aynı satıra taşındı
-• Hatırlatıcı, alarm ve detay metinleri artık "Günlük 2 tablet" biçiminde okunur
-• Stok günü tahmini aynı alandan hesaplanmaya devam eder; eski doz alanı temizlenir
+• Hatırlatıcı satırlarındaki ok kaldırıldı: Kapat/Aç, Düzenle ve Sil artık ⋮ menüsünde
+• Satıra dokununca sıradaki saat, günlük doz ve erteleme bilgisi açılır; Kullandım yerinde durur
+• Kullanım geçmişi takviminde bir gün seçilince o günün kayıtları panelde listelenir
+• Kayıt sınırı artık açıkça yazıyor: en fazla 400 doz kaydı tutulur, eskiler otomatik silinir
