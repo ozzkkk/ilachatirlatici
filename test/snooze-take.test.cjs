@@ -17,6 +17,7 @@ function check(label, actual, expected) {
   console.log((ok ? "PASS  " : "FAIL  ") + label + "  → " + JSON.stringify(actual) + (ok ? "" : " (beklenen " + JSON.stringify(expected) + ")"));
 }
 const tick = (ms = 80) => new Promise(resolve => setTimeout(resolve, ms));
+const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "styles.css"), "utf8");
 const REMINDER_STORE = "ilac-takip-reminders-v1";
 const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
 const NOW = [2026, 12, 24, 12, 0]; // 24.12.2026 12:00
@@ -199,8 +200,16 @@ const reminder = overrides => ({
     Boolean(hdoc.querySelector("#historyMedicines .history-medicine-percent"))], [1, true]);
   check("son kayıtlar kart biçiminde", hdoc.querySelectorAll("#historyLog .history-log-row").length, 2);
 
+  // Tur 37: "Bugünün dozları" ve "Son kayıtlar" kendi içinde kaymaz (ilaç bazında uyum gibi akar).
+  const ruleOf = selector => (css.match(new RegExp(selector.replace(/[.#]/g, "\\$&") + "\\{([^}]*)\\}")) || [, ""])[1];
+  const todayRule = ruleOf(".history-today");
+  const logRule = ruleOf(".history-log");
+  check("bugünün dozları kaydırmasız", [/max-height/.test(todayRule), /overflow/.test(todayRule)], [false, false]);
+  check("son kayıtlar kaydırmasız", [/max-height/.test(logRule), /overflow/.test(logRule)], [false, false]);
+  check("ilaç bazında uyum da kaydırmasız", [/max-height/.test(ruleOf(".history-medicines")), /overflow/.test(ruleOf(".history-medicines"))],
+    [false, false]);
+
   // Vakti gelmemiş dozun "Aldım"ı beyaz kalır (yeşil sınıfı yok), CSS rengi data-tone belirler.
-  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "styles.css"), "utf8");
   check("vakti gelmemiş doz beyaz tonda", [cards[2].querySelector(".dose-taken").dataset.tone,
     /dose-taken\[data-tone="wait"\]\{background:#fff/.test(css)], ["wait", true]);
   check("konsol hatası yok (geçmiş)", hApp.errors.length, 0);

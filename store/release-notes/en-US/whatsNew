@@ -1,5 +1,2 @@
-• Snoozed alarms are no longer hidden: the dose shows up in the "Missed" list and in the reminders screen
-• "Taken" in the list or "I took it" in the reminder records the dose and stops the ringing alarm
-• Usage history now uses cards: today's doses · adherence per medicine · recent entries
-• The "Taken" button colour follows the state: taken green, overdue red, not due yet white
-• Removed the "Upcoming" section from the reminders screen (Active · Off)
+• In usage history, "Today's doses" and "Recent entries" no longer scroll inside their own box
+• All three sections now flow like the per-medicine adherence list; only the page scrolls
