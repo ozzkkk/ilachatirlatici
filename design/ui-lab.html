@@ -365,6 +365,78 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#176b52">V</span><h2>Ertelenen doz görünür · listeden “Aldım” · geçmiş kartları</h2>
+      <small>uygulandı (2026.12.25.40) · erteleme + kullanım geçmişi</small></div>
+    <p class="note"><b>Şikâyet:</b> “Alarm erteledikten sonra ilaçlar alınmadı listesinde görünmüyor, ordan aldım diyip alarmı kapatamıyorum.”
+      · “Erteleme arasında kullandıysam hatırlatıcıya girip kullandım diyerek kapatmak istiyorum, ertelenen alarm hatırlatıcı menüsünde görünmüyor.”
+      · “Kullanım geçmişi kartlar şeklinde olsun; aldım yeşil, kullanılmadı kırmızı, vakti gelmemiş beyaz.”</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#eef4fb 0%,#e8f1f8 100%);border:1px solid #ccdbe8">
+      <div>
+        <div style="font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#2c4a3d;margin-bottom:6px">1 · Alınmadı listesi (ertelenen doz burada)</div>
+        <div style="padding:10px 12px;border:1px solid #dfe7e2;border-radius:12px;background:#fff">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="flex:1;font-size:12.5px;font-weight:700;color:#2c4a3d">Alınmayan ilaçlar · 2 doz</span>
+            <button class="secondary" style="padding:4px 10px;font-size:11.5px">Kapat</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#fdf4f5;font-size:12.5px;margin-bottom:6px">
+            <b>09:00</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PANTPAS 40 MG</span>
+            <span style="padding:1px 7px;border-radius:999px;background:#fdf0d5;color:#8a5c00;font-size:11px;font-weight:700">Ertelendi</span>
+            <button style="padding:5px 10px;border:0;border-radius:8px;background:#176b52;color:#fff;font:inherit;font-size:11.5px;font-weight:700">Aldım</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#fdf4f5;font-size:12.5px">
+            <b>08:00</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Majezik 100 mg</span>
+            <span style="padding:1px 7px;border-radius:999px;background:#fbdedb;color:#8d1d16;font-size:11px;font-weight:700">Alınmadı</span>
+            <button style="padding:5px 10px;border:0;border-radius:8px;background:#176b52;color:#fff;font:inherit;font-size:11.5px;font-weight:700">Aldım</button>
+          </div>
+        </div>
+        <p class="note" style="margin:8px 0 0">“Aldım” dozu kaydeder (stok düşer) ve <b>o an çalan alarmı kapatır</b>; satır anında “Alındı” grubuna geçer.</p>
+      </div>
+      <div>
+        <div style="font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#2c4a3d;margin-bottom:6px">2 · Hatırlatıcılar menüsü (ertelenen + Kullandım)</div>
+        <article style="border:1px solid #e4e6e8;border-radius:10px;background:#fff;padding:10px 12px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="min-width:44px;padding:3px 7px;border-radius:8px;background:#eaf5ef;color:#176b52;font-size:12px;font-weight:800;text-align:center">09:00</span>
+            <span style="flex:1;min-width:0;font-weight:700;font-size:13.5px">PANTPAS 40 MG</span>
+            <span style="font-size:11.5px;color:#6b7570">Her gün</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center">
+            <span style="padding:3px 9px;border-radius:999px;background:#fdf0d5;color:#8a5c00;font-size:12px;font-weight:700">Ertelendi · 12:05’de tekrar çalacak · 2/4</span>
+            <button class="primary" style="padding:6px 10px;font-size:12px">Kullandım</button>
+            <button class="secondary" style="padding:6px 10px;font-size:12px">Düzenle</button>
+            <button class="danger" style="padding:6px 10px;font-size:12px">Sil</button>
+          </div>
+        </article>
+        <p class="note" style="margin:8px 0 0">Bölümler artık <b>Aktif · Kapalı</b>; “Yaklaşan” sekmesi kaldırıldı. Ertelenen satır kendiliğinden açık gelir.</p>
+      </div>
+      <div>
+        <div style="font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#2c4a3d;margin-bottom:6px">3 · Kullanım geçmişi kartları</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="border:1px solid #cfe6da;border-radius:12px;background:#f5fbf7;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12.5px">
+            <b style="color:#176b52">08:00</b><span style="flex:1;min-width:0">Parol 500 mg <span style="padding:1px 7px;border-radius:999px;background:#e8f2ff;color:#144e8c;font-size:11px;font-weight:700">1 tablet</span></span>
+            <span style="font-size:11px;color:#6b7570">Alındı</span>
+            <span style="padding:6px 10px;border-radius:8px;background:#16845d;color:#fff;font-size:12px;font-weight:700">Alındı</span>
+          </div>
+          <div style="border:1px solid #f3cfd4;border-radius:12px;background:#fdf4f5;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12.5px">
+            <b style="color:#176b52">12:00</b><span style="flex:1;min-width:0">Nexivol 5 mg</span>
+            <span style="font-size:11px;color:#6b7570">Atlandı</span>
+            <span style="padding:6px 10px;border-radius:8px;background:#b3261e;color:#fff;font-size:12px;font-weight:700">Aldım</span>
+          </div>
+          <div style="border:1px solid #e3e5e8;border-radius:12px;background:#fff;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12.5px">
+            <b style="color:#176b52">20:00</b><span style="flex:1;min-width:0">Majezik 100 mg</span>
+            <span style="font-size:11px;color:#6b7570">Bekliyor</span>
+            <span style="padding:6px 10px;border:1px solid #d3d8dd;border-radius:8px;background:#fff;color:#26303a;font-size:12px;font-weight:700">Aldım</span>
+          </div>
+        </div>
+        <p class="note" style="margin:8px 0 0">Renk kuralı: <b>alındı → yeşil</b> · <b>vakti geçti/alınmadı → kırmızı</b> · <b>vakti gelmedi → beyaz</b>.
+          İlaç bazında uyum satırları da kart (yüzde rozetiyle); son kayıtlar kart listesinde.</p>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px"><b>Davranış:</b> ertelenen alarm <code>state:"snoozed"</code> kaydıyla hem “Alınmadı” sayacında hem hatırlatıcı menüsünde görünür;
+      iki yerden de tek dokunuşla “Kullandım/Aldım” denip alarm kapatılabilir. Kullanım geçmişinden işaretlemek de çalan alarmı durdurur.</p>
+    <p class="note">Test: <code>test/snooze-take.test.cjs</code> (25 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>
@@ -402,7 +474,7 @@
       </div>
     </div>
     <p class="note" style="margin-top:10px"><b>Kural:</b> Satır kapalıyken tek satır (saat + ad + tekrar). Dokununca “sıradaki saat · doz · işlemler” açılır.
-      Bölümler: <b>Bugün · Yaklaşan · Kapalı</b> (<i>Kapalı</i> varsayılan katlı). Üst uyarı bandı tek satırda kalır, “Tümü” ile açılır.</p>
+      Bölümler: <b>Aktif · Kapalı</b> (<i>Kapalı</i> varsayılan katlı; Tur 36’da “Yaklaşan” kaldırıldı). Üst uyarı bandı tek satırda kalır, “Tümü” ile açılır.</p>
     <p class="note">Test: <code>test/ui-fold.test.cjs</code> (45 kontrol).</p>
   </section>
 

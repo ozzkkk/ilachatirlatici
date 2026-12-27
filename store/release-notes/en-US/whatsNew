@@ -1,4 +1,5 @@
-• Tap the "Taken · Waiting · Missed" tiles to see the medicines in that group (time · name · dose)
-• Image import (OCR) and the barcode/QR reader were removed, along with their code and permissions
-• PDF import stays and now reads the PDF text layer: faster and offline
-• Excel/CSV import and manual entry are unchanged
+• Snoozed alarms are no longer hidden: the dose shows up in the "Missed" list and in the reminders screen
+• "Taken" in the list or "I took it" in the reminder records the dose and stops the ringing alarm
+• Usage history now uses cards: today's doses · adherence per medicine · recent entries
+• The "Taken" button colour follows the state: taken green, overdue red, not due yet white
+• Removed the "Upcoming" section from the reminders screen (Active · Off)

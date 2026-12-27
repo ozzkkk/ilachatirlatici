@@ -1214,3 +1214,46 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 :root[data-theme="dark"] .today-stat-row[data-state="taken"]{background:#16302a}
 :root[data-theme="dark"] .today-stat-row[data-state="missed"]{background:#33212a}
 :root[data-theme="dark"] .today-stat-row-dose{background:#14324f;color:#bcd8f5}
+
+/* ---- Tur 36: ertelenen dozlar · listeden "Aldım" ------------------------ */
+/* Hatırlatıcı menüsünde ertelenen alarm artık görünür: künye + "Kullandım". */
+.reminder-snooze{align-self:flex-start;padding:3px 9px;border-radius:999px;background:#fdf0d5;
+  color:#8a5c00;font-size:calc(12px * var(--text-scale));font-weight:700}
+.reminder-snooze.hidden{display:none}
+.reminder-take{order:-1}
+.reminder-take.hidden,.reminder-actions button.hidden{display:none}
+:root[data-theme="dark"] .reminder-snooze{background:#3a2f14;color:#f0c76a}
+
+/* Bugün listesindeki satırlar: "Aldım" düğmesi sağda, alınmışsa yeşil etiket. */
+.today-stat-row-act{flex:0 0 auto;display:flex;align-items:center}
+.today-stat-row-take{padding:5px 10px;border-radius:8px;font-size:calc(11.5px * var(--text-scale));
+  min-height:0;background:#176b52;border-color:#176b52;color:#fff}
+.today-stat-row-done{font-size:calc(11px * var(--text-scale));font-weight:800;color:#16845d}
+:root[data-theme="dark"] .today-stat-row-take{background:#2f9e77;border-color:#2f9e77}
+:root[data-theme="dark"] .today-stat-row-done{color:#5fd0a4}
+
+/* ---- Tur 36: kullanım geçmişi kart düzeni ------------------------------- */
+/* Bugünün dozları, ilaç bazında uyum ve son kayıtlar üç ayrı kart destesine
+   dönüşür; "Aldım" düğmesinin rengi dozun durumunu anlatır. */
+.history-dose-card{position:relative;padding:2px;border:1px solid #e3e5e8;border-radius:12px;
+  background:#fff;box-shadow:0 1px 2px #0f172a0a}
+.history-dose-card .history-dose{border:0;background:transparent;padding:8px 10px}
+.history-dose-card[data-tone="ok"]{border-color:#cfe6da;background:#f5fbf7}
+.history-dose-card[data-tone="miss"]{border-color:#f3cfd4;background:#fdf4f5}
+.history-dose-card.taken .history-dose-time{color:#14503c}
+.history-dose-dose{margin-left:6px;padding:1px 7px;border-radius:999px;background:#e8f2ff;color:#144e8c;
+  font-size:calc(10.5px * var(--text-scale));font-weight:700}
+.history-dose-actions .dose-taken[data-tone="ok"]{background:#16845d;border-color:#16845d;color:#fff}
+.history-dose-actions .dose-taken[data-tone="miss"]{background:#b3261e;border-color:#b3261e;color:#fff}
+.history-dose-actions .dose-taken[data-tone="wait"]{background:#fff;border-color:#d3d8dd;color:#26303a}
+.history-medicine-row{padding:10px 12px;border-radius:12px;box-shadow:0 1px 2px #0f172a0a}
+.history-medicine-row .history-medicine-percent{min-width:52px;padding:3px 9px}
+.history-log-row{padding:9px 11px;border:1px solid #e6e9ec;border-radius:10px;background:#fbfcfd}
+:root[data-theme="dark"] .history-dose-card{background:#1b2027;border-color:#2c333b;box-shadow:none}
+:root[data-theme="dark"] .history-dose-card[data-tone="ok"]{background:#16241f;border-color:#284237}
+:root[data-theme="dark"] .history-dose-card[data-tone="miss"]{background:#2a1a1e;border-color:#40262b}
+:root[data-theme="dark"] .history-dose-dose{background:#14324f;color:#bcd8f5}
+:root[data-theme="dark"] .history-dose-actions .dose-taken[data-tone="ok"]{background:#2f9e77;border-color:#2f9e77}
+:root[data-theme="dark"] .history-dose-actions .dose-taken[data-tone="miss"]{background:#c0453c;border-color:#c0453c}
+:root[data-theme="dark"] .history-dose-actions .dose-taken[data-tone="wait"]{background:#1b2027;border-color:#39424c;color:#e6e9ec}
+:root[data-theme="dark"] .history-log-row{background:#1b2027;border-color:#2c333b}
