@@ -1,4 +1,4 @@
-• Code cleanup round: the first module (common.js) was split out of app.js
-• Duplicate CSS rules across 42 selectors were consolidated; looks identical
+• Code cleanup round IV: PIN crypto/policy (lock.js) and reminder schema (reminders.js) extracted
+• Moved uid helper into common.js
+• Load order: common.js → settings.js → theme.js → lock.js → reminders.js → app.js
 • No behavior changed; the full test suite guards the new structure
-• Module splitting continues gradually in upcoming releases

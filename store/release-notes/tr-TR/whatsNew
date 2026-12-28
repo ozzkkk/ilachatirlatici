@@ -1,4 +1,4 @@
-• Kod temizliği turu: uygulama kodunun ilk modülü (common.js) ayrıldı
-• CSS'te 42 seçicideki tekrar eden kurallar tekilleştirildi, görünüm aynı
+• Kod temizliği turu IV: PIN kripto/politika (lock.js) ve hatırlatıcı şeması (reminders.js) ayrıldı
+• uid yardımcısı common.js modülüne taşındı
+• Yükleme sırası: common.js → settings.js → theme.js → lock.js → reminders.js → app.js
 • Hiçbir davranış değişmedi; tüm testler güncel yapıyı koruyor
-• Sonraki sürümlerde modül ayrımı kademeli olarak sürdürülecek

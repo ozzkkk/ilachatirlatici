@@ -17,6 +17,10 @@ function check(label, actual, expected) {
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 const appJs = read("app.js");
 const commonJs = read("common.js");
+const settingsJs = read("settings.js");
+const themeJs = read("theme.js");
+const lockJs = read("lock.js");
+const remindersJs = read("reminders.js");
 const html = read("index.html");
 const sw = read("sw.js");
 const boot = read("test/boot.cjs");
@@ -55,13 +59,97 @@ check("app.js yardımcıları çağırır", [
   /normalizeMedicineName\(/.test(appJs), /occurrenceKey\(/.test(appJs)].every(Boolean), true);
 check("common.js DOM'ya dokunmaz", /document\.|window\.|localStorage/.test(commonJs), false);
 check("common.js yasak anahtar taşımaz", commonJs.includes("ilac-takip-filter-v1"), false);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 2) settings.js — ayar şeması modülü
+// ---------------------------------------------------------------------------
+check("settings.js şemayı tanımlar", [
+  settingsJs.includes('const SETTINGS_STORE = "ilac-takip-settings-v1";'),
+  settingsJs.includes("const DEFAULT_SETTINGS = {"),
+  settingsJs.includes("function normalizeSettings(raw) {"),
+  settingsJs.includes("function readSettings() {"),
+  settingsJs.includes("let settings = readSettings();")].every(Boolean), true);
+check("app.js ayar şemasını yeniden tanımlamaz", [
+  "const DEFAULT_SETTINGS = {", "function normalizeSettings(raw) {", "function readSettings() {",
+  "let settings = readSettings();", 'const SETTINGS_STORE = "ilac-takip-settings-v1";'
+].filter(d => appJs.includes(d)).length, 0);
+check("settings.js saf kalır (DOM'ya dokunmaz)", /document\.|getElementById|window\./.test(settingsJs), false);
+check("persistSettings app.js'te kalır ($ ile durum yazar)",
+  /const persistSettings = \(\) => \{/.test(appJs) && /const persistSettings/.test(settingsJs) === false, true);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 3) theme.js — tema ve liste görünümü modülü
+// ---------------------------------------------------------------------------
+check("theme.js tema/görünüm işlevlerini tanımlar", [
+  themeJs.includes("function preferredDark() {"),
+  themeJs.includes("function resolvedTheme("),
+  themeJs.includes("function applyListView() {"),
+  themeJs.includes("function applyTheme() {")].every(Boolean), true);
+check("app.js tema/görünüm işlevlerini yeniden tanımlamaz", [
+  "function preferredDark() {", "function resolvedTheme(",
+  "function applyListView() {", "function applyTheme() {"
+].filter(d => appJs.includes(d)).length, 0);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 4) lock.js — PIN kripto ve kilitleme politikası modülü
+// ---------------------------------------------------------------------------
+check("lock.js kripto ve kilitleme yardımcılarını tanımlar", [
+  lockJs.includes("const PIN_PBKDF2_ITERATIONS = 100000;"),
+  lockJs.includes("function pinHash(pin) {"),
+  lockJs.includes("async function pinHashV2(pin, saltHex) {"),
+  lockJs.includes("function pinLockRemainingSeconds("),
+  lockJs.includes("function pinLockSecondsForFails(fails) {"),
+  lockJs.includes("function pinLockedMessage(seconds) {")].every(Boolean), true);
+check("app.js PIN kripto/politika tanımlarını yeniden yapmaz", [
+  "const PIN_PBKDF2_ITERATIONS = 100000;", "function pinHash(pin) {",
+  "async function pinHashV2(pin, saltHex) {", "function pinLockSecondsForFails(fails) {"
+].filter(d => appJs.includes(d)).length, 0);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 5) reminders.js — hatırlatıcı ve alarm şeması modülü
+// ---------------------------------------------------------------------------
+check("reminders.js sabitleri ve yardımcıları tanımlar", [
+  remindersJs.includes('const REMINDER_STORE = "ilac-takip-reminders-v1";'),
+  remindersJs.includes("const REMINDER_LOG_LIMIT = 400;"),
+  remindersJs.includes("const REPEAT_LABELS = {"),
+  remindersJs.includes("function normalizeReminder(value) {"),
+  remindersJs.includes("function readReminders() {")].every(Boolean), true);
+check("app.js hatırlatıcı şemasını yeniden tanımlamaz", [
+  'const REMINDER_STORE = "ilac-takip-reminders-v1";',
+  "function normalizeReminder(value) {", "function readReminders() {"
+].filter(d => appJs.includes(d)).length, 0);
 check("index.html common.js'i app.js'ten önce yükler",
   html.indexOf('src="./common.js?v=') > -1 && html.indexOf('src="./common.js?v=') < html.indexOf('src="./app.js?v='), true);
-check("boot.cjs iki dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "app.js"\];/.test(boot), true);
+check("boot.cjs altı dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "settings.js", "theme.js", "lock.js", "reminders.js", "app.js"\];/.test(boot), true);
+check("index.html lock.js ve reminders.js'i doğru sırada yükler",
+  html.indexOf('src="./lock.js?v=') > html.indexOf('src="./theme.js?v=') &&
+  html.indexOf('src="./reminders.js?v=') > html.indexOf('src="./lock.js?v=') &&
+  html.indexOf('src="./reminders.js?v=') < html.indexOf('src="./app.js?v='), true);
+check("index.html theme.js'i doğru sırada yükler",
+  html.indexOf('src="./theme.js?v=') > html.indexOf('src="./settings.js?v=') && html.indexOf('src="./theme.js?v=') < html.indexOf('src="./app.js?v='), true);
+check("index.html settings.js'i doğru sırada yükler",
+  html.indexOf('src="./settings.js?v=') > html.indexOf('src="./common.js?v=') && html.indexOf('src="./settings.js?v=') < html.indexOf('src="./app.js?v='), true);
 check("sw.js common.js'i önbellekler", /"\.\/common\.js\?v=/.test(sw), true);
 check("set-version common.js'i damgalar", [
   /\["index.html", \/common\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
   /"common\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
+check("sw.js settings.js'i önbellekler", /"\.\/settings\.js\?v=/.test(sw), true);
+check("build:web settings.js'i kopyalar", /"settings.js",/.test(buildWeb), true);
+check("set-version settings.js'i damgalar", [
+  /\["index.html", \/settings\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
+  /"settings\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
+check("sw.js theme.js'i önbellekler", /"\.\/theme\.js\?v=/.test(sw), true);
+check("build:web theme.js'i kopyalar", /"theme.js",/.test(buildWeb), true);
+check("set-version theme.js'i damgalar", [
+  /\["index.html", \/theme\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
+  /"theme\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
+check("sw.js lock.js ve reminders.js'i önbellekler",
+  /"\.\/lock\.js\?v=/.test(sw) && /"\.\/reminders\.js\?v=/.test(sw), true);
+check("build:web lock.js ve reminders.js'i kopyalar",
+  /"lock.js",/.test(buildWeb) && /"reminders.js",/.test(buildWeb), true);
+check("set-version lock.js ve reminders.js'i damgalar", [
+  /\["index.html", \/lock\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
+  /\["index.html", \/reminders\\\.js\\\?v=\[\^"\]\+\//.test(setVersion)].every(Boolean), true);
 check("build:web common.js'i kopyalar", /"common.js",/.test(buildWeb), true);
 
 // ---------------------------------------------------------------------------
@@ -127,6 +215,13 @@ check("raporun seçicileri tek blokta", [".medicine-title", ".topbar", ".medicin
   ".side-menu", "footer", ".hint", "body"].map(sel => counts[sel] || 0), [1, 1, 1, 1, 1, 1, 1, 1]);
 check("etkin değerler korundu (swipe)", /\.medicine-row\{[^}]*touch-action:pan-y/.test(css), true);
 check("etkin değerler korundu (çekmece genişliği)", /\.side-menu\{[^}]*width:min\(86vw,330px\)/.test(css), true);
+
+// ---------------------------------------------------------------------------
+// 7.2 dilim 2) eski tasarım kalıntısı (ölü) sınıflar geri dönmez
+// ---------------------------------------------------------------------------
+const DEAD_CLASSES = ["medicine-day", "medicine-full-name", "menu-caret", "menu-upload",
+  "stock-actions", "toolbar", "toolbar-actions", "topbar-button", "topbar-menu"];
+check("ölü sınıf seçicileri styles.css'te yok", DEAD_CLASSES.filter(name => new RegExp("\\." + name + "[{,:.\\s]").test(css)), []);
 
 const failed = results.filter(ok => !ok).length;
 console.log("\n" + (failed ? failed + " kontrol başarısız" : "Tüm " + results.length + " kontrol geçti"));

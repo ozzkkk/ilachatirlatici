@@ -17,7 +17,8 @@ function check(label, actual, expected) {
   results.push(ok);
   console.log((ok ? "PASS  " : "FAIL  ") + label + "  → " + JSON.stringify(actual) + (ok ? "" : " (beklenen " + JSON.stringify(expected) + ")"));
 }
-const appJs = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+const appJs = ["settings.js", "lock.js", "reminders.js", "app.js"]
+  .map(name => fs.readFileSync(path.join(__dirname, "..", name), "utf8")).join("\n");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 const tick = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms));

@@ -86,7 +86,7 @@ check("plan yoksa nedeni açıklanır", /Planlı tam ekran alarm yok/.test(appJs
 // Doküman hızlı kazanımları
 // ---------------------------------------------------------------------------
 check("README'de Tesseract ibaresi kalmadı", readme.includes("Tesseract"), false);
-check("gizlilik politikası sürümü güncel", /2026\.12\.25\.46\+/.test(privacy), true);
+check("gizlilik politikası sürümü güncel", /2026\.12\.25\.52\+/.test(privacy), true);
 
 // ---------------------------------------------------------------------------
 // 5.3) Davranış: tek erteleme = tek kayıt, dakika korunur, sayaç bir artar
