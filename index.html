@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.49">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.50">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.49">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.50">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.49" defer></script>
+  <script src="./app.js?v=2026.12.25.50" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -226,6 +226,7 @@
       <button id="manualAdd" type="button" role="menuitem">Manuel</button>
       <button id="importDocument" type="button" role="menuitem">PDF</button>
       <button id="addReminder" type="button" role="menuitem">Hatırlatıcı</button>
+      <p id="readerStatus" class="menu-note" role="note"></p>
     </div>
     <button id="addMedicine" type="button" class="fab" aria-expanded="false" aria-controls="addMenu" aria-label="İlaç ekle" title="İlaç ekle">＋</button>
     <input id="fileInput" type="file" accept="image/*" aria-label="İlaç görseli seç" hidden>
@@ -470,6 +471,8 @@
       </div>
       <label class="switch-row"><input id="settingSound" type="checkbox"> Bildirim sesi</label>
       <label class="switch-row"><input id="settingVibrate" type="checkbox"> Titreşim</label>
+      <label class="switch-row"><input id="settingPrivacy" type="checkbox"> Bildirimde yalnız “İlaç zamanı” göster</label>
+      <p id="settingPrivacyHint" class="hint">Açıkken bildirim ve alarm gövdelerinde ilaç adı, doz ve randevu başlığı gizlenir; saat görünür.</p>
       <hr class="menu-separator" role="separator">
       <label class="switch-row"><input id="settingLock" type="checkbox"> Uygulama kilidi (PIN)</label>
       <div class="settings-grid">

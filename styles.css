@@ -281,6 +281,16 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 .fab-menu button:hover{background:#fff;border-color:#9fb3ab}
 .fab-menu button:focus-visible{outline:3px solid #176b5255;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.fab-menu button{transition:none}}
+/* Tur 46 (#96): "+" menüsünde okuyucu durumu notu — düğmelerin üstünde, dokunulamaz. */
+.fab-menu .menu-note{position:absolute;right:0;bottom:0;white-space:nowrap;max-width:82vw;
+  padding:8px 14px;border:1px dashed #cbd5d1;border-radius:14px;background:#ffffffef;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  box-shadow:0 4px 14px #0b2b2118;color:#5b646d;font-size:calc(12px * var(--text-scale));
+  font-weight:500;opacity:0;pointer-events:none;
+  transform:translate(0,0) scale(.55);
+  transition:transform .34s cubic-bezier(.22,1.08,.36,1) 135ms,opacity .2s ease 135ms}
+.fab-menu[data-open="true"] .menu-note{opacity:1;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1)}
+@media(prefers-reduced-motion:reduce){.fab-menu .menu-note{transition:none}}
 main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 
 /* Karekod penceresi */

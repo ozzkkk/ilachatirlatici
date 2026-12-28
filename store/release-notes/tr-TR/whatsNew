@@ -1,4 +1,4 @@
-• Excel/PDF onay ekranında özet satırı: kaç kayıt okundu, kaçı kaydedilecek, kaçı tekrar
-• Tekrar ve eksik satırlar da listelenir; düzenlediğinizde özet canlı güncellenir
-• Liste başlığına stok filtresi: Stoku biten · Azalan stok · Yakında biten (7 gün)
-• Filtre tercihi cihazda saklanır, arama ve sayfalama ile birlikte çalışır
+• Ayarlarda gizlilik seçeneği: bildirimde yalnız "İlaç zamanı" görünür, ilaç adı gizlenir
+• Alarm gövdesi "Ayrıntılar için uygulamayı açın" olur; stok bildirimi ad vermez
+• "+" menüsünde PDF/Excel okuyucu göstergesi: hazır ya da çevrimdışı uyarısı
+• Seçenek kapatılınca alarmlar eski gövdelerle yeniden planlanır
