@@ -1,4 +1,4 @@
-• Excel/PDF review screen gains a summary line: records read, saved as new, duplicates
-• Duplicate and incomplete rows are listed too; the summary refreshes as you edit
-• Stock filter in the list header: Out of stock · Running low · Ending soon (7 days)
-• Filter choice is stored on device and works with search and paging
+• Privacy option in settings: notifications show only "Medicine time", no drug names
+• Alarm body becomes "Open the app for details"; stock alerts stay nameless
+• The + menu shows a PDF/Excel reader indicator: ready or offline warning
+• Turning it off re-schedules alarms with the original bodies

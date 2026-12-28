@@ -714,6 +714,24 @@
     </div>
     <p class="note">Test: <code>test/filter-import.test.cjs</code> (40 kontrol).</p>
   </section>
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#334155">T</span><h2>Bildirim gizliliği + okuyucu göstergesi</h2>
+      <small>uygulandı (2026.12.25.50) · rapor Aşama 4 kapanışı</small></div>
+    <p class="note"><b>Kapsam:</b> Aşama 4'ün son iki maddesi — kilit ekranında ilaç adı gizlenebilir, dosya okuyucuların durumu menüde görünür.</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">Gizlilik anahtarı:</b> Ayarlar → <b>“Bildirimde yalnız ‘İlaç zamanı’ göster”</b>. Açıkken bildirim ve alarm
+        gövdesi <span style="background:#12181d;border:1px solid #2b343d;border-radius:8px;padding:2px 8px">Ayrıntılar için uygulamayı açın · 15:00.</span>
+        olur — ilaç adı, doz ve randevu başlığı kilit ekranında görünmez; stok bildirimi “Bir ilacınızın …” der. Kapatınca eski gövde döner (alarmlar yeniden planlanır).
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">Okuyucu göstergesi:</b> “+” menüsünün en üstünde not balonu —
+        <span style="padding:1px 7px;border-radius:999px;background:#16241f;border:1px dashed #284237;color:#bfe6d4;font-size:11px;font-weight:700">PDF ve Excel okuyucu hazır</span>
+        / “hazır değil — internetle bir kez açın; çevrimdışıysa elle ekleyin”. Dosya seçmeden önce durum bilinir.
+      </div>
+    </div>
+    <p class="note">Test: <code>test/notification-privacy.test.cjs</code> (29 kontrol).</p>
+  </section>
 
   <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>

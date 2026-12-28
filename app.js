@@ -7,7 +7,7 @@ const ALERT_STORE = "ilac-hatirlatici-alerts-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, theme:"system",
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, notificationPrivacy:false, textScale:0.9, theme:"system",
   lockEnabled:false, lockPin:"", lockMinutes:5, lockFails:0, lockUntil:0, weeklySummary:true, bioId:"", listView:"card",
   // Stok düşümü: "dose" → ilacın ilk hatırlatıcı saati (yoksa stockTime), "fixed" → yalnızca stockTime.
   stockTimeMode:"dose", stockTime:"09:00"};
@@ -35,6 +35,8 @@ function normalizeSettings(raw) {
     dateSource,
     sound: flag(value.sound, DEFAULT_SETTINGS.sound),
     vibrate: flag(value.vibrate, DEFAULT_SETTINGS.vibrate),
+    // Tur 46 (#96): "yalnız İlaç zamanı" bildirim gizliliği (rapor Aşama 4).
+    notificationPrivacy: flag(value.notificationPrivacy, DEFAULT_SETTINGS.notificationPrivacy),
     textScale,
     theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
     lockEnabled: flag(value.lockEnabled, DEFAULT_SETTINGS.lockEnabled),
@@ -387,7 +389,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.49";
+const APP_BUILD = "2026.12.25.50";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1140,7 +1142,10 @@ async function syncNativeNotifications(force = false) {
           notifications.push({
             id: notificationIdFor(m.id + "|" + target.kind + "|" + dateKey(at)),
             title: "İlaç hatırlatması",
-            body: m.name + " ilacınızın " + dateSourceLabel(target.kind) + " " + fmt(target.date) + ". Eczaneden temin etmeyi planlayın.",
+            // Tur 46 (#96): gizlilik modunda ilaç adı verilmez — "Bir ilacınızın …".
+            body: settings.notificationPrivacy
+              ? "Bir ilacınızın " + dateSourceLabel(target.kind) + " " + fmt(target.date) + ". Eczaneden temin etmeyi planlayın."
+              : m.name + " ilacınızın " + dateSourceLabel(target.kind) + " " + fmt(target.date) + ". Eczaneden temin etmeyi planlayın.",
             schedule: {at, allowWhileIdle: true},
             silent: !settings.sound,
             extra: {medicineId: m.id, kind: target.kind}
@@ -1462,6 +1467,14 @@ function reminderAlarmTitle(reminder) {
 }
 function reminderDisplayName(reminder) {
   return reminder.kind === "appointment" ? (reminder.title || "Randevu") : reminderMedicineName(reminder);
+}
+// Tur 46 (#96): bildirim/alarm gövdesi metni. Gizlilik modu açıkken (rapor Aşama 4:
+// "yalnız İlaç zamanı") ilaç adı, doz ve randevu başlığı bildirimde görünmez; saat yine yazılır.
+function reminderAlarmBodyText(reminder, occurrence, withHint) {
+  const time = " · " + timeLabel(occurrence);
+  if (settings.notificationPrivacy) return "Ayrıntılar için uygulamayı açın" + time + ".";
+  return reminderDisplayName(reminder) + reminderDoseSuffix(reminder) + time
+    + (withHint ? ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz." : "");
 }
 // Gün içinde işlenmemiş en son alarm (ertelemeler dahil).
 function pendingOccurrence(reminder, now, log) {
@@ -2017,7 +2030,7 @@ function reminderNotificationsForNative(from, to) {
   return reminderAlarmSchedule(from, to).map(item => ({
     id: notificationIdFor("reminder|" + item.reminder.id + "|" + occurrenceKey(item.occurrence)),
     title: reminderAlarmTitle(item.reminder),
-    body: reminderDisplayName(item.reminder) + reminderDoseSuffix(item.reminder) + " · " + timeLabel(item.occurrence) + ". Uygulamayı açıp " + SNOOZE_MINUTES + " dakika erteleyebilirsiniz.",
+    body: reminderAlarmBodyText(item.reminder, item.occurrence, true),
     schedule: {at: item.at, allowWhileIdle: true},
     actionTypeId: DOSE_ACTION_TYPE,
     silent: !settings.sound,
@@ -2078,7 +2091,7 @@ async function syncFullScreenAlarms(force = false) {
       id: item.reminder.id + "|" + occurrenceKey(item.occurrence),
       at: item.at.getTime(),
       title: reminderAlarmTitle(item.reminder),
-      body: reminderDisplayName(item.reminder) + reminderDoseSuffix(item.reminder) + " · " + timeLabel(item.occurrence),
+      body: reminderAlarmBodyText(item.reminder, item.occurrence, false),
       sound: settings.sound,
       vibrate: settings.vibrate,
       snooze: item.snooze,
@@ -2875,6 +2888,13 @@ function layoutAddMenu(menu, trigger) {
     item.style.setProperty("--dy", -Math.round(MENU_BASE_OFFSET + index * step) + "px");
     item.style.setProperty("--delay", (index * 45) + "ms");
   });
+  // Tur 46 (#96): okuyucu durumu notu — düğmelerin üstünde, sağ kenarları hizalı.
+  const note = menu.querySelector(".menu-note");
+  if (note) {
+    const noteWidth = note.offsetWidth || (String(note.textContent || "").trim().length * 7 + 24);
+    note.style.setProperty("--dx", Math.round(-(rightOffset + pillWidth - noteWidth)) + "px");
+    note.style.setProperty("--dy", Math.round(-(MENU_BASE_OFFSET + items.length * step)) + "px");
+  }
 }
 // Açılır menü: sağ alttaki "+" düğmesi (yukarı açılır).
 const TOOLBAR_MENUS = [
@@ -2925,6 +2945,7 @@ TOOLBAR_MENUS.forEach(item => {
     hideAddMenu();
     if (willOpen) {
       menu.classList.remove("hidden");
+      if (item.menu === "addMenu") updateReaderStatus();
       trigger.setAttribute("aria-expanded","true");
       positionMenu(menu, trigger, item.place);
       if (item.place === "arc") {
@@ -3013,6 +3034,18 @@ function importFile(accept) {
 $("importDocument").addEventListener("click", () => importFile(
   ".pdf,application/pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
 ));
+// Tur 46 (#96): PDF/Excel okuyucu "hazır" göstergesi (rapor Aşama 4) — kullanıcı dosya
+// seçmeden önce "+" menüsünde okuyucuların yüklenip yüklenmediğini görür.
+function readerStatusText() {
+  const pdf = Boolean(window.pdfjsLib), excel = Boolean(window.XLSX);
+  if (pdf && excel) return "PDF ve Excel okuyucu hazır";
+  if (!pdf && !excel) return "PDF/Excel okuyucuları hazır değil — internetle bir kez açın; çevrimdışıysa elle ekleyin";
+  if (pdf) return "Excel okuyucusu hazır değil — CSV veya elle ekleyin";
+  return "PDF okuyucusu hazır değil — Excel/CSV veya elle ekleyin";
+}
+function updateReaderStatus() { const node = $("readerStatus"); if (node) node.textContent = readerStatusText(); }
+updateReaderStatus();
+window.addEventListener("load", updateReaderStatus);
 // ---- İletişim -----------------------------------------------------------
 // E-posta yerine GitHub sorun sayfası kullanılır: kayıt, sürüm ve cihaz bilgisi
 // kullanıcı tarafından eklenir; uygulama hiçbir veri göndermez.
@@ -4920,6 +4953,7 @@ function renderSettingsDialog() {
   source.value=settings.dateSource;
   sound.checked=settings.sound;
   vibrate.checked=settings.vibrate;
+  if($("settingPrivacy")){$("settingPrivacy").checked=settings.notificationPrivacy;$("settingPrivacy").disabled=!settings.notificationsEnabled;}
   days.disabled=!settings.notificationsEnabled;
   source.disabled=!settings.notificationsEnabled;
   sound.disabled=!settings.notificationsEnabled;
@@ -5016,6 +5050,7 @@ $("applySettings").addEventListener("click", () => {
     dateSource:$("settingSource").value,
     sound:$("settingSound").checked,
     vibrate:$("settingVibrate").checked,
+    notificationPrivacy:$("settingPrivacy") ? $("settingPrivacy").checked : settings.notificationPrivacy,
     textScale:Number($("settingTextScale").value),
     theme:settings.theme,
     lockEnabled:$("settingLock").checked,
