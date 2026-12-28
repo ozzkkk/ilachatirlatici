@@ -1,2 +1,2 @@
-• Uygulama açılışındaki siyah ekran ve beyaz kare (Android 12+/OneUI açılış teması) düzeltildi
-• Açılış ekranı artık doğrudan uygulama yeşili (#176b52) ve simgeyle açılıyor
+• Açılışta görünen siyah ekran ve beyaz kare kökten düzeltildi (MainActivity doğrudan AppTheme.NoActionBar + yerel Android 12+ values-v31/styles.xml)
+• Açılış ekranı marka yeşili (#176b52) ve simgeyle pürüzsüz açılıyor
