@@ -18,6 +18,7 @@ const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts),
 const appJs = read("app.js");
 const commonJs = read("common.js");
 const settingsJs = read("settings.js");
+const themeJs = read("theme.js");
 const html = read("index.html");
 const sw = read("sw.js");
 const boot = read("test/boot.cjs");
@@ -73,9 +74,24 @@ check("app.js ayar şemasını yeniden tanımlamaz", [
 check("settings.js saf kalır (DOM'ya dokunmaz)", /document\.|getElementById|window\./.test(settingsJs), false);
 check("persistSettings app.js'te kalır ($ ile durum yazar)",
   /const persistSettings = \(\) => \{/.test(appJs) && /const persistSettings/.test(settingsJs) === false, true);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 3) theme.js — tema ve liste görünümü modülü
+// ---------------------------------------------------------------------------
+check("theme.js tema/görünüm işlevlerini tanımlar", [
+  themeJs.includes("function preferredDark() {"),
+  themeJs.includes("function resolvedTheme("),
+  themeJs.includes("function applyListView() {"),
+  themeJs.includes("function applyTheme() {")].every(Boolean), true);
+check("app.js tema/görünüm işlevlerini yeniden tanımlamaz", [
+  "function preferredDark() {", "function resolvedTheme(",
+  "function applyListView() {", "function applyTheme() {"
+].filter(d => appJs.includes(d)).length, 0);
 check("index.html common.js'i app.js'ten önce yükler",
   html.indexOf('src="./common.js?v=') > -1 && html.indexOf('src="./common.js?v=') < html.indexOf('src="./app.js?v='), true);
-check("boot.cjs üç dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "settings.js", "app.js"\];/.test(boot), true);
+check("boot.cjs dört dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "settings.js", "theme.js", "app.js"\];/.test(boot), true);
+check("index.html theme.js'i doğru sırada yükler",
+  html.indexOf('src="./theme.js?v=') > html.indexOf('src="./settings.js?v=') && html.indexOf('src="./theme.js?v=') < html.indexOf('src="./app.js?v='), true);
 check("index.html settings.js'i doğru sırada yükler",
   html.indexOf('src="./settings.js?v=') > html.indexOf('src="./common.js?v=') && html.indexOf('src="./settings.js?v=') < html.indexOf('src="./app.js?v='), true);
 check("sw.js common.js'i önbellekler", /"\.\/common\.js\?v=/.test(sw), true);
@@ -87,6 +103,11 @@ check("build:web settings.js'i kopyalar", /"settings.js",/.test(buildWeb), true)
 check("set-version settings.js'i damgalar", [
   /\["index.html", \/settings\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
   /"settings\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
+check("sw.js theme.js'i önbellekler", /"\.\/theme\.js\?v=/.test(sw), true);
+check("build:web theme.js'i kopyalar", /"theme.js",/.test(buildWeb), true);
+check("set-version theme.js'i damgalar", [
+  /\["index.html", \/theme\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
+  /"theme\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
 check("build:web common.js'i kopyalar", /"common.js",/.test(buildWeb), true);
 
 // ---------------------------------------------------------------------------

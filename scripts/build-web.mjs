@@ -13,6 +13,7 @@ const ENTRIES = [
   "privacy.html",
   "common.js",
   "settings.js",
+  "theme.js",
   "app.js",
   "styles.css",
   "sw.js",

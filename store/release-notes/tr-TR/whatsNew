@@ -1,4 +1,3 @@
-• Kod temizliği turu II: ayar şeması (settings.js) ayrı modüle taşındı
-• Kullanılmayan 9 CSS sınıf seçicisi ve @media içi kalıntıları temizlendi
-• Gizlilik politikası sürüm bilgisi 2026.12.25.52+ olarak güncellendi
+• Kod temizliği turu III: tema ve liste görünümü (theme.js) ayrı modüle taşındı
+• Yükleme sırası: common.js → settings.js → theme.js → app.js
 • Hiçbir davranış değişmedi; tüm testler güncel yapıyı koruyor

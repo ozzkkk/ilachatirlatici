@@ -1,4 +1,3 @@
-• Code cleanup round II: settings schema (settings.js) moved to its own module
-• Removed 9 unused CSS class selectors and leftover @media rules
-• Updated privacy policy version reference to 2026.12.25.52+
+• Code cleanup round III: theme and list view (theme.js) moved to its own module
+• Load order: common.js → settings.js → theme.js → app.js
 • No behavior changed; the full test suite guards the new structure

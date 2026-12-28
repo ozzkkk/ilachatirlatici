@@ -8,40 +8,6 @@ const persistSettings = () => {
   try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
   catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
 };
-// Tema: "system" işletim sistemi tercihini izler, aksi hâlde sabit açık/koyu.
-function preferredDark() {
-  try { return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
-  catch { return false; }
-}
-function resolvedTheme(theme = settings.theme) {
-  if (theme === "dark") return "dark";
-  if (theme === "light") return "light";
-  return preferredDark() ? "dark" : "light";
-}
-// Liste görünümü: kart (geniş) ya da kompakt (kalan gün halkası).
-function applyListView() {
-  const value = LIST_VIEW_OPTIONS.includes(settings.listView) ? settings.listView : "card";
-  document.documentElement.dataset.listView = value;
-  return value;
-}
-function applyTheme() {
-  const theme = resolvedTheme();
-  const root = document.documentElement;
-  root.dataset.theme = theme;
-  root.style.colorScheme = theme;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#12161a" : "#f5f6f8");
-}
-try {
-  const scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  if (scheme) {
-    const onChange = () => { if (settings.theme === "system") applyTheme(); };
-    if (typeof scheme.addEventListener === "function") scheme.addEventListener("change", onChange);
-    else if (typeof scheme.addListener === "function") scheme.addListener(onChange);
-  }
-} catch (error) { console.warn("Tema dinleyicisi kurulamadı:", error); }
-applyTheme();
-applyListView();
 // ---- Uygulama kilidi (PIN) --------------------------------------------
 // Tur 43 (#90): PIN artık Web Crypto PBKDF2 ile rastgele tuzdan türetilir
 // (rapor bulgusu 3.1). Kayıt biçimi: {v:2, salt, hash, it}. Web Crypto yoksa
@@ -335,7 +301,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.52";
+const APP_BUILD = "2026.12.25.53";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
