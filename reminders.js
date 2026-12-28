@@ -7,6 +7,22 @@
 const REMINDER_STORE = "ilac-takip-reminders-v1";
 const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
 const REMINDER_LOG_LIMIT = 400;
+const ALARM_TECH_LOG_STORE = "ilac-takip-alarm-tech-log-v1";
+const ALARM_TECH_LOG_LIMIT = 100;
+function readAlarmTechLog() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ALARM_TECH_LOG_STORE) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+function logAlarmEvent(type, detail = "") {
+  try {
+    const entries = readAlarmTechLog();
+    entries.push({at: Date.now(), type: String(type || "event"), detail: String(detail || "").slice(0, 200)});
+    const trimmed = entries.length > ALARM_TECH_LOG_LIMIT ? entries.slice(-ALARM_TECH_LOG_LIMIT) : entries;
+    localStorage.setItem(ALARM_TECH_LOG_STORE, JSON.stringify(trimmed));
+  } catch { /* depo doluysa sessiz geç */ }
+}
 const SNOOZE_MINUTES = 5;
 // Bildirim üzerindeki hızlı eylemler (yalnız APK/Android): Aldım · Ertele
 const DOSE_ACTION_TYPE = "DOSE_ACTIONS";

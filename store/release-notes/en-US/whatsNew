@@ -1,4 +1,4 @@
-• Notification privacy is now enabled by default (hides medicine name and dose; toggleable in Settings)
-• Hardened Android alarm action queue (synchronized access, 500-item cap, synchronous commit)
-• Updated privacy policy (removed unused IndexedDB mentions, version 2026.12.25.56+)
-• Updated and expanded reminder tests for the new per-alarm dose field
+• Android alarm schedule records are now committed synchronously to disk
+• Added an explicit user warning when saving a PIN without Web Crypto support
+• Added a technical alarm event log helper (ilac-takip-alarm-tech-log-v1)
+• Updated README with external CDN dependencies (PDF.js/XLSX) and offline notes
