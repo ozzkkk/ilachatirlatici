@@ -36,6 +36,7 @@ function capacitorStub(calls, { permission = "granted" } = {}) {
   let app = createApp({
     when: [2026, 12, 24, 12, 0],
     records: [medicine({ stock: 30, dailyUse: 2, stockUpdatedAt: "2026-12-24" })],
+    storage: { "ilac-takip-settings-v1": JSON.stringify({ notificationPrivacy: false }) },
     stub: capacitorStub(calls)
   });
   await tick();
