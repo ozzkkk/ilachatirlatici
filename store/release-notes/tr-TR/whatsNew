@@ -1,5 +1,5 @@
-• Uygulama kilidi güçlendirildi: PIN artık PBKDF2 (100.000 tur, rastgele tuz) ile saklanır; eski kayıtlar otomatik yükseltilir
-• 3. yanlış PIN denemesinden sonra artan bekleme: 30 sn'den başlar, 5 dakikaya kadar çıkar
-• Yedekten geri yükleme atomik: yazma hatasında önceki veriler geri alınır, yarım yükleme olmaz
-• Otomatik yedekler sabitlenebilir; sabitlenen kopya otomatik temizlemeden etkilenmez
-• Yedek geçmişi ekranında son yedek ve "yalnızca bu cihazda" uyarısı görünür
+• Ayarlarda alarm tanılama tamamlandı: son senkronizasyon saati ve son senkron hatası da görünüyor
+• "Mevcut Doz Bitiş Tarihi" artık "Stok Bitişi (tahmini)" — reçete bitişiyle karışmaz
+• PDF/Excel okuyucu yüklenmezse çözüm adımı ve CSV alternatifi gösterilir
+• Saat dilimi değişikliği algılanır, alarmlar yeni saate göre yeniden planlanır
+• Senkron kaydındaki TypeError düzeltildi; README'ye 12 senaryolu cihaz test listesi eklendi

@@ -171,6 +171,7 @@ girişindeki gizlilik URL'sinin herkese açık ve erişilebilir olmasını zorun
   - **Bilinen sınırlar:** Ayarlardan **durdurulan (force-stop)** uygulamanın alarmları silinir (uygulamayı bir kez açmak gerekir); Xiaomi/Huawei/Samsung gibi üreticiler “otomatik başlatma” iznini ayrıca isteyebilir.
 - **Kilit ekranı (Tur 38):** alarm penceresi kilit ekranının **üzerinde** açılır (`setShowWhenLocked` + `setTurnScreenOn`, ayrıca eski API bayrakları). Önceden `requestDismissKeyguard()` çağrılıyordu; güvenli kilitte bu çağrı kilidi açmıyor, PIN/desen ekranını açıp alarmı **gizliyordu** (ses vardı, pencere yoktu). Artık kilit ekranı hiç kaldırılmaya çalışılmaz; pencere `@style/AppTheme.Alarm` (opak, koyu) temasıyla çizilir, uygulama öne gelince bayraklar `onResume` ile tazelenir. Android 14+ “tam ekran bildirim” izni kapalıysa yalnız ses + bildirim gelir; Ayarlar → **Alarm izinleri** kartı bunu kırmızı gösterir ve tek dokunuşla izin ekranını açar.
 - **APK güncellemesi (Tur 38):** tüm APK'lar depodaki **sabit** `android/app/ilactakip-debug.p12` (PKCS12, alias `ilactakip`) anahtarıyla imzalanır. Önceden GitHub runner'ı her derlemede rastgele debug anahtarı üretiyordu; imza değiştiği için yeni APK eskisinin üzerine kurulamıyor, uygulamayı kaldırmak gerekiyordu. `versionCode` `version.json`'dan türetildiği için her sürümde artar; iş akışı anahtar yoksa derlemeyi durdurur ve imza parmak izini günlüğe yazar. (Yalnız 2026.12.25.41 ve öncesi rastgele imzalıydı: bir kez kaldırıp kurmak yeterli.)
+- **Test/yayın güvenilirliği (Tur 44, inceleme raporu):** tanılama tamamlandı (son senkronizasyon + son senkron hatası kartta; senkron kaydındaki `alarms[0].at.getTime()` TypeError düzeltildi — exact durumu artık güncelleniyordu); tarih etiketi “Stok Bitişi (tahmini)”; PDF/Excel hata mesajlarına çözüm adımı; saat dilimi değişimi algılanır ve yeniden planlanır; README'ye 12 senaryolu **Cihaz test kontrol listesi** eklendi. Test: `test/release-readiness.test.cjs`.
 - **Veri güvenliği ve yedekleme (Tur 43, inceleme raporu):** PIN artık **PBKDF2-SHA256** (100.000 tur, rastgele 16 B tuz, 256 bit) ile saklanır; eski özet kayıtları ilk başarılı girişte otomatik yükseltilir (Web Crypto yoksa eski yol korunur). 3. yanlış denemeden sonra **artan bekleme** (30 sn → 5 dk üst sınır) — sayaçlar ayarlarda kalıcıdır ve yedek tercihlerine girmez. **Geri yükleme atomiktir**: hedef değerler önce hazırlanır, yazma hatasında eski veriler geri yazılır. Otomatik yedek kopyaları **sabitlenebilir** (budamadan muaf); Yedek geçmişi ekranında **son yedek** (tarih · boyut · içerik · biçim sürümü), yedeği olmayana yönlendirme ve “yalnızca bu cihazda saklanır” uyarısı görünür. Gizlilik sayfasında PIN’in verileri şifrelemediği açıkça yazar. Test: `test/data-security.test.cjs`.
 - **Alarm güvenilirliği (Tur 42, inceleme raporu):** erteleme yalnız tek noktadan kaydedilir (10/15 dk korunur, sayaç bir artar); 48 alarm sınırı yerine en yakın **200** alarm öncelikli kurulur ve pencere her senkronda devredilir; kuyruk (12) taşınca taşan alarm "Kaçırıldı" işaretlenir; `rescheduleAll` depoyu başta boşaltmaz, başarısız kayıt korunur; izin kartında planlanan alarm sayısı + sıradaki alarm görünür. Test: `test/alarm-reliability.test.cjs`.
 - **Hatırlatıcı ⋮ menüsü + takvimden gün seçimi (Tur 41):** hatırlatıcı satırlarındaki ⌄ oku ve işlem düğmeleri tek **⋮** menüye taşındı (Kapat/Aç · Düzenle · Sil); satıra dokunmak bilgi bloğunu (Sıradaki · Günlük doz · Ertelendi) açar, ertelenen dozda "Kullandım" yerinde durur. Kullanım geçmişi takvimi düğmelere dönüştü: bir gün seçilince **o günün kayıtları** panelde listelenir (planlı + kayıtlı, elle eklenenler dahil), tekrar dokunma veya "Kapat" temizler. Kayıt sınırı ipucu: **400 doz kaydı**, "Son kayıtlar" son 60 kayıt, takvim son 5 hafta.
@@ -185,3 +186,23 @@ girişindeki gizlilik URL'sinin herkese açık ve erişilebilir olmasını zorun
 - İçe aktarılan kayıtlar kaydedilmeden önce kullanıcı tarafından doğrulanmalıdır. Eksik alanlar otomatik tamamlanmaz.
 - Stok bitiş tarihi, girilen mevcut miktar ve günlük kullanım üzerinden yapılan tahmindir; tıbbi doz önerisi değildir.
 - Stok düşümü günde bir kez, ilacın düşüm saatinde (hatırlatıcı saati veya Ayarlar’daki saat) uygulanır; uygulama o saatte kapalıysa bir sonraki açılışta hesaplanır ve aradaki tam günler tek seferde düşülür.
+
+## Cihaz test kontrol listesi
+
+Otomatik testler (jsdom) gerçek Android cihaz davranışını kapsamaz. Her test APK sürümünden sonra aşağıdaki senaryoları kendi telefonunuzda deneyin (inceleme raporu 5.2):
+
+1. Uygulama **açıkken** alarm.
+2. Uygulama **arka planda** alarm.
+3. Telefon **kilitliyken** alarm (pencere kilit ekranının üzerinde açılmalı).
+4. Uygulama **kapatıldıktan sonra** alarm.
+5. Telefon **yeniden başlatıldıktan** sonra alarm (Ayarlar → Alarm izinleri kartında "Planlanan alarm" sayısı düşmez).
+6. **5 dakika erteleme** (sayaç +1, ses 5 dk sonra yeniden başlar).
+7. **10 dakika erteleme** (kayda 10 dk yazılır — 5 dk'ya düşmez).
+8. **15 dakika erteleme** (4 ertelemeye kadar; 5. erteleme yalnız bildirim).
+9. **Aynı anda birden fazla alarm** (kuyruk; dolarsa taşan "Kaçırıldı" işaretlenir).
+10. **Tam ekran/pencere izni kapalıyken** davranış (yalnız ses + bildirim; kart kırmızı uyarır).
+11. **Pil tasarrufu açıkken** davranış (alarm gecikebilir; kart "Pil kısıtlaması yok" satırını gösterir).
+12. **Saat dilimi değişikliğinden** sonra (mesaj çıkar, alarmlar yeni saate göre yeniden planlanır; test: bölgeyi değiştirip uygulamayı açın).
+
+Sorun görürseniz Ayarlar → "Uygulama kapalıyken çalması için" kartındaki satırları (planlanan alarm sayısı, sıradaki alarm, son senkronizasyon, son senkron hatası) raporla birlikte iletin.
+

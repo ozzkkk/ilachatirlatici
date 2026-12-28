@@ -387,7 +387,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.47";
+const APP_BUILD = "2026.12.25.48";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -2007,6 +2007,23 @@ function fullScreenAlarmPlugin() {
   return plugin && typeof plugin.schedule === "function" ? plugin : null;
 }
 let fullAlarmSyncAt = 0, fullAlarmSyncRunning = false;
+// Tur 44 (#92): tanılamanın kalan satırları — son senkronizasyon ve son senkron hatası
+// (rapor bulgusu 9.2: "Son alarm senkronizasyonu · Son senkronizasyon hatası").
+let lastAlarmSyncError = "";
+function renderAlarmSyncInfo() {
+  const node = $("alarmPermSync");
+  if (!node) return;
+  const parts = [];
+  if (fullAlarmSyncAt) {
+    const when = new Date(fullAlarmSyncAt);
+    parts.push("Son alarm senkronizasyonu: " + fmt(when) + " " + timeLabel(when));
+  } else {
+    parts.push("Henüz alarm senkronizasyonu yapılmadı (uygulama açıldığında otomatik yapılır).");
+  }
+  if (lastAlarmSyncError) parts.push("Son senkron hatası: " + lastAlarmSyncError);
+  node.textContent = parts.join(" · ");
+  node.hidden = false;
+}
 // Tur 42 (#88): tanılama — izin kartında planlanan alarm sayısı ve sıradaki alarm görünür.
 function renderAlarmScheduleInfo(count, nextAt) {
   const node = $("alarmPermSchedule");
@@ -2042,16 +2059,22 @@ async function syncFullScreenAlarms(force = false) {
       doneLabel: item.reminder.kind === "appointment" ? "Tamam" : "Kullandım"
     }));
     try { await plugin.cancelAll(); } catch (error) { console.warn("Eski tam ekran alarmlar temizlenemedi:", error); }
-    if (!alarms.length) { fullAlarmSyncAt = Date.now(); renderAlarmScheduleInfo(0, 0); return 0; }
+    if (!alarms.length) { fullAlarmSyncAt = Date.now(); lastAlarmSyncError = ""; renderAlarmScheduleInfo(0, 0); renderAlarmSyncInfo(); return 0; }
     const result = await plugin.schedule({alarms});
     fullAlarmSyncAt = Date.now();
-    renderAlarmScheduleInfo(alarms.length, alarms[0].at.getTime());
+    lastAlarmSyncError = "";
+    // alarms[].at sayıdır (ms): getTime() yok — Tur 44'te yakalanan TypeError düzeltildi;
+    // aksi halde her başarılı senkron catch'e düşüyor, fullAlarmExact güncellenmiyordu.
+    renderAlarmScheduleInfo(alarms.length, alarms[0].at);
+    renderAlarmSyncInfo();
     // exact=false: "Alarmlar ve hatırlatıcılar" izni yok — alarm yaklaşık kuruldu.
     if (result && typeof result.exact === "boolean") fullAlarmExact = result.exact;
     if (fullAlarmExact === false) renderAlarmPermCard();
     return result && Number.isFinite(Number(result.count)) ? Number(result.count) : alarms.length;
   } catch (error) {
     console.warn("Tam ekran alarmlar planlanamadı:", error);
+    lastAlarmSyncError = String((error && error.message) || error || "bilinmeyen hata");
+    renderAlarmSyncInfo();
     return 0;
   } finally {
     fullAlarmSyncRunning = false;
@@ -2421,7 +2444,7 @@ function renderMedicineDetail(id) {
     ["Kalan süre", days === null ? "—" : (days > 0 ? days + " gün" : "stok bitti")],
     ["Reçete tarihi", esc(medicine.prescriptionDate || "—")],
     ["Doz bitiş tarihi", esc(medicine.prescribedEndDate || "—")],
-    ["Mevcut doz bitişi", fmt(actualEnd(medicine))]
+    ["Stok bitişi (tahmini)", fmt(actualEnd(medicine))]
   ];
   const linked = reminders
     .filter(item => item.medicineId === medicine.id)
@@ -2585,7 +2608,7 @@ function render() {
     const ringDays = rowStatus ? rowStatus.days : null;
     const ringPct = ringDays === null ? 0 : Math.max(6, Math.min(100, Math.round(Math.abs(ringDays) / 30 * 100)));
     row.innerHTML = '<div class="row-head"><label class="medicine-select"><input type="checkbox" class="medicine-check" '+(selectedIds.has(m.id)?'checked':'')+' aria-label="'+esc(m.name)+' seç"></label><div style="min-width:0;flex:1"><div class="medicine-title-line"><button type="button" class="medicine-title" aria-label="'+esc(m.name)+' ayrıntıları">'+esc(m.name)+'</button>'+(medicineStatus(m)?'<span class="medicine-badge '+medicineStatus(m).tone+'">'+esc(medicineStatus(m).label)+'</span>':'')
-      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'günlük')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Mevcut Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="kebab" aria-haspopup="true" aria-expanded="false" aria-label="İlaç işlemleri">⋮</button></div>'
+      +(rowStatus?'<span class="days-ring" data-tone="'+rowStatus.tone+'" style="--pct:'+ringPct+'" aria-hidden="true"><span class="days-ring-inner"><b>'+(ringDays<0?'!':ringDays)+'</b><small>'+(ringDays<0?'geçti':'günlük')+'</small></span></span>':'')+'</div><div class="stock-meter" aria-hidden="true"><span style="width:'+meterWidth+'%"></span></div><div class="medicine-metas"><div class="medicine-meta"><span class="medicine-meta-label">Reçete Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescriptionDate||"—")+'</span></div><div class="medicine-meta end"><span class="medicine-meta-label">Doz Bitiş Tarihi</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.prescribedEndDate||"—")+'</span></div><div class="medicine-meta actual"><span class="medicine-meta-label">Stok Bitişi (tahmini)</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+fmt(actual)+'</span></div><div class="medicine-meta stock-line"><span class="medicine-meta-label">Mevcut İlaç Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.stock??0)+'</span></div><div class="medicine-meta use-line"><span class="medicine-meta-label">Günlük Kullanım Miktarı</span><span class="meta-sep">　</span><span class="medicine-meta-value">'+esc(m.dailyUse??0)+'</span></div></div></div><button type="button" class="kebab" aria-haspopup="true" aria-expanded="false" aria-label="İlaç işlemleri">⋮</button></div>'
       +'<div class="medicine-menu hidden" role="menu" aria-label="İlaç işlemleri">'
       +'<button type="button" class="menu-item menu-detail">Ayrıntılar</button>'
       +'<button type="button" class="menu-item menu-edit">Düzenle</button>'
@@ -3194,7 +3217,7 @@ function pdfLinesToMedicines(lines) {
   return found;
 }
 async function recognizePdf(file) {
-  if (!window.pdfjsLib) { $("status").textContent = "PDF okuyucu yüklenemedi. İnternet bağlantısını kontrol edin."; return; }
+  if (!window.pdfjsLib) { $("status").textContent = "PDF okuyucu yüklenemedi. İnternet bağlantısını kontrol edin; uygulamayı internetle bir kez açtığınızda kütüphane önbelleğe alınır ve çevrimdışı da çalışır."; return; }
   let pdf;
   pending = [];
   $("review").classList.add("hidden");
@@ -3228,7 +3251,7 @@ function spreadsheetCellDate(value) {
   return String(value??"").trim();
 }
 async function importSpreadsheet(file) {
-  if(!window.XLSX){$("status").textContent="Excel okuyucu yüklenemedi. İnternet bağlantısını kontrol edin.";return;}
+  if(!window.XLSX){$("status").textContent="Excel okuyucu yüklenemedi. İnternet bağlantısını kontrol edin; uygulamayı internetle bir kez açtığınızda kütüphane önbelleğe alınır. Alternatif: CSV dosyası.";return;}
   pending=[];$("review").classList.add("hidden");$("status").textContent="Excel tablosu okunuyor…";
   try{
     const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}),sheet=workbook.Sheets[workbook.SheetNames[0]];
