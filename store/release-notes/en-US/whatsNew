@@ -1,3 +1,4 @@
-• Reminders now support a per-alarm dose/amount field
-• Notifications and full-screen alarms show the reminder dose instead of the daily total
-• Refreshed the Android full-screen alarm screen with a rounded card and buttons
+• Notification privacy is now enabled by default (hides medicine name and dose; toggleable in Settings)
+• Hardened Android alarm action queue (synchronized access, 500-item cap, synchronous commit)
+• Updated privacy policy (removed unused IndexedDB mentions, version 2026.12.25.56+)
+• Updated and expanded reminder tests for the new per-alarm dose field

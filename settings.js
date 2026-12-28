@@ -9,7 +9,7 @@
 const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
-const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, notificationPrivacy:false, textScale:0.9, theme:"system",
+const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, notificationPrivacy:true, textScale:0.9, theme:"system",
   lockEnabled:false, lockPin:"", lockMinutes:5, lockFails:0, lockUntil:0, weeklySummary:true, bioId:"", listView:"card",
   // Stok düşümü: "dose" → ilacın ilk hatırlatıcı saati (yoksa stockTime), "fixed" → yalnızca stockTime.
   stockTimeMode:"dose", stockTime:"09:00"};
