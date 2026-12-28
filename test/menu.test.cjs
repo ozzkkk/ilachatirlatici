@@ -29,7 +29,7 @@ const headerIds = [...doc.querySelector(".topbar").children].map(node => node.id
 // Tur 26: düğmeler sola, logo + uygulama adı sağa yaslandı (Tur 22'nin tersi).
 check("üst çubukta düğmeler · ad · denge · saat", headerIds, ["topbar-actions", "brand", "topbar-spacer", "topbarClock"]);
 check("arama satırı sırası", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
-  ["search-wrap", "sort-control"]);
+  ["search-wrap", "filter-control", "sort-control"]);
 check("arama satırında filtre çipi kalmadı", $("searchRow").querySelectorAll(".filter-chip").length, 0);
 check("arama satırı başında arama", [...$("searchRow").children].indexOf($("searchInput").closest("label")), 0);
 check("uygulama adı ortada", [doc.querySelector(".topbar").children[1].classList.contains("brand"),
@@ -260,7 +260,7 @@ check("çubuk sırası: tik · seçim işlemleri", [...sortBar.children].map(nod
   ["select-all-wrap", "selection-bar hidden"]);
 check("tümünü seç en solda", sortBar.firstElementChild.classList.contains("select-all-wrap"), true);
 check("seçim işlemleri tikin sağında", [...sortBar.children].indexOf($("selectionBar")), 1);
-check("arama satırında arama esner, sıralama sabit", /\.search-row \.search-wrap\{[^}]*flex:1 1 140px/.test(rowCss) && /\.search-row \.sort-control\{[^}]*margin:0;/.test(rowCss), true);
+check("arama satırında arama esner, sıralama ve filtre sabit", /\.search-row \.search-wrap\{[^}]*flex:1 1 140px/.test(rowCss) && /\.search-row \.sort-control,\.search-row \.filter-control\{[^}]*margin:0;/.test(rowCss), true);
 check("arama satırı kaydırınca taşmaz", /\.search-row\{[^}]*flex-wrap:wrap/.test(rowCss), true);
 check("arama satırı menü düğmesiyle hizalı", /\.search-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);

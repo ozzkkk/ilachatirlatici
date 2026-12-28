@@ -1,5 +1,4 @@
-• Ayarlarda alarm tanılama tamamlandı: son senkronizasyon saati ve son senkron hatası da görünüyor
-• "Mevcut Doz Bitiş Tarihi" artık "Stok Bitişi (tahmini)" — reçete bitişiyle karışmaz
-• PDF/Excel okuyucu yüklenmezse çözüm adımı ve CSV alternatifi gösterilir
-• Saat dilimi değişikliği algılanır, alarmlar yeni saate göre yeniden planlanır
-• Senkron kaydındaki TypeError düzeltildi; README'ye 12 senaryolu cihaz test listesi eklendi
+• Excel/PDF onay ekranında özet satırı: kaç kayıt okundu, kaçı kaydedilecek, kaçı tekrar
+• Tekrar ve eksik satırlar da listelenir; düzenlediğinizde özet canlı güncellenir
+• Liste başlığına stok filtresi: Stoku biten · Azalan stok · Yakında biten (7 gün)
+• Filtre tercihi cihazda saklanır, arama ve sayfalama ile birlikte çalışır

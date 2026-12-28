@@ -106,8 +106,10 @@ const appJs = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
     [/statusFilter/.test(appJs), /matchesStatusFilter/.test(appJs), /ilac-takip-filter-v1/.test(appJs)],
     [false, false, false]);
   check("filtre CSS kuralları kaldırıldı", [/\.filter-chip/.test(css), /\.chips-row/.test(css)], [false, false]);
-  check("arama satırı yalnızca arama + sıralama", [...doc.getElementById("searchRow").children]
-    .map(node => node.className.split(" ")[0]), ["search-wrap", "sort-control"]);
+  // Tur 45 (#94): rapor 9.3 ile STOK filtresi eklendi (ayrı seçmelik, ayrı depo anahtarı);
+  // Tur 26'da kaldırılan DURUM filtresi (çipler, statusFilter) hâlâ yok.
+  check("arama satırı: arama + stok filtresi + sıralama", [...doc.getElementById("searchRow").children]
+    .map(node => node.className.split(" ")[0]), ["search-wrap", "filter-control", "sort-control"]);
   check("filtre yokken tüm satırlar listelenir", rowNames(doc), ["Yakın İlaç", "Parol 500 mg", "Eski İlaç"]);
   // Arama hâlâ daraltır; filtre kalktıktan sonra boş sonuç metni sade kalır.
   $("searchInput").value = "zzz";

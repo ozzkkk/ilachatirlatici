@@ -54,10 +54,10 @@ button:disabled{opacity:.48;cursor:not-allowed}
 
 
 /* Compact date sorting control */
-.sort-control{display:flex;align-items:center;gap:6px;color:#555;font-size:13px;font-weight:600;white-space:nowrap}
-.sort-control select{max-width:190px;min-width:0;padding:9px 28px 9px 10px;border:1px solid #d5d7da;border-radius:8px;background:#fff;color:#333;font-size:14px;font-weight:500}
+.sort-control,.filter-control{display:flex;align-items:center;gap:6px;color:#555;font-size:13px;font-weight:600;white-space:nowrap}
+.sort-control select,.filter-control select{max-width:190px;min-width:0;padding:9px 28px 9px 10px;border:1px solid #d5d7da;border-radius:8px;background:#fff;color:#333;font-size:14px;font-weight:500}
 .select-all-wrap{width:22px;height:24px;justify-content:center}
-@media(max-width:560px){.sort-control{margin-left:0}.sort-control select{max-width:175px;padding:8px 22px 8px 8px;font-size:13px}}
+@media(max-width:560px){.sort-control,.filter-control{margin-left:0}.sort-control select,.filter-control select{max-width:165px;padding:8px 22px 8px 8px;font-size:13px}}
 
 
 /* Put date sorting in the open space beside the medicine-list heading. */
@@ -75,6 +75,8 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .menu-separator{height:1px;margin:5px 7px;background:#e4e6e8;flex:0 0 auto}
 
 /* Yerel yedek geçmişi */
+/* Tur 45 (#94): içe aktarma önizleme özeti */
+.import-summary{font-weight:600;color:#3d444b;border-top:1px dashed #d7dde3;padding-top:8px}
 /* Tur 43 (#90): son yedek bilgisi ve cihaz uyarısı */
 .backup-status{margin:4px 0 10px;padding:10px 12px;border:1px solid #d7dde3;border-radius:12px;background:#f5f8f7}
 .backup-status .backup-status-line{margin:0 0 6px;font-weight:600;color:#3d444b}
@@ -320,7 +322,7 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   flex-wrap:wrap;position:static;border-bottom:1px solid #e6e9ec}
 .search-row .search-wrap{flex:1 1 140px;margin:0;min-width:0}
 .search-row .search-wrap input{width:100%;padding:8px 11px;font-size:calc(13.5px * var(--text-scale))}
-.search-row .sort-control{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
+.search-row .sort-control,.search-row .filter-control{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
 .search-row .sort-control select{max-width:min(190px,46vw);padding:8px 24px 8px 9px;font-size:calc(13px * var(--text-scale))}
 :root[data-theme="dark"] .search-row{background:#12161a;border-bottom-color:#2c333b}
 .search-wrap{display:flex;align-items:center;margin:0 0 0 auto}
