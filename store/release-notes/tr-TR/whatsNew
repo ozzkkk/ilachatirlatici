@@ -1,4 +1,2 @@
-• Android alarm planlama kayıtları diske eşzamanlı yazılıyor (commit)
-• Web Crypto yoksa PIN kaydederken kullanıcıya açık uyarı gösteriliyor
-• Teknik alarm olay günlüğü altyapısı eklendi (ilac-takip-alarm-tech-log-v1)
-• README harici bağımlılıklar (PDF.js/XLSX) ve çevrimdışı kullanım bilgisiyle güncellendi
+• Uygulama açılışındaki siyah ekran ve beyaz kare (Android 12+/OneUI açılış teması) düzeltildi
+• Açılış ekranı artık doğrudan uygulama yeşili (#176b52) ve simgeyle açılıyor
