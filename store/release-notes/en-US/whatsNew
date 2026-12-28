@@ -1,2 +1,2 @@
-• Fixed the black screen flash between splash screen and WebView
-• Matched activity_main.xml and MainActivity WebView background color to splash green (#176b52)
+• Fixed the root cause of the white topbar flash on launch in dark mode (FOUC)
+• Applied data-theme synchronously in <head> before stylesheet paint
