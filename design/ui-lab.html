@@ -617,6 +617,51 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#4b5563">S</span><h2>Veri güvenliği ve yedekleme (inceleme raporu)</h2>
+      <small>uygulandı (2026.12.25.47) · rapor bulguları 3.1, 4.1–4.3, 9.6, 3.3</small></div>
+    <p class="note"><b>Kapsam:</b> inceleme raporunun Aşama 2 maddeleri: PIN algoritması, deneme sınırı, atomik geri yükleme, yedek sabitleme, son yedek göstergesi ve cihaz uyarısı.</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>3.1 · PIN zayıf özet</b><br><span style="color:#c99a95">İki turlu özel özet; deneme sınırı yok</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> PBKDF2-SHA256 (100.000 tur, rastgele 16 B tuz, 256 bit). Eski kayıt başarıda otomatik yükseltilir. 3. yanlış denemeden sonra artan bekleme: 30 sn → 5 dk
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>4.1 · Geri yükleme atomik değil</b><br><span style="color:#c99a95">Ara yazma hatasında yarım yükleme</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> tüm hedefler önce hazırlanır; hata olursa eski değerler geri yazılır ve “önceki veriler geri alındı” denir
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>4.2 · Yedek sabitleme yok</b><br><span style="color:#c99a95">Son 10 kopya; eski önemli yedek siliniyordu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> her otomatik kopyada “Sabitle” düğmesi — sabitlenen kopya budamadan ve kota yeniden denemelerinden muaf
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>4.3 / 9.6 · Yedek doğrulaması</b><br><span style="color:#c99a95">Yedeğin geri yüklenebileceğine dair güvence yoktu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> “Son yedek: tarih · boyut · içerik sayıları · biçim sürümü” Yedek geçmişi ekranında; yedeği olmayana “Henüz yedek oluşturmadınız…” denir
+        </div>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">3.3 · Cihaz uyarısı:</b> “İlaç kayıtlarınız yalnızca bu cihazda saklanır; Android otomatik yedeğine dahil değildir…”
+        — Yedek geçmişi ekranında ve gizlilik sayfasında. Gizlilik sayfasına PIN/şifreleme sınırı açıklaması eklendi.
+      </div>
+    </div>
+    <p class="note">Test: <code>test/data-security.test.cjs</code> (41 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>

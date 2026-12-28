@@ -59,7 +59,13 @@
     </ul>
     <p>Bu veriler tarayıcı/uygulama deposunda (localStorage, IndexedDB) tutulur. Uygulamayı kaldırdığınızda veya
       tarayıcı verilerini temizlediğinizde silinir. Yedek dosyaları yalnızca sizin başlattığınız indirme ile
-      oluşur ve seçtiğiniz yere kaydedilir.</p>
+      oluşur ve seçtiğiniz yere kaydedilir. İlaç kayıtlarınız yalnızca bu cihazda saklanır; Android'in otomatik
+      yedeğine dahil değildir (<code>allowBackup=false</code>). Telefon değiştirmeden veya uygulamayı kaldırmadan
+      önce "Yedek indir" ile kalıcı kopya almanız önerilir.</p>
+    <p><strong>Uygulama kilidi (PIN) hakkında:</strong> PIN, cihazda düz metin olarak tutulmaz; Web Crypto PBKDF2
+      (SHA-256, 100.000 tur, rastgele tuz) ile türetilen bir özet saklanır. Çok sayıda yanlış denemeden sonra
+      artan bir bekleme uygulanır. Ancak PIN <strong>yalnızca uygulama ekranını kilitler; verileri şifrelemez</strong>.
+      Cihazınıza fiziksel erişimi olan bir kişi depoya erişebilir; cihazınızın ekran kilidini de kullanın.</p>
   </section>
 
   <section>
