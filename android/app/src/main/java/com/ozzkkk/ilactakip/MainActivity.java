@@ -3,6 +3,7 @@ package com.ozzkkk.ilactakip;
 import android.os.Bundle;
 import android.webkit.WebView;
 
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -18,6 +19,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // AndroidX açılış ekranını super.onCreate öncesinde kur; geçiş temasını uygula.
+        SplashScreen.installSplashScreen(this);
         // Tam ekran alarm köprüsü (kilit ekranında çalan ilaç/randevu alarmı).
         registerPlugin(AlarmPlugin.class);
         // Yedek/rapor dosyalarını İndirilenler'e yazan ve paylaşan köprü (Tur 30).
