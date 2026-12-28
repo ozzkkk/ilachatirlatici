@@ -49,11 +49,15 @@ function normalizeReminder(value) {
   const minute = timeMatch ? Math.min(59, Math.max(0, Number(timeMatch[2]))) : 0;
   const weekday = Math.min(7, Math.max(1, Math.round(Number(raw.weekday) || 1)));
   const dayOfMonth = Math.min(31, Math.max(1, Math.round(Number(raw.dayOfMonth) || 1)));
+  const rawDose = Number(String(raw.dose === undefined || raw.dose === null ? "" : raw.dose).replace(",", "."));
+  const dose = kind === "medicine" && Number.isFinite(rawDose) && rawDose > 0
+    ? Math.min(100, Math.round(rawDose * 100) / 100) : 0;
   return {
     id: String(raw.id || uid()),
     kind,
     title: String(raw.title || "").trim(),
     medicineId: raw.medicineId ? String(raw.medicineId) : "",
+    dose,
     repeat,
     time: pad2(hour) + ":" + pad2(minute),
     weekday,
