@@ -94,19 +94,42 @@ class AlarmActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(32), dp(24), dp(32))
-            setBackgroundColor(Color.parseColor("#12161a"))
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+            setBackgroundColor(Color.parseColor("#0d1217"))
         }
-        root.addView(text("⏰", 46f, Color.parseColor("#ffcc66"), bold = false))
-        root.addView(text(titleText, 24f, Color.WHITE, bold = true))
-        root.addView(text(bodyText, 18f, Color.parseColor("#e6f4ee"), bold = true))
-        root.addView(
-            text(
-                if (snoozeCount > 0) "Erteleme: " + minOf(snoozeCount, SNOOZE_LIMIT) + "/" + SNOOZE_LIMIT else "",
-                14f, Color.parseColor("#9fb0bb"), bold = false
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(28), dp(24), dp(24))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
-        )
-        root.addView(button(doneLabel, Color.parseColor("#176b52"), Color.WHITE) { dismiss("taken") })
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(28).toFloat()
+                setColor(Color.parseColor("#182028"))
+                setStroke(dp(1), Color.parseColor("#27323d"))
+            }
+        }
+        val iconBadge = TextView(this).apply {
+            text = "⏰"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).also { it.setMargins(0, 0, 0, dp(12)) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#24303c"))
+            }
+        }
+        card.addView(iconBadge)
+        card.addView(text(titleText, 24f, Color.WHITE, bold = true))
+        card.addView(text(bodyText, 17f, Color.parseColor("#e6f4ee"), bold = true))
+        val snoozeInfo = if (snoozeCount > 0) "Erteleme: " + minOf(snoozeCount, SNOOZE_LIMIT) + "/" + SNOOZE_LIMIT else ""
+        if (snoozeInfo.isNotEmpty()) {
+            card.addView(text(snoozeInfo, 13f, Color.parseColor("#9fb0bb"), bold = false))
+        }
+        card.addView(button(doneLabel, Color.parseColor("#176b52"), Color.WHITE, radiusDp = 18, topMarginDp = 18) { dismiss("taken") })
         // Tur 32: tek "5 dk" yerine üç erteleme seçeneği (5 / 10 / 15 dk).
         if (snoozeCount < SNOOZE_LIMIT) {
             val row = LinearLayout(this).apply {
@@ -118,20 +141,21 @@ class AlarmActivity : AppCompatActivity() {
                 ).also { it.setMargins(0, dp(10), 0, 0) }
             }
             for (minutes in SNOOZE_CHOICES) {
-                val choice = button(minutes.toString() + " dk", Color.parseColor("#243040"), Color.WHITE) {
+                val choice = button(minutes.toString() + " dk", Color.parseColor("#243040"), Color.WHITE, radiusDp = 14, topMarginDp = 0) {
                     snooze(minutes)
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f).also { it.setMargins(dp(3), 0, dp(3), 0) }
+                    layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).also { it.setMargins(dp(4), 0, dp(4), 0) }
                 }
                 row.addView(choice)
             }
-            root.addView(row)
+            card.addView(row)
         } else {
-            root.addView(
-                text("Erteleme hakkı doldu (en fazla " + SNOOZE_LIMIT + ")", 14f, Color.parseColor("#9fb0bb"), bold = false)
+            card.addView(
+                text("Erteleme hakkı doldu (en fazla " + SNOOZE_LIMIT + ")", 13f, Color.parseColor("#9fb0bb"), bold = false)
             )
         }
-        root.addView(button("Kapat", Color.parseColor("#243040"), Color.parseColor("#d8e2e8")) { dismiss("skipped") })
+        card.addView(button("Kapat", Color.parseColor("#222c36"), Color.parseColor("#d8e2e8"), radiusDp = 18, topMarginDp = 10) { dismiss("skipped") })
+        root.addView(card)
         return root
     }
 
@@ -142,17 +166,31 @@ class AlarmActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
             gravity = Gravity.CENTER
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(5), 0, dp(5))
         }
     }
 
-    private fun button(label: String, background: Int, textColor: Int, onClick: () -> Unit): Button {
+    private fun button(
+        label: String,
+        background: Int,
+        textColor: Int,
+        radiusDp: Int = 18,
+        topMarginDp: Int = 10,
+        onClick: () -> Unit
+    ): Button {
         return Button(this).apply {
             text = label
             setTextColor(textColor)
-            backgroundTintList = ColorStateList.valueOf(background)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            stateListAnimator = null
+            backgroundTintList = null
+            this.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(radiusDp).toFloat()
+                setColor(background)
+            }
             val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54))
-            params.setMargins(0, dp(10), 0, 0)
+            params.setMargins(0, dp(topMarginDp), 0, 0)
             layoutParams = params
             isAllCaps = false
             setOnClickListener { onClick() }

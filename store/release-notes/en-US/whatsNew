@@ -1,4 +1,3 @@
-• Code cleanup round IV: PIN crypto/policy (lock.js) and reminder schema (reminders.js) extracted
-• Moved uid helper into common.js
-• Load order: common.js → settings.js → theme.js → lock.js → reminders.js → app.js
-• No behavior changed; the full test suite guards the new structure
+• Reminders now support a per-alarm dose/amount field
+• Notifications and full-screen alarms show the reminder dose instead of the daily total
+• Refreshed the Android full-screen alarm screen with a rounded card and buttons

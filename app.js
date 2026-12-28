@@ -250,7 +250,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.54";
+const APP_BUILD = "2026.12.25.55";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1216,9 +1216,18 @@ function doseText(medicine) {
   return pretty + " " + unit;
 }
 // Hatırlatıcının bağlı olduğu ilacın doz metni (randevu hatırlatıcısında boş).
+// Hatırlatıcıda özel bir doz girildiyse (ör. günde 2 kez alınan ilaçta alarm başına 1)
+// o değer kullanılır; yoksa ilacın günlük kullanım bilgisine düşülür.
 function reminderDoseText(reminder) {
   if (!reminder || reminder.kind !== "medicine" || !reminder.medicineId) return "";
-  return doseText(medicines.find(m => m.id === reminder.medicineId));
+  const medicine = medicines.find(m => m.id === reminder.medicineId);
+  const customDose = Number(reminder.dose);
+  if (Number.isFinite(customDose) && customDose > 0) {
+    const unit = medicine && DOSE_UNITS.includes(medicine.doseUnit) ? medicine.doseUnit : DEFAULT_DOSE_UNIT;
+    const pretty = Number.isInteger(customDose) ? String(customDose) : String(customDose).replace(".", ",");
+    return pretty + " " + unit;
+  }
+  return doseText(medicine);
 }
 // Gövde metnine eklenecek doz eki: " · 1 tablet" (doz yoksa boş dize).
 function reminderDoseSuffix(reminder) {
@@ -1517,6 +1526,7 @@ function openReminderForm(id = null) {
   form.elements.startDate.value = reminder.startDate;
   form.elements.endDate.value = reminder.endDate || "";
   form.elements.title.value = reminder.title || "";
+  if (form.elements.dose) form.elements.dose.value = reminder.dose > 0 ? String(reminder.dose) : "";
   form.elements.enabled.checked = reminder.enabled;
   const select = form.elements.medicineId;
   select.innerHTML = "";
@@ -1539,6 +1549,7 @@ function syncReminderFormFields() {
   const kind = form.elements.kind.value;
   const repeat = form.elements.repeat.value;
   $("reminderMedicineWrap").classList.toggle("hidden", kind !== "medicine");
+  if ($("reminderDoseWrap")) $("reminderDoseWrap").classList.toggle("hidden", kind !== "medicine");
   $("reminderTitleWrap").classList.toggle("hidden", kind !== "appointment");
   $("reminderWeekdayWrap").classList.toggle("hidden", repeat !== "weekly");
   $("reminderMonthWrap").classList.toggle("hidden", repeat !== "monthly");
@@ -1553,9 +1564,14 @@ function reminderFormSummaryText(form) {
   const shortDate = key => /^\d{4}-\d{2}-\d{2}$/.test(key || "")
     ? key.slice(8, 10) + "." + key.slice(5, 7) + "." + key.slice(0, 4) : "";
   const selected = medicines.find(m => m.id === form.elements.medicineId.value);
+  const rawDose = form.elements.dose ? Number(String(form.elements.dose.value || "").replace(",", ".")) : 0;
+  const doseLabel = kind === "medicine" && Number.isFinite(rawDose) && rawDose > 0
+    ? (Number.isInteger(rawDose) ? String(rawDose) : String(rawDose).replace(".", ",")) + " " +
+      (selected && DOSE_UNITS.includes(selected.doseUnit) ? selected.doseUnit : DEFAULT_DOSE_UNIT)
+    : "";
   const target = kind === "appointment"
     ? (form.elements.title.value.trim() || "Başlık ekleyin")
-    : (selected ? selected.name : "İlaç seçilmedi");
+    : (selected ? selected.name + (doseLabel ? " · " + doseLabel : "") : "İlaç seçilmedi");
   let when;
   if (repeat === "weekly") when = WEEKDAY_LABELS[Number(form.elements.weekday.value) - 1] + " günleri " + time;
   else if (repeat === "monthly") when = "Her ayın " + (form.elements.dayOfMonth.value || "1") + ". günü " + time;
@@ -1595,6 +1611,7 @@ function saveReminderFromForm(event) {
     kind,
     title: kind === "appointment" ? title : "",
     medicineId: kind === "medicine" ? medicineId : "",
+    dose: kind === "medicine" && form.elements.dose ? form.elements.dose.value : 0,
     repeat: form.elements.repeat.value,
     time: form.elements.time.value || "09:00",
     weekday: form.elements.weekday.value,

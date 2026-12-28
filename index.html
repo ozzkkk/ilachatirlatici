@@ -8,18 +8,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.54">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.55">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.54">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.55">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./common.js?v=2026.12.25.54" defer></script>
-  <script src="./settings.js?v=2026.12.25.54" defer></script>
-  <script src="./theme.js?v=2026.12.25.54" defer></script>
-  <script src="./lock.js?v=2026.12.25.54" defer></script>
-  <script src="./reminders.js?v=2026.12.25.54" defer></script>
-  <script src="./app.js?v=2026.12.25.54" defer></script>
+  <script src="./common.js?v=2026.12.25.55" defer></script>
+  <script src="./settings.js?v=2026.12.25.55" defer></script>
+  <script src="./theme.js?v=2026.12.25.55" defer></script>
+  <script src="./lock.js?v=2026.12.25.55" defer></script>
+  <script src="./reminders.js?v=2026.12.25.55" defer></script>
+  <script src="./app.js?v=2026.12.25.55" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -364,6 +364,7 @@
         <div class="rf-grid">
           <label class="rf-field">Tür<select name="kind"><option value="medicine">İlaç kullanımı</option><option value="appointment">Randevu</option></select></label>
           <label id="reminderMedicineWrap" class="rf-field">İlaç<select name="medicineId"></select></label>
+          <label id="reminderDoseWrap" class="rf-field">Doz / adet (bu alarmda)<input name="dose" type="number" min="0.25" max="100" step="any" inputmode="decimal" placeholder="Örn. 1"></label>
           <label id="reminderTitleWrap" class="rf-field hidden">Randevu başlığı<input name="title" maxlength="120" placeholder="Örn. Kardiyoloji kontrolü"></label>
         </div>
       </section>
