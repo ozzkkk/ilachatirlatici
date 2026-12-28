@@ -1,2 +1,2 @@
-• Fixed the root cause of the black screen and white square on launch (switched MainActivity directly to AppTheme.NoActionBar + native Android 12+ values-v31/styles.xml)
-• Smooth launch with brand green (#176b52) and centered icon
+• Fixed the black screen flash between splash screen and WebView
+• Matched activity_main.xml and MainActivity WebView background color to splash green (#176b52)

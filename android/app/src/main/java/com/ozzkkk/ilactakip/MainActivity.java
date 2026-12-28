@@ -23,6 +23,10 @@ public class MainActivity extends BridgeActivity {
         // Yedek/rapor dosyalarını İndirilenler'e yazan ve paylaşan köprü (Tur 30).
         registerPlugin(SaveFilePlugin.class);
         super.onCreate(savedInstanceState);
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView != null) {
+            webView.setBackgroundColor(android.graphics.Color.parseColor("#176b52"));
+        }
         trackSafeAreaInsets();
     }
 
