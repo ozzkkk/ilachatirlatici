@@ -1,4 +1,4 @@
-• Code cleanup round: the first module (common.js) was split out of app.js
-• Duplicate CSS rules across 42 selectors were consolidated; looks identical
+• Code cleanup round II: settings schema (settings.js) moved to its own module
+• Removed 9 unused CSS class selectors and leftover @media rules
+• Updated privacy policy version reference to 2026.12.25.52+
 • No behavior changed; the full test suite guards the new structure
-• Module splitting continues gradually in upcoming releases

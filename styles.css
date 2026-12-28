@@ -5,18 +5,14 @@
 button:focus:not(:focus-visible),a:focus:not(:focus-visible),input:focus:not(:focus-visible),
 select:focus:not(:focus-visible),textarea:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
 /* Sayfa yatayda kaymasın: taşan öğe varsa kırpılır, sağa/sola sürükleme sayfayı oynatmaz. */
-html{overflow-x:hidden}.topbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.add-menu-wrap{position:relative;z-index:30}.menu-caret{font-size:13px;margin-left:5px}.add-menu button:hover,.menu-upload:hover{background:#f1f3f5}.menu-upload input{display:none}.secondary,.primary,.upload{border:1px solid #d5d7da;border-radius:8px;padding:11px 14px;background:#eee;color:#222;font-size:15px;font-weight:600;cursor:pointer}.primary{background:#176b52;color:white;border-color:#176b52}.actions{display:none}.upload input{display:none}
+html{overflow-x:hidden}.topbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.add-menu-wrap{position:relative;z-index:30}.add-menu button:hover{background:#f1f3f5}.secondary,.primary,.upload{border:1px solid #d5d7da;border-radius:8px;padding:11px 14px;background:#eee;color:#222;font-size:15px;font-weight:600;cursor:pointer}.primary{background:#176b52;color:white;border-color:#176b52}.actions{display:none}.upload input{display:none}
 .status:empty{display:none}.medicine-meta.end{color:#858585}.medicine-meta.actual{color:#16845d}.kebab{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;color:#3c434b;flex-shrink:0}.medicine-menu,.reminder-menu{position:absolute;right:14px;top:44px;min-width:180px;background:#fff;border:1px solid #d7dde3;border-radius:14px;box-shadow:0 12px 30px #00000026;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:40}.medicine-menu button:hover,.reminder-menu button:hover{background:#eef3f0}.medicine-menu .danger,.reminder-menu .danger{background:none;border:0;color:#a32121;font-weight:600}.medicine-menu .danger:hover,.reminder-menu .danger:hover{background:#fdeeee}.review{margin:14px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px}.hidden{display:none!important}.review-head,.review-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}.review h2{font-size:19px;margin:4px 0 10px}.import-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-top:1px solid #eee;padding:12px 0}.import-row label,.medicineForm label,form label{font-size:13px;color:#555;display:block}.import-row label:first-child{grid-column:1/-1}.import-row input,form input{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222}.review-actions{justify-content:flex-end;margin-top:12px}.review-actions button{min-width:100px}dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:20px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}form label{margin:12px 0}@media(min-width:700px){body{max-width:900px;margin:0 auto;background:#f5f6f8;box-shadow:0 0 24px #0001;min-height:100vh}.medicine-title{font-size:23px}.medicine-meta{font-size:19px}}
 .danger{border:1px solid #d7a2a2;border-radius:8px;padding:11px 14px;background:#fff1f1;color:#a32121;font-size:15px;font-weight:600;cursor:pointer}.danger:hover{background:#ffe3e3}
-.toolbar{
-position:relative;z-index:20;display:flex;justify-content:flex-end;gap:12px;padding:8px 12px;background:#fff;margin-bottom:4px
-}
-.toolbar .secondary,.toolbar .danger{padding:9px 12px;font-size:14px}
 .select-all-wrap input,.medicine-select input{width:17px;height:17px;margin:0;accent-color:#176b52;cursor:pointer}
 .row-head{
 display:flex;justify-content:space-between;gap:12px;align-items:flex-start
 }
-@media(max-width:560px){.toolbar-actions{justify-content:flex-start}.toolbar .add-menu-wrap{margin-right:auto}.select-all-wrap{position:static;transform:none}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.section-title h1{margin-left:auto}.select-all-wrap span{max-width:68px}}
+@media(max-width:560px){.select-all-wrap{position:static;transform:none}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.section-title h1{margin-left:auto}.select-all-wrap span{max-width:68px}}
 
 .pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:14px 10px 20px;background:#fff;border-top:1px solid #e5e5e5}
 .pagination button{min-width:36px;min-height:36px;padding:0 10px;border:1px solid #d5d7da;border-radius:7px;background:#fff;color:#333;font-size:14px;font-weight:600;cursor:pointer}
@@ -75,20 +71,6 @@ font-size:23px;margin:4px 0 4px auto;white-space:nowrap
 .snapshot-row strong{display:block;font-size:14px;color:#222}
 .snapshot-row .hint{font-size:12px}
 .snapshot-row button{flex:0 0 auto;padding:8px 11px;font-size:13px}
-
-/* Toolbar: dört düğme de tek satırda kalsın (dar ekranlarda kısa etiketler kullanılır) */
-.toolbar-actions{
-display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;width:100%
-}
-.toolbar-actions>.add-menu-wrap{margin-right:0}
-.toolbar-actions>button,.toolbar-actions>.add-menu-wrap{flex:0 0 auto;min-width:0}
-.toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:9px 11px;font-size:13.5px;white-space:nowrap}
-@media(max-width:560px){
-  .toolbar{padding:7px 9px}
-  .toolbar-actions{justify-content:space-between;gap:5px}
-  .toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:8px 8px;font-size:12.5px}
-  .toolbar #archiveView{overflow:hidden;text-overflow:ellipsis}
-}
 .switch-row input{width:20px;height:20px;accent-color:#176b52;margin:0;flex:0 0 auto}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .settings-grid label{font-size:13px;color:#555}
@@ -109,13 +91,8 @@ display:flex;align-items:center;gap:10px;margin:12px 0;font-size:calc(15px * var
   .medicine-title{font-size:calc(17px * var(--text-scale))}
   .medicine-meta{font-size:calc(14px * var(--text-scale))}
 }
-.topbar-button{flex:0 0 auto;padding:7px 10px;font-size:calc(13px * var(--text-scale))}
-@media(max-width:360px){.topbar-button{font-size:calc(12px * var(--text-scale));padding:6px 8px}}
 .reminder-banner-text{flex:1 1 160px;min-width:0}
 .reminder-banner button{flex:0 0 auto;padding:6px 10px;font-size:calc(12px * var(--text-scale))}
-
-.medicine-full-name{grid-column:1/-1}
-.medicine-full-name strong{overflow-wrap:anywhere;word-break:break-word;user-select:text;-webkit-user-select:text;line-height:1.35}
 
 
 .reminder-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
@@ -135,17 +112,11 @@ display:flex;align-items:center;gap:10px;margin:12px 0;font-size:calc(15px * var
 .alarm-actions{justify-content:center;flex-wrap:wrap;margin-top:12px}
 .alarm-actions button{min-width:96px}
 .topbar>strong{flex:1 1 auto;min-width:0}
-.topbar-menu{position:relative;flex:0 1 auto;max-width:100%;padding:0;margin:0;background:none;justify-content:flex-end}
-.topbar-menu .toolbar-actions{width:auto;max-width:100%;justify-content:flex-end}
-.topbar .menu-caret{margin-left:4px}
 @media(max-width:560px){
   .topbar{padding:7px 9px;gap:6px}
-  .topbar-menu{flex:1 1 100%}
-  .topbar-menu .toolbar-actions{justify-content:space-between;gap:5px;width:100%}
   .topbar .secondary,.topbar .danger{padding:8px 9px;font-size:12.5px}
 }
 @media(max-width:380px){
-  .topbar-menu .toolbar-actions{flex-wrap:wrap}
   .topbar .secondary,.topbar .danger{padding:7px 7px;font-size:12px}
 }
 
@@ -409,13 +380,7 @@ display:flex;align-items:flex-start;padding-top:2px;cursor:pointer;align-self:fl
 
 /* Karanlık tema: sistem tercihi ya da Ayarlar → Tema = Koyu */
 :root[data-theme="dark"]{color-scheme:dark}
-:root[data-theme="dark"] body{background:#12161a;color:#e6e9ec}
-:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .toolbar,
-:root[data-theme="dark"] .medicine-list,:root[data-theme="dark"] .medicine-row,
-:root[data-theme="dark"] .pagination,:root[data-theme="dark"] .side-menu,
-:root[data-theme="dark"] .add-menu,:root[data-theme="dark"] dialog,
-:root[data-theme="dark"] .review,:root[data-theme="dark"] .sort-bar,
-:root[data-theme="dark"] .history-card{background:#1b2027;color:#e6e9ec}
+:root[data-theme="dark"] body{background:#12161a;color:#e6e9ec}:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .medicine-list,:root[data-theme="dark"] .medicine-row,:root[data-theme="dark"] .pagination,:root[data-theme="dark"] .side-menu,:root[data-theme="dark"] .add-menu,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .review,:root[data-theme="dark"] .sort-bar,:root[data-theme="dark"] .history-card{background:#1b2027;color:#e6e9ec}
 :root[data-theme="dark"] .medicine-row.swiping{background:#3a2326}
 :root[data-theme="dark"] .medicine-meta.end{color:#8d97a2}
 :root[data-theme="dark"] .medicine-meta.actual{color:#5fd0a4}
@@ -447,8 +412,7 @@ display:flex;align-items:flex-start;padding-top:2px;cursor:pointer;align-self:fl
 :root[data-theme="dark"] .today-stat[data-tone="ok"] strong{color:#5fd0a4}
 :root[data-theme="dark"] .today-stat[data-tone="wait"] strong{color:#f0bb5c}
 :root[data-theme="dark"] .today-stat[data-tone="miss"] strong{color:#ff9c9c}
-:root[data-theme="dark"] .medicine-badge.ok{background:#14352a;color:#7fe0b6;border-color:#265644}
-:root[data-theme="dark"] .medicine-day,:root[data-theme="dark"] .history-day{background:#252c34;color:#cfd6de}
+:root[data-theme="dark"] .medicine-badge.ok{background:#14352a;color:#7fe0b6;border-color:#265644}:root[data-theme="dark"] .history-day{background:#252c34;color:#cfd6de}
 :root[data-theme="dark"] .history-day.ok{background:#14352a;color:#8fe0bf}
 :root[data-theme="dark"] .history-day.partial{background:#3a3116;color:#f0cf7a}
 :root[data-theme="dark"] .history-day.miss{background:#3a2226;color:#ff9c9c}
@@ -457,10 +421,6 @@ display:flex;align-items:flex-start;padding-top:2px;cursor:pointer;align-self:fl
 @media(prefers-color-scheme:dark){
   :root:not([data-theme]) body{background:#12161a;color:#e6e9ec}
 }
-
-/* Satır ayrıntısındaki hızlı stok düğmeleri: artık aynı sırada (Düzenle · ＋ Stok ekle · −1 doz · Sil) */
-.stock-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
-.stock-actions button{padding:9px 12px;font-size:calc(13px * var(--text-scale))}
 /* Tur 39: ⋮ menüsü — öğeler tek sırada, aynı boyda; sıra DOM sırasıyla aynı. */
 .medicine-menu button,.reminder-menu button{
 border:0;background:none;text-align:left;color:#1d2329;border-radius:10px;cursor:pointer;font-size:calc(15px * var(--text-scale));padding:12px 14px;min-height:40px;white-space:nowrap
@@ -662,11 +622,9 @@ flex:1 1 140px;margin:0;min-width:0;transition:transform .15s ease
 /* ＋ menüsü ve çekmece: kart diliyle aynı köşe/gölge/geçiş. */
 .add-menu{
 position:fixed;pointer-events:auto;z-index:1000;left:12px;top:12px;width:min(270px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d5d7da;border-radius:14px;box-shadow:0 14px 34px #0b1c2424;padding:8px;display:flex;flex-direction:column;gap:3px
-}
-.add-menu button,.menu-upload{
+}.add-menu button{
 display:block;width:100%;text-align:left;padding:12px 11px;border:0;border-radius:10px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer;min-height:44px;white-space:normal;overflow-wrap:anywhere;transition:background .15s ease,transform .12s ease
-}
-.add-menu button:active,.menu-upload:active{transform:scale(.99)}
+}.add-menu button:active{transform:scale(.99)}
 .side-menu button{
 display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:10px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer;transition:background .15s ease
 }
@@ -674,8 +632,8 @@ display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:10p
   margin: 6px 4px
 }
 @media(prefers-reduced-motion:reduce){
-  .add-menu button,.menu-upload,.side-menu button,.search-row .search-wrap{transition:none}
-  .add-menu button:active,.menu-upload:active{transform:none}
+  .add-menu button,.side-menu button,.search-row .search-wrap{transition:none}
+  .add-menu button:active{transform:none}
 }
 
 /* Geçmiş ekranı: uyum yüzdesi halka olarak, ilaç satırlarında ince çubuk. */

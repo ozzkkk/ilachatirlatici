@@ -1,4 +1,4 @@
-• Kod temizliği turu: uygulama kodunun ilk modülü (common.js) ayrıldı
-• CSS'te 42 seçicideki tekrar eden kurallar tekilleştirildi, görünüm aynı
+• Kod temizliği turu II: ayar şeması (settings.js) ayrı modüle taşındı
+• Kullanılmayan 9 CSS sınıf seçicisi ve @media içi kalıntıları temizlendi
+• Gizlilik politikası sürüm bilgisi 2026.12.25.52+ olarak güncellendi
 • Hiçbir davranış değişmedi; tüm testler güncel yapıyı koruyor
-• Sonraki sürümlerde modül ayrımı kademeli olarak sürdürülecek
