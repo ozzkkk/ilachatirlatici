@@ -347,10 +347,57 @@ if(medicines.length) {
   try { localStorage.setItem(STORE,JSON.stringify(medicines)); }
   catch(error) { console.warn("Eski ilaç kayıtları güncellenemedi:",error); }
 }
+// Android ana ekran widget'ına salt okunur gerçek özet verisini aktarır (PWA'da sessizce atlar).
+function widgetBridgePlugin() {
+  const cap = typeof window !== "undefined" ? window.Capacitor : null;
+  if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) return null;
+  return cap.Plugins && cap.Plugins.WidgetBridge ? cap.Plugins.WidgetBridge : null;
+}
+function syncWidgetData() {
+  const plugin = widgetBridgePlugin();
+  if (!plugin || typeof plugin.sync !== "function") return;
+  try {
+    const active = medicines.filter(m => m && !m.archived);
+    const widgetMedicines = active.map(m => {
+      const stockNum = Number(m.stock);
+      const stockLabel = Number.isFinite(stockNum)
+        ? (Number.isInteger(stockNum) ? String(stockNum) : String(stockNum).replace(".", ",")) +
+          " " + (DOSE_UNITS.includes(m.doseUnit) ? m.doseUnit : DEFAULT_DOSE_UNIT)
+        : "";
+      return { id: String(m.id || ""), name: String(m.name || "").trim(), stockLabel };
+    });
+    const todayItems = reminders
+      .filter(r => r && r.enabled && r.kind === "medicine" && r.medicineId)
+      .map(r => {
+        const med = active.find(m => m.id === r.medicineId);
+        if (!med) return null;
+        const stockNum = Number(med.stock);
+        const stockLabel = Number.isFinite(stockNum)
+          ? (Number.isInteger(stockNum) ? String(stockNum) : String(stockNum).replace(".", ",")) +
+            " " + (DOSE_UNITS.includes(med.doseUnit) ? med.doseUnit : DEFAULT_DOSE_UNIT)
+          : "";
+        return {
+          id: String(r.id || ""),
+          name: String(med.name || "").trim() + (r.time ? " · " + r.time : ""),
+          time: String(r.time || ""),
+          stockLabel
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.time.localeCompare(b.time));
+    Promise.resolve(plugin.sync({
+      medicines: widgetMedicines,
+      todayItems,
+      updatedAt: Date.now()
+    })).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
+  } catch (error) {
+    console.warn("Widget verisi hazırlanamadı:", error);
+  }
+}
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));pushSnapshot(medicines);}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
-  render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();
+  render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();syncWidgetData();
 };
 const BACKUP_FORMAT = "ilac-takip-backup";
 // sürüm 1: yalnız ilaç listesi · sürüm 2: + hatırlatıcılar, doz geçmişi, doz notları, tercihler
@@ -1121,6 +1168,7 @@ function writeReminders(list) {
   reminders = list.map(normalizeReminder);
   try { localStorage.setItem(REMINDER_STORE, JSON.stringify(reminders)); }
   catch (error) { $("status").textContent = "Hatırlatıcılar kaydedilemedi: " + (error.message || error); }
+  syncWidgetData();
 }
 // Geri yüklemede doz geçmişi de aynı sınıra budanır (writeReminderLog ile aynı kural);
 // budama yazmadan ÖNCE yapıldığı için atomik yazma tek setItem ile gerçekleşir.
@@ -4906,6 +4954,7 @@ window.addEventListener("storage", event => {
 });
 applyTextScale();
 reminders = readReminders();
+syncWidgetData();
 applyVersionLabels();
 renderReminderBanner();
 bindReminderNotificationAction();
