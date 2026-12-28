@@ -276,7 +276,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.45";
+const APP_BUILD = "2026.12.25.46";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -1779,8 +1779,14 @@ function reminderAlarmSchedule(from, to) {
     if (!reminder || !reminder.enabled || !occurrenceAt) continue;
     push(reminder, next, occurrenceAt, entry.snooze);
   }
-  return out.sort((a, b) => a.at - b.at).slice(0, 48);
+  // Tur 42 (#88): sabit 48 sınırı kaldırıldı (rapor bulgusu 2.2). Alarmlar zamana göre
+  // sıralıdır — en yakınlar öncelikli kurulur. Saatlik hatırlatıcı 7 günde 168 alarm
+  // üretir; sınır aşılırsa en erken alarmlar korunur. Pencere her senkronda "şimdi"den
+  // yeniden hesaplandığı için çalanlar tükendikçe kalan dönem otomatik devredilir.
+  return out.sort((a, b) => a.at - b.at).slice(0, ALARM_SCHEDULE_LIMIT);
 }
+// AlarmManager pratik sınırı (~500) ve Doze kısıtları nedeniyle kontrollü üst sınır.
+const ALARM_SCHEDULE_LIMIT = 200;
 // Yerel bildirimler (tam ekran alarm eklentisi olmayan ortamlar için).
 function reminderNotificationsForNative(from, to) {
   return reminderAlarmSchedule(from, to).map(item => ({
@@ -1802,6 +1808,20 @@ function fullScreenAlarmPlugin() {
   return plugin && typeof plugin.schedule === "function" ? plugin : null;
 }
 let fullAlarmSyncAt = 0, fullAlarmSyncRunning = false;
+// Tur 42 (#88): tanılama — izin kartında planlanan alarm sayısı ve sıradaki alarm görünür.
+function renderAlarmScheduleInfo(count, nextAt) {
+  const node = $("alarmPermSchedule");
+  if (!node) return;
+  if (!count) {
+    node.textContent = settings.notificationsEnabled
+      ? "Planlı tam ekran alarm yok: gelen 7 günlük pencerede çalacak hatırlatıcı bulunmuyor."
+      : "Planlı tam ekran alarm yok: bildirimler ayarlardan kapalı.";
+  } else {
+    node.textContent = "Planlanan alarm: " + count + " (son 7 gün, en yakınlar öncelikli) · Sıradaki: "
+      + fmt(new Date(nextAt)) + " " + timeLabel(new Date(nextAt));
+  }
+  node.hidden = false;
+}
 // Tur 31: son planlamanın tam zamanlı olup olmadığı (izin yoksa false).
 let fullAlarmExact = null;
 async function syncFullScreenAlarms(force = false) {
@@ -1823,9 +1843,10 @@ async function syncFullScreenAlarms(force = false) {
       doneLabel: item.reminder.kind === "appointment" ? "Tamam" : "Kullandım"
     }));
     try { await plugin.cancelAll(); } catch (error) { console.warn("Eski tam ekran alarmlar temizlenemedi:", error); }
-    if (!alarms.length) { fullAlarmSyncAt = Date.now(); return 0; }
+    if (!alarms.length) { fullAlarmSyncAt = Date.now(); renderAlarmScheduleInfo(0, 0); return 0; }
     const result = await plugin.schedule({alarms});
     fullAlarmSyncAt = Date.now();
+    renderAlarmScheduleInfo(alarms.length, alarms[0].at.getTime());
     // exact=false: "Alarmlar ve hatırlatıcılar" izni yok — alarm yaklaşık kuruldu.
     if (result && typeof result.exact === "boolean") fullAlarmExact = result.exact;
     if (fullAlarmExact === false) renderAlarmPermCard();
