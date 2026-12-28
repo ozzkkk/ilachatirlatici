@@ -1,3 +1,4 @@
-• Hatırlatıcı kurarken bu alarmdaki doz/adet miktarı artık ayrı seçilebiliyor
-• Alarm bildirimleri ve tam ekran alarm ilacın günlük dozu yerine alarm dozunu gösteriyor
-• Android tam ekran alarm penceresi yuvarlatılmış kart ve düğmelerle yenilendi
+• Bildirim gizliliği artık varsayılan olarak açık (ilaç adı ve doz gizli; ayarlardan açılabilir)
+• Android alarm işlem kuyruğu güçlendirildi (eşzamanlı erişim koruması, 500 kayıt sınırı, eşzamanlı diske yazma)
+• Gizlilik politikası güncellendi (IndexedDB kaldırıldı, sürüm 2026.12.25.56+)
+• Hatırlatıcı doz alanı için testler güncellendi ve eklendi

@@ -59,8 +59,8 @@ const css = read("styles.css");
   // ---------------------------------------------------------------------------
   // Kaynak sözleşmeleri
   // ---------------------------------------------------------------------------
-  check("varsayılan: gizlilik kapalı", /notificationPrivacy:false/.test(appJs), true);
-  check("normalizeSettings gizliliği taşır", /notificationPrivacy: flag\(value\.notificationPrivacy, DEFAULT_SETTINGS\.notificationPrivacy\)/.test(appJs), true);
+  check("varsayılan: gizlilik açık", /notificationPrivacy:true/.test(read("settings.js")), true);
+  check("normalizeSettings gizliliği taşır", /notificationPrivacy: flag\(value\.notificationPrivacy, DEFAULT_SETTINGS\.notificationPrivacy\)/.test(read("settings.js")), true);
   check("gövde metni tek yardımcıdan", /function reminderAlarmBodyText\(reminder, occurrence, withHint\)/.test(appJs), true);
   check("yerel bildirim yardımcıyı kullanır", /body: reminderAlarmBodyText\(item\.reminder, item\.occurrence, true\)/.test(appJs), true);
   check("tam ekran alarm yardımcıyı kullanır", /body: reminderAlarmBodyText\(item\.reminder, item\.occurrence, false\)/.test(appJs), true);
@@ -89,8 +89,8 @@ const css = read("styles.css");
   await tick(120);
   let medicineAlarm = buffer.alarms.find(item => item.id.startsWith("r1|"));
   let appointmentAlarm = buffer.alarms.find(item => item.id.startsWith("a1|"));
-  check("varsayılan: ilaç gövdesinde ad var", medicineAlarm?.body, "Parol 500 mg · 2 tablet · 15:00");
-  check("varsayılan: randevu gövdesinde başlık var", appointmentAlarm?.body, "Kardiyoloji kontrolü · 11:30");
+  check("varsayılan: ilaç gövdesinde ad gizli", medicineAlarm?.body, "Ayrıntılar için uygulamayı açın · 15:00.");
+  check("varsayılan: randevu gövdesinde başlık gizli", appointmentAlarm?.body, "Ayrıntılar için uygulamayı açın · 11:30.");
 
   // ---------------------------------------------------------------------------
   // Davranış: gizlilik AÇIK — gövdede yalnız saat, ad/doz/başlık yok

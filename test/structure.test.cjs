@@ -315,7 +315,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("hızlı saat çipleri", [...formHtml.matchAll(/class="rf-chip" data-time="(\d\d:\d\d)"/g)].map(m => m[1]), ["08:00", "13:00", "21:00"]);
   check("çipler formu göndermez", (formHtml.match(/<button type="button" class="rf-chip"/g) || []).length, 3);
   check("etkin anahtarı ve açıklaması", [/name="enabled" type="checkbox"/.test(formHtml), /class="rf-switch-text"/.test(formHtml)], [true, true]);
-  check("her alan rf-field", (formHtml.match(/class="rf-field(?: hidden)?"/g) || []).length, 9);
+  check("her alan rf-field", (formHtml.match(/class="rf-field(?: hidden)?"/g) || []).length, 10);
   check("form kabuğu CSS", [/#reminderFormDialog\{width:min\(96vw,540px\);padding:0;border-radius:16px/.test(css),
     /\.rf-grid\{display:grid;grid-template-columns:1fr 1fr/.test(css)], [true, true]);
   check("özet ve anahtar CSS", [/\.rf-summary\{display:flex/.test(css), /\.rf-summary\[data-state="off"\]\{background:#f0f2f4/.test(css),

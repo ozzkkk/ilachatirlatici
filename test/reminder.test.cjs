@@ -100,8 +100,11 @@ function capacitorStub(buffer) {
   const fire = (el, type) => el.dispatchEvent(new app.window.Event(type, {bubbles: true}));
   check("form üç bölüme ayrıldı", [...fdoc.querySelectorAll("#reminderForm .rf-group-title")].map(node => node.textContent), ["Ne için?", "Ne zaman?", "Geçerlilik"]);
   check("her alan rf-field sınıfında", [fdoc.querySelectorAll("#reminderForm .rf-field").length,
-    [...rf.elements].filter(el => ["select", "input"].includes(el.tagName.toLowerCase()) && el.name !== "enabled").length], [9, 9]);
+    [...rf.elements].filter(el => ["select", "input"].includes(el.tagName.toLowerCase()) && el.name !== "enabled").length], [10, 10]);
   check("açılışta özet günlük 09:00", summary(), "Her gün 09:00 · Parol 500 mg · 24.12.2026’dan itibaren");
+  rf.elements.dose.value = "1"; fire(rf.elements.dose, "input");
+  check("özel doz özete yansır", summary(), "Her gün 09:00 · Parol 500 mg · 1 tablet · 24.12.2026’dan itibaren");
+  rf.elements.dose.value = ""; fire(rf.elements.dose, "input");
   check("özet canlı bölge", fdoc.getElementById("reminderSummary").getAttribute("aria-live"), "polite");
   fdoc.querySelector('.rf-chip[data-time="21:00"]').click();
   check("hızlı saat çipi saati doldurur", [rf.elements.time.value, summary()], ["21:00", "Her gün 21:00 · Parol 500 mg · 24.12.2026’dan itibaren"]);
@@ -265,7 +268,7 @@ function capacitorStub(buffer) {
   const alarmNotification = buffer.scheduled.find(item => item.extra && item.extra.reminderId === "r1");
   check("hatırlatıcı için yerel bildirim planlandı", Boolean(alarmNotification), true);
   check("bildirim başlığı", alarmNotification?.title, "İlaç zamanı");
-  check("bildirim gövdesi ilaç adı + doz + saat", /Parol 500 mg · 2 tablet · 15:00/.test(alarmNotification?.body || ""), true);
+  check("bildirim gövdesi varsayılan olarak gizli", /Ayrıntılar için uygulamayı açın · 15:00/.test(alarmNotification?.body || ""), true);
   check("bildirim zamanı 15:00", alarmNotification?.schedule?.at?.getHours?.(), 15);
   app.close();
 
