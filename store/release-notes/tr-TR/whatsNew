@@ -1,5 +1,5 @@
-• Erteleme artık tek kayıt: 10/15 dk seçimi korunur, erteleme sayacı doğru artar
-• 48 alarm sınırı kaldırıldı: en yakın 200 alarm öncelikli kurulur, kalan dönem devredilir
-• Alarm kuyruğu dolarsa taşan alarm "Kaçırıldı" olarak geçmişe işlenir, sessizce silinmez
-• Telefon yeniden başladığında alarm planı güvenli kurulur; başarısız kayıt kaybolmaz
-• Ayarlar'da planlanan alarm sayısı ve sıradaki alarm artık görünür
+• Uygulama kilidi güçlendirildi: PIN artık PBKDF2 (100.000 tur, rastgele tuz) ile saklanır; eski kayıtlar otomatik yükseltilir
+• 3. yanlış PIN denemesinden sonra artan bekleme: 30 sn'den başlar, 5 dakikaya kadar çıkar
+• Yedekten geri yükleme atomik: yazma hatasında önceki veriler geri alınır, yarım yükleme olmaz
+• Otomatik yedekler sabitlenebilir; sabitlenen kopya otomatik temizlemeden etkilenmez
+• Yedek geçmişi ekranında son yedek ve "yalnızca bu cihazda" uyarısı görünür

@@ -1,5 +1,5 @@
-• Snooze is now recorded once: the chosen 10/15 min is kept and the counter increments correctly
-• The 48-alarm cap is gone: the nearest 200 alarms are scheduled first, the rest rolls forward
-• A full alarm queue no longer drops entries silently — overflow is marked as "Missed"
-• After a reboot the alarm plan is rebuilt safely; failed entries are kept and retried
-• Settings now show the scheduled alarm count and the next alarm
+• App lock hardened: the PIN is now stored with PBKDF2 (100k iterations, random salt); old entries upgrade automatically
+• After the 3rd wrong PIN attempt an escalating wait applies: from 30 seconds up to 5 minutes
+• Backup restore is atomic: on a storage error the previous data is put back — no partial import
+• Automatic backups can be pinned; pinned copies survive automatic pruning
+• The backup history screen shows the last backup (date, size, contents) and a "this device only" warning

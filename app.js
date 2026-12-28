@@ -8,7 +8,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
 // Bildirim ayarları: menüdeki "Bildirim ayarları" ekranından düzenlenir.
 // Varsayılan yazı boyutu "Küçük" (0.9); kullanıcı ayarlardan büyütebilir.
 const DEFAULT_SETTINGS = {notificationsEnabled:true, daysBefore:3, dateSource:"actual", sound:true, vibrate:true, textScale:0.9, theme:"system",
-  lockEnabled:false, lockPin:"", lockMinutes:5, weeklySummary:true, bioId:"", listView:"card",
+  lockEnabled:false, lockPin:"", lockMinutes:5, lockFails:0, lockUntil:0, weeklySummary:true, bioId:"", listView:"card",
   // Stok düşümü: "dose" → ilacın ilk hatırlatıcı saati (yoksa stockTime), "fixed" → yalnızca stockTime.
   stockTimeMode:"dose", stockTime:"09:00"};
 const LIST_VIEW_OPTIONS = ["card", "compact"];
@@ -39,6 +39,9 @@ function normalizeSettings(raw) {
     theme: THEME_OPTIONS.includes(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
     lockEnabled: flag(value.lockEnabled, DEFAULT_SETTINGS.lockEnabled),
     lockPin: typeof value.lockPin === "string" ? value.lockPin.slice(0, 32) : DEFAULT_SETTINGS.lockPin,
+    // Tur 43 (#90): yanlış PIN deneme sayacı ve kilit beklemesi (cihazda kalıcı).
+    lockFails: Number.isFinite(Number(value.lockFails)) ? Math.max(0, Math.min(99, Math.floor(Number(value.lockFails)))) : DEFAULT_SETTINGS.lockFails,
+    lockUntil: Number.isFinite(Number(value.lockUntil)) ? Math.max(0, Number(value.lockUntil)) : DEFAULT_SETTINGS.lockUntil,
     lockMinutes: Number.isFinite(Number(value.lockMinutes)) ? Math.min(60, Math.max(0, Math.round(Number(value.lockMinutes)))) : DEFAULT_SETTINGS.lockMinutes,
     weeklySummary: flag(value.weeklySummary, DEFAULT_SETTINGS.weeklySummary),
     listView: LIST_VIEW_OPTIONS.includes(value.listView) ? value.listView : DEFAULT_SETTINGS.listView,
@@ -92,8 +95,16 @@ try {
 applyTheme();
 applyListView();
 // ---- Uygulama kilidi (PIN) --------------------------------------------
-// PIN düz metin olarak saklanmaz; cihaz içi iki turlu özet tutulur
-// (amaç: localStorage'daki değeri okuyup doğrudan kullanmayı zorlaştırmak).
+// Tur 43 (#90): PIN artık Web Crypto PBKDF2 ile rastgele tuzdan türetilir
+// (rapor bulgusu 3.1). Kayıt biçimi: {v:2, salt, hash, it}. Web Crypto yoksa
+// (eski WebView) eski iki turlu özet DEVAM EDEN uyumluluk için kalır ve giriş
+// başarılı olduğunda PBKDF2'ye yükseltilir. PIN tek başına verileri ŞİFRELEMEZ;
+// yalnız uygulama ekranını kilitler (açıklama gizlilik sayfasında).
+const PIN_PBKDF2_ITERATIONS = 100000;
+function pinCryptoSubtle() {
+  return typeof window !== "undefined" && window.crypto && window.crypto.subtle
+    && typeof window.crypto.subtle.importKey === "function" ? window.crypto.subtle : null;
+}
 function pinHash(pin) {
   const text = "ilac-takip|" + String(pin || "");
   let h1 = 5381, h2 = 52711;
@@ -103,6 +114,87 @@ function pinHash(pin) {
     h2 = ((h2 * 31) + code) >>> 0;
   }
   return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+const pinHexFromBytes = bytes => Array.from(new Uint8Array(bytes)).map(b => b.toString(16).padStart(2, "0")).join("");
+async function pinSalt() {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return pinHexFromBytes(bytes);
+}
+// Aynı algoritma hem kayıt hem doğrulamada kullanılır: PBKDF2-SHA256, 100.000 tur, 256 bit.
+async function pinHashV2(pin, saltHex) {
+  const subtle = pinCryptoSubtle();
+  if (!subtle) throw new Error("Web Crypto kullanılamıyor.");
+  const encoder = new TextEncoder();
+  const key = await subtle.importKey("raw", encoder.encode(String(pin || "")), "PBKDF2", false, ["deriveBits"]);
+  const salt = Uint8Array.from((String(saltHex || "").match(/.{2}/g) || []).map(byte => parseInt(byte, 16)));
+  const bits = await subtle.deriveBits({name: "PBKDF2", salt, iterations: PIN_PBKDF2_ITERATIONS, hash: "SHA-256"}, key, 256);
+  return pinHexFromBytes(bits);
+}
+// Kayıtlı PIN doğrulaması: { ile başlayan kayıt v2 (PBKDF2); eski 16 haneli özet →
+// birebir karşılaştırma (başarılıysa Web Crypto varsa v2'ye yükseltilir).
+async function verifyPinStored(pin) {
+  const stored = String(settings.lockPin || "");
+  if (!stored) return true;
+  if (stored.startsWith("{")) {
+    try {
+      const record = JSON.parse(stored);
+      if (record && record.v === 2 && record.salt && record.hash) {
+        return (await pinHashV2(pin, record.salt)) === record.hash;
+      }
+    } catch (error) { /* bozuk kayıt → eşleşmez */ }
+    return false;
+  }
+  if (pinHash(pin) !== stored) return false;
+  // Eski biçim eşleşti: Web Crypto varsa kaydı yükselt (tek seferlik geçiş).
+  const subtle = pinCryptoSubtle();
+  if (subtle) {
+    try {
+      const salt = await pinSalt();
+      const hash = await pinHashV2(pin, salt);
+      settings = {...settings, lockPin: JSON.stringify({v: 2, salt, hash, it: PIN_PBKDF2_ITERATIONS})};
+      persistSettings();
+    } catch (error) { /* yükseltme başarısızsa eski kayıt kalır */ }
+  }
+  return true;
+}
+async function setPinStored(pin) {
+  const subtle = pinCryptoSubtle();
+  if (!subtle) { settings = {...settings, lockPin: pinHash(pin)}; return; }
+  const salt = await pinSalt();
+  const hash = await pinHashV2(pin, salt);
+  settings = {...settings, lockPin: JSON.stringify({v: 2, salt, hash, it: PIN_PBKDF2_ITERATIONS})};
+}
+// Yanlış deneme sınırı: 3. denemeden sonra artan bekleme (30 sn → 5 dk üst sınır).
+const PIN_FAIL_THRESHOLD = 3;
+const PIN_FAIL_BASE_SECONDS = 30;
+const PIN_FAIL_MAX_SECONDS = 300;
+function pinLockRemainingSeconds(now = Date.now()) {
+  return Math.max(0, Math.ceil((Number(settings.lockUntil || 0) - now) / 1000));
+}
+function pinLockSecondsForFails(fails) {
+  if (Number(fails || 0) < PIN_FAIL_THRESHOLD) return 0;   // eşik altında bekleme yok
+  return Math.min(PIN_FAIL_MAX_SECONDS, PIN_FAIL_BASE_SECONDS * Math.pow(2, Number(fails || 0) - PIN_FAIL_THRESHOLD));
+}
+function pinLockedMessage(seconds) {
+  return "Çok fazla yanlış deneme. " + seconds + " saniye sonra tekrar deneyin.";
+}
+// Yanlış PIN ortak akışı: sayacı artırır, gerekiyorsa beklemeyi kurar ve mesajı yazar.
+function lockPinFailed() {
+  const fails = Number(settings.lockFails || 0) + 1;
+  const wait = pinLockSecondsForFails(fails);
+  settings = {...settings, lockFails: fails, lockUntil: wait > 0 ? Date.now() + wait * 1000 : 0};
+  persistSettings();
+  $("lockError").textContent = wait > 0 ? pinLockedMessage(wait) : "PIN hatalı, tekrar deneyin.";
+  $("lockInput").value = "";
+  return false;
+}
+// Başarılı PIN: sayaçları temizler (değişiklik varsa kaydeder).
+function lockPinSucceeded() {
+  if (Number(settings.lockFails || 0) || Number(settings.lockUntil || 0)) {
+    settings = {...settings, lockFails: 0, lockUntil: 0};
+    persistSettings();
+  }
 }
 function lockIsSet() { return Boolean(settings.lockEnabled && settings.lockPin); }
 function lockScreenVisible() {
@@ -116,7 +208,8 @@ function showLockScreen() {
   node.classList.remove("hidden");
   updateBiometricUi();
   $("lockInput").value = "";
-  $("lockError").textContent = "";
+  const remaining = pinLockRemainingSeconds();
+  $("lockError").textContent = remaining > 0 ? pinLockedMessage(remaining) : "";
   try { $("lockInput").focus(); } catch (error) { /* odak zorunlu değil */ }
   return true;
 }
@@ -125,25 +218,43 @@ function hideLockScreen() {
   if (node) node.classList.add("hidden");
   $("lockInput").value = "";
 }
-function unlockWithPin() {
+async function unlockWithPin() {
   if (!lockIsSet()) { hideLockScreen(); return true; }
-  const pin = String($("lockInput").value || "").trim();
-  if (!pin) { $("lockError").textContent = "PIN girin."; return false; }
-  if (pinHash(pin) !== settings.lockPin) {
-    $("lockError").textContent = "PIN hatalı, tekrar deneyin.";
+  // Tur 43 (#90): çok fazla yanlış deneme varsa artan bekleme uygulanır.
+  const remaining = pinLockRemainingSeconds();
+  if (remaining > 0) {
+    $("lockError").textContent = pinLockedMessage(remaining);
     $("lockInput").value = "";
     return false;
   }
+  const pin = String($("lockInput").value || "").trim();
+  if (!pin) { $("lockError").textContent = "PIN girin."; return false; }
+  // Hızlı yol: eski özet kaydı + Web Crypto yoksa (jsdom/eski WebView) senkron karşılaştır —
+  // davranış ve test uyumu için DOM güncellemesi aynı tikte tamamlanır.
+  const stored = String(settings.lockPin || "");
+  if (!stored.startsWith("{") && !pinCryptoSubtle()) {
+    if (pinHash(pin) !== stored) {
+      return lockPinFailed(pin.length > 0);
+    }
+    lockPinSucceeded();
+    hideLockScreen();
+    $("status").textContent = "Kilit açıldı.";
+    return true;
+  }
+  const ok = await verifyPinStored(pin);
+  if (!ok) return lockPinFailed();
+  lockPinSucceeded();
   hideLockScreen();
   $("status").textContent = "Kilit açıldı.";
   return true;
 }
-function saveLockPin() {
+async function saveLockPin() {
   const pin = String($("pinNew").value || "").trim();
   const repeat = String($("pinRepeat").value || "").trim();
   if (!/^\d{4,6}$/.test(pin)) { $("pinError").textContent = "PIN 4–6 haneli rakam olmalı."; return false; }
   if (pin !== repeat) { $("pinError").textContent = "PIN’ler eşleşmiyor."; return false; }
-  settings = {...settings, lockPin: pinHash(pin), lockEnabled: true};
+  await setPinStored(pin);
+  settings = {...settings, lockEnabled: true, lockFails: 0, lockUntil: 0};
   persistSettings();
   renderSettingsDialog();
   $("pinError").textContent = "";
@@ -155,7 +266,7 @@ function saveLockPin() {
 }
 function disableLock() {
   // Kilit kapanınca cihaza bağlı biyometri kimliği de silinir (PIN'siz biyometri anlamsız).
-  settings = {...settings, lockEnabled: false, lockPin: "", bioId: ""};
+  settings = {...settings, lockEnabled: false, lockPin: "", bioId: "", lockFails: 0, lockUntil: 0};
   persistSettings();
   renderSettingsDialog();
   hideLockScreen();
@@ -276,7 +387,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.46";
+const APP_BUILD = "2026.12.25.47";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -368,7 +479,7 @@ const BACKUP_VERSION = 2;
 const BACKUP_READABLE_VERSIONS = [1, 2];
 // Yedeğe giren tercihler: kilit PIN'i ve biyometri kimliği cihaza bağlıdır, dışa aktarılmaz.
 function backupPreferences() {
-  const {lockPin, bioId, lockEnabled, lockMinutes, ...safe} = settings;
+  const {lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, ...safe} = settings;
   return safe;
 }
 function backupHistoryLimits() {
@@ -463,10 +574,35 @@ function fileResultNote(result) {
   if (result.mode === "shared") return " · paylaşım menüsü açıldı";
   return "";
 }
+// Tur 43 (#90): son yedek bilgisi — tarih, boyut ve içerik sayıları saklanır,
+// "Yedek geçmişi" ekranında gösterilir (rapor bulguları 4.3 / 9.6).
+const LAST_BACKUP_STORE = "ilac-takip-last-backup-v1";
+function readLastBackup() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LAST_BACKUP_STORE) || "null");
+    return value && typeof value === "object" && typeof value.at === "number" ? value : null;
+  } catch { return null; }
+}
+function recordBackupInfo(payload, size) {
+  try {
+    localStorage.setItem(LAST_BACKUP_STORE, JSON.stringify({
+      at: Date.now(), size,
+      medicines: payload.medicines.length,
+      reminders: payload.reminders.length,
+      doseLog: Object.keys(payload.doseLog).length,
+      doseNotes: Object.keys(payload.doseNotes).length,
+      format: payload.format, version: payload.version
+    }));
+  } catch (error) { console.warn("Son yedek bilgisi yazılamadı:", error); }
+}
+const fmtBackupSize = size => size >= 1024 * 1024 ? (size / 1048576).toFixed(1) + " MB"
+  : size >= 1024 ? Math.round(size / 102.4) / 10 + " KB" : size + " B";
 async function downloadBackup(options = {}) {
   try {
     const payload = buildBackupPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json;charset=utf-8"});
+    recordBackupInfo(payload, blob.size);
+    if ($("snapshotDialog")?.open) renderSnapshots();
     const fileName = "ilac-takip-yedek-" + todayKey() + ".json";
     const result = await deliverFile(blob, fileName, {share: Boolean(options.share)});
     const parts = [medicines.length + " ilaç kaydı"];
@@ -543,7 +679,7 @@ function validateBackupExtras(data) {
   if (data.preferences != null) {
     if (!isObject(data.preferences)) throw new Error("Yedekteki tercihler geçersiz.");
     // Kilit ve biyometri alanları hiçbir zaman yedekten geri yüklenmez.
-    const {lockPin, bioId, lockEnabled, lockMinutes, ...safe} = data.preferences;
+    const {lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, ...safe} = data.preferences;
     extras.preferences = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin, lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
   }
   if (isObject(data.view)) {
@@ -572,15 +708,27 @@ async function restoreBackupFile(file) {
       " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
     );
     if (!accepted) return;
-    const serialized = JSON.stringify(restored);
-    // Persist first; keep the in-memory list untouched if browser storage rejects the write.
-    localStorage.setItem(STORE, serialized);
+    // Tur 43 (#90): atomik geri yükleme (rapor bulgusu 4.1). Tüm hedef değerler ÖNCE
+    // dizeye çevrilir ve mevcut içerik yedeklenir; yazmalardan biri başarısız olursa
+    // eski değerler geri yazılır ve yarı yükleme olmaz.
+    const payload = new Map([
+      [STORE, JSON.stringify(restored)],
+      [REMINDER_STORE, extras.reminders ? JSON.stringify(extras.reminders) : null],
+      [REMINDER_LOG_STORE, extras.doseLog ? JSON.stringify(limitReminderLogForRestore(extras.doseLog)) : null],
+      [DOSE_NOTE_STORE, extras.doseNotes ? JSON.stringify(extras.doseNotes) : null]
+    ]);
+    const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
+    try {
+      for (const [storeKey, value] of payload) if (value !== null) localStorage.setItem(storeKey, value);
+    } catch (writeError) {
+      for (const [storeKey, value] of previous) {
+        try { if (value === null) localStorage.removeItem(storeKey); else localStorage.setItem(storeKey, value); } catch {}
+      }
+      $("status").textContent = "Yedek geri yüklenirken depolama hatası oluştu; önceki veriler geri alındı. Yedeği küçültüp yeniden deneyin.";
+      return;
+    }
     medicines = restored;
     try { localStorage.removeItem(ALERT_STORE); } catch {}
-    // Ek bölümler: yedekte varsa yazılır, yoksa cihazdaki kayıtlar korunur (sürüm 1 uyumu).
-    if (extras.reminders) writeReminders(extras.reminders);
-    if (extras.doseLog) writeReminderLog(extras.doseLog);
-    if (extras.doseNotes) writeDoseNotes(extras.doseNotes);
     if (extras.preferences) {
       settings = {...settings, ...extras.preferences};
       persistSettings();
@@ -631,9 +779,19 @@ function pushSnapshot(records) {
   // Aynı içerik tekrar tekrar kaydedilmesin.
   if (latest && snapshotSignature(latest.medicines) === snapshotSignature(records)) return false;
   snapshots.push({ at: new Date().toISOString(), medicines: records.map(m => ({...m})) });
-  while (snapshots.length > SNAPSHOT_LIMIT) snapshots.shift();
-  // Depolama kotası dolarsa en eski kopyalardan vazgeçip tekrar dene.
-  while (snapshots.length > 1 && !writeSnapshots(snapshots)) snapshots.shift();
+  // Tur 43 (#90): sabitlenen kopyalar otomatik temizlemeden etkilenmez (rapor bulgusu 4.2);
+  // budama yalnız sabitlenmemiş en eski kopyaları atar.
+  while (snapshots.length > SNAPSHOT_LIMIT) {
+    const index = snapshots.findIndex(item => !item.pinned);
+    if (index < 0) break;
+    snapshots.splice(index, 1);
+  }
+  // Depolama kotası dolarsa en eski sabitlenmemiş kopyalardan vazgeçip tekrar dene.
+  while (snapshots.length > 1 && !writeSnapshots(snapshots)) {
+    const index = snapshots.findIndex(item => !item.pinned);
+    if (index < 0) break;
+    snapshots.splice(index, 1);
+  }
   writeSnapshots(snapshots);
   if ($("snapshotDialog")?.open) renderSnapshots();
   return true;
@@ -646,6 +804,25 @@ const fmtSnapshotWhen = at => {
 function renderSnapshots() {
   const list = $("snapshotList");
   if (!list) return;
+  // Tur 43 (#90): son yedek bilgisi + "yalnızca bu cihazda" uyarısı (rapor 3.3/9.6).
+  const status = $("backupStatus");
+  if (status) {
+    const last = readLastBackup();
+    status.innerHTML = "";
+    const line = document.createElement("p");
+    line.className = "hint backup-status-line";
+    if (last) {
+      line.textContent = "Son yedek: " + fmtSnapshotWhen(last.at) + " · " + fmtBackupSize(Number(last.size || 0))
+        + " · " + last.medicines + " ilaç, " + last.reminders + " hatırlatıcı, " + last.doseLog + " doz kaydı"
+        + " (yedek biçimi: " + last.format + " v" + last.version + ").";
+    } else {
+      line.textContent = "Henüz yedek oluşturmadınız. Telefonunuzu değiştirmeden veya uygulamayı kaldırmadan önce yedek almanız önerilir.";
+    }
+    const deviceNote = document.createElement("p");
+    deviceNote.className = "hint backup-device-note";
+    deviceNote.textContent = "İlaç kayıtlarınız yalnızca bu cihazda saklanır; Android otomatik yedeğine dahil değildir. Kalıcı kopya için yedek indirin.";
+    status.append(line, deviceNote);
+  }
   list.innerHTML = "";
   const snapshots = readSnapshots().reverse();
   if (!snapshots.length) {
@@ -656,11 +833,23 @@ function renderSnapshots() {
     const row = document.createElement("div"); row.className = "snapshot-row";
     const label = document.createElement("div");
     const when = document.createElement("strong"); when.textContent = fmtSnapshotWhen(snapshot.at);
-    const count = document.createElement("span"); count.className = "hint"; count.textContent = snapshot.medicines.length + " ilaç";
+    const count = document.createElement("span"); count.className = "hint";
+    count.textContent = snapshot.medicines.length + " ilaç" + (snapshot.pinned ? " · sabitlenmiş" : "");
     label.append(when, count);
     const button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Geri yükle";
     button.addEventListener("click", () => restoreSnapshot(snapshot));
-    row.append(label, button);
+    // Tur 43 (#90): önemli yedeği otomatik temizlemeden koru.
+    const pin = document.createElement("button"); pin.type = "button"; pin.className = "secondary snapshot-pin";
+    pin.textContent = snapshot.pinned ? "Sabitlemeyi kaldır" : "Sabitle";
+    pin.addEventListener("click", () => {
+      const current = readSnapshots();
+      const target = current.find(item => item.at === snapshot.at);
+      if (target) target.pinned = !target.pinned;
+      writeSnapshots(current);
+      renderSnapshots();
+      $("status").textContent = fmtSnapshotWhen(snapshot.at) + " tarihli yedek " + (target && target.pinned ? "sabitlendi." : "sabitlenmedi.");
+    });
+    row.append(label, button, pin);
     list.append(row);
   }
 }
@@ -1128,6 +1317,16 @@ function normalizeReminder(value) {
     enabled: raw.enabled === undefined ? true : Boolean(raw.enabled),
     createdAt: Number(raw.createdAt) || Date.now()
   };
+}
+// Geri yüklemede doz geçmişi de aynı sınıra budanır (writeReminderLog ile aynı kural);
+// budama yazmadan ÖNCE yapıldığı için atomik yazma tek setItem ile gerçekleşir.
+function limitReminderLogForRestore(log) {
+  const keys = Object.keys(log || {});
+  if (keys.length > REMINDER_LOG_LIMIT) {
+    keys.sort((a, b) => Number(log[a].at || 0) - Number(log[b].at || 0));
+    for (const stale of keys.slice(0, keys.length - REMINDER_LOG_LIMIT)) delete log[stale];
+  }
+  return log;
 }
 function readReminderLog() {
   try {
