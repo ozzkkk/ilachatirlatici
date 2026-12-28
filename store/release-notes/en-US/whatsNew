@@ -1,4 +1,4 @@
-• Privacy option in settings: notifications show only "Medicine time", no drug names
-• Alarm body becomes "Open the app for details"; stock alerts stay nameless
-• The + menu shows a PDF/Excel reader indicator: ready or offline warning
-• Turning it off re-schedules alarms with the original bodies
+• Code cleanup round: the first module (common.js) was split out of app.js
+• Duplicate CSS rules across 42 selectors were consolidated; looks identical
+• No behavior changed; the full test suite guards the new structure
+• Module splitting continues gradually in upcoming releases

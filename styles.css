@@ -5,24 +5,17 @@
 button:focus:not(:focus-visible),a:focus:not(:focus-visible),input:focus:not(:focus-visible),
 select:focus:not(:focus-visible),textarea:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
 /* Sayfa yatayda kaymasın: taşan öğe varsa kırpılır, sağa/sola sürükleme sayfayı oynatmaz. */
-html{overflow-x:hidden}
-body{overflow-x:hidden}
-body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-serif}.topbar{height:68px;background:#fff;display:flex;align-items:center;gap:18px;padding:0 18px;box-shadow:0 2px 6px #0001;font-size:20px}.topbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.toolbar{position:relative;z-index:20;display:flex;justify-content:flex-end;gap:12px;padding:14px;background:#fff;margin-bottom:8px}.add-menu-wrap{position:relative;z-index:30}.menu-caret{font-size:13px;margin-left:5px}.add-menu{position:fixed;pointer-events:auto;z-index:1000;left:12px;top:12px;width:min(270px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d5d7da;border-radius:9px;box-shadow:0 8px 24px #0003;padding:6px;display:flex;flex-direction:column;gap:3px}.add-menu button,.menu-upload{display:block;width:100%;text-align:left;padding:12px 11px;border:0;border-radius:6px;background:#fff;color:#222;font-size:15px;font-weight:500;cursor:pointer}.add-menu button:hover,.menu-upload:hover{background:#f1f3f5}.menu-upload input{display:none}.secondary,.primary,.upload{border:1px solid #d5d7da;border-radius:8px;padding:11px 14px;background:#eee;color:#222;font-size:15px;font-weight:600;cursor:pointer}.primary{background:#176b52;color:white;border-color:#176b52}.section-title{background:#f1f2f4;text-align:center;padding:15px;border-bottom:1px solid #ddd}.section-title h1{font-size:25px;margin:8px}.actions{display:none}.upload input{display:none}.status{margin:10px 15px;color:#646b73;font-size:14px}
-.status:empty{display:none}.medicine-list{background:#fff}.medicine-row{position:relative;padding:16px 18px 14px;border-top:1px solid #d7d7d7;background:#fff}.medicine-title{font-size:21px;font-weight:600;margin-bottom:10px;padding-right:24px;overflow-wrap:anywhere}.medicine-meta{font-size:18px;color:#555;margin:7px 0}.medicine-meta.end{color:#858585}.medicine-meta.actual{color:#16845d}.row-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.kebab{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;color:#3c434b;flex-shrink:0}.medicine-menu,.reminder-menu{position:absolute;right:14px;top:44px;min-width:180px;background:#fff;border:1px solid #d7dde3;border-radius:14px;box-shadow:0 12px 30px #00000026;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:40}.medicine-menu button,.reminder-menu button{border:0;background:none;text-align:left;color:#1d2329;border-radius:10px;cursor:pointer}.medicine-menu button:hover,.reminder-menu button:hover{background:#eef3f0}.medicine-menu .danger,.reminder-menu .danger{background:none;border:0;color:#a32121;font-weight:600}.medicine-menu .danger:hover,.reminder-menu .danger:hover{background:#fdeeee}.review{margin:14px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px}.hidden{display:none!important}.review-head,.review-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}.review h2{font-size:19px;margin:4px 0 10px}.hint{font-size:13px;color:#666;line-height:1.45}.import-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-top:1px solid #eee;padding:12px 0}.import-row label,.medicineForm label,form label{font-size:13px;color:#555;display:block}.import-row label:first-child{grid-column:1/-1}.import-row input,form input{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222}.review-actions{justify-content:flex-end;margin-top:12px}.review-actions button{min-width:100px}dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:20px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}form label{margin:12px 0}footer{padding:22px 15px;color:#777;font-size:12px;text-align:center}@media(min-width:700px){body{max-width:900px;margin:0 auto;background:#f5f6f8;box-shadow:0 0 24px #0001;min-height:100vh}.medicine-title{font-size:23px}.medicine-meta{font-size:19px}}
+html{overflow-x:hidden}.topbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.add-menu-wrap{position:relative;z-index:30}.menu-caret{font-size:13px;margin-left:5px}.add-menu button:hover,.menu-upload:hover{background:#f1f3f5}.menu-upload input{display:none}.secondary,.primary,.upload{border:1px solid #d5d7da;border-radius:8px;padding:11px 14px;background:#eee;color:#222;font-size:15px;font-weight:600;cursor:pointer}.primary{background:#176b52;color:white;border-color:#176b52}.actions{display:none}.upload input{display:none}
+.status:empty{display:none}.medicine-meta.end{color:#858585}.medicine-meta.actual{color:#16845d}.kebab{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;color:#3c434b;flex-shrink:0}.medicine-menu,.reminder-menu{position:absolute;right:14px;top:44px;min-width:180px;background:#fff;border:1px solid #d7dde3;border-radius:14px;box-shadow:0 12px 30px #00000026;padding:8px;display:flex;flex-direction:column;gap:2px;z-index:40}.medicine-menu button:hover,.reminder-menu button:hover{background:#eef3f0}.medicine-menu .danger,.reminder-menu .danger{background:none;border:0;color:#a32121;font-weight:600}.medicine-menu .danger:hover,.reminder-menu .danger:hover{background:#fdeeee}.review{margin:14px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:14px}.hidden{display:none!important}.review-head,.review-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}.review h2{font-size:19px;margin:4px 0 10px}.import-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-top:1px solid #eee;padding:12px 0}.import-row label,.medicineForm label,form label{font-size:13px;color:#555;display:block}.import-row label:first-child{grid-column:1/-1}.import-row input,form input{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #ccd0d4;border-radius:6px;font-size:15px;color:#222}.review-actions{justify-content:flex-end;margin-top:12px}.review-actions button{min-width:100px}dialog{border:0;border-radius:12px;width:min(94vw,500px);padding:20px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}form label{margin:12px 0}@media(min-width:700px){body{max-width:900px;margin:0 auto;background:#f5f6f8;box-shadow:0 0 24px #0001;min-height:100vh}.medicine-title{font-size:23px}.medicine-meta{font-size:19px}}
 .danger{border:1px solid #d7a2a2;border-radius:8px;padding:11px 14px;background:#fff1f1;color:#a32121;font-size:15px;font-weight:600;cursor:pointer}.danger:hover{background:#ffe3e3}
-
-/* Compact header and bulk-selection controls */
-.topbar{height:64px;padding:0 16px;font-size:20px}
-.toolbar{padding:8px 12px;margin-bottom:4px}
-.toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;width:100%}
+.toolbar{
+position:relative;z-index:20;display:flex;justify-content:flex-end;gap:12px;padding:8px 12px;background:#fff;margin-bottom:4px
+}
 .toolbar .secondary,.toolbar .danger{padding:9px 12px;font-size:14px}
-.section-title{position:relative;padding:8px 12px}
-.section-title h1{font-size:23px;margin:4px}
-.select-all-wrap{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;font-size:12px;color:#555;cursor:pointer}
 .select-all-wrap input,.medicine-select input{width:17px;height:17px;margin:0;accent-color:#176b52;cursor:pointer}
-.medicine-select{display:flex;align-items:flex-start;padding-top:5px;cursor:pointer}
-.row-head{gap:12px}
-.medicine-title{padding-right:0}
+.row-head{
+display:flex;justify-content:space-between;gap:12px;align-items:flex-start
+}
 @media(max-width:560px){.toolbar-actions{justify-content:flex-start}.toolbar .add-menu-wrap{margin-right:auto}.select-all-wrap{position:static;transform:none}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.section-title h1{margin-left:auto}.select-all-wrap span{max-width:68px}}
 
 .pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:14px 10px 20px;background:#fff;border-top:1px solid #e5e5e5}
@@ -33,7 +26,6 @@ body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-ser
 @media(max-width:560px){.medicine-row{padding-top:8px;padding-bottom:8px}.row-head{gap:8px}.medicine-title{font-size:17px;line-height:1.25}.medicine-meta{font-size:14px;line-height:1.35;margin-top:4px}.pagination{gap:4px;padding:10px 5px 14px}.pagination button{min-width:32px;min-height:34px;padding:0 8px;font-size:13px}}
 
 .medicine-alerts{margin:8px;display:flex;flex-direction:column;gap:7px}
-.medicine-alert{padding:10px 11px;border:1px solid #e4bd72;border-left:4px solid #d18a13;border-radius:8px;background:#fff8e8;color:#67440b;font-size:13px;line-height:1.45}
 
 .notification-prompt h2{margin:2px 0 12px;font-size:20px}
 .notification-prompt p{line-height:1.5;color:#444}
@@ -41,13 +33,6 @@ body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-ser
 
 button:disabled{opacity:.48;cursor:not-allowed}
 .import-row input[type=number]{min-width:0}
-
-/* Keep the add menu inside the visible phone viewport. */
-.add-menu button,.menu-upload{min-height:44px;white-space:normal;overflow-wrap:anywhere}
-
-
-/* In-app notification when a new PWA build is ready or has been applied. */
-.app-update-notice{position:sticky;top:0;z-index:2000;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 12px;padding:12px 14px;border:1px solid #9bc8b7;border-left:4px solid #176b52;border-radius:9px;background:#eef8f3;color:#174b3b;box-shadow:0 3px 12px #00000012;font-size:14px;line-height:1.4}
 .app-update-notice button{flex:0 0 auto;border:0;border-radius:7px;padding:9px 12px;background:#176b52;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
 
 
@@ -56,18 +41,22 @@ button:disabled{opacity:.48;cursor:not-allowed}
 /* Compact date sorting control */
 .sort-control,.filter-control{display:flex;align-items:center;gap:6px;color:#555;font-size:13px;font-weight:600;white-space:nowrap}
 .sort-control select,.filter-control select{max-width:190px;min-width:0;padding:9px 28px 9px 10px;border:1px solid #d5d7da;border-radius:8px;background:#fff;color:#333;font-size:14px;font-weight:500}
-.select-all-wrap{width:22px;height:24px;justify-content:center}
+.select-all-wrap{
+position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;font-size:12px;color:#555;cursor:pointer;width:22px;height:24px;justify-content:center
+}
 @media(max-width:560px){.sort-control,.filter-control{margin-left:0}.sort-control select,.filter-control select{max-width:165px;padding:8px 22px 8px 8px;font-size:13px}}
 
 
 /* Put date sorting in the open space beside the medicine-list heading. */
-.section-title{display:flex;align-items:center;gap:12px;min-height:58px}
+.section-title{
+background:#f1f2f4;text-align:center;padding:8px 12px;border-bottom:1px solid #ddd;position:relative;display:flex;align-items:center;gap:12px;min-height:58px
+}
 .section-title .select-all-wrap{position:static;transform:none;flex:0 0 22px;margin:0}
 .section-title .sort-control{margin-right:auto}
-.section-title h1{margin:4px 0 4px auto;white-space:nowrap}
+.section-title h1{
+font-size:23px;margin:4px 0 4px auto;white-space:nowrap
+}
 @media(max-width:560px){.section-title{justify-content:flex-start;gap:9px}.section-title .sort-control{margin-right:auto}.section-title .sort-control select{max-width:160px}.section-title h1{margin-left:auto;font-size:20px}}
-
-.medicine-title{display:block;width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;margin:0 0 10px}
 .medicine-title:focus-visible,.kebab:focus-visible,.reminder-kebab:focus-visible,.medicine-menu button:focus-visible,.reminder-menu button:focus-visible{outline:2px solid #16845d;outline-offset:3px;border-radius:4px}
 .stock-line{color:#28734e}
 
@@ -88,7 +77,9 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .snapshot-row button{flex:0 0 auto;padding:8px 11px;font-size:13px}
 
 /* Toolbar: dört düğme de tek satırda kalsın (dar ekranlarda kısa etiketler kullanılır) */
-.toolbar-actions{flex-wrap:nowrap;gap:6px;justify-content:flex-end}
+.toolbar-actions{
+display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;width:100%
+}
 .toolbar-actions>.add-menu-wrap{margin-right:0}
 .toolbar-actions>button,.toolbar-actions>.add-menu-wrap{flex:0 0 auto;min-width:0}
 .toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:9px 11px;font-size:13.5px;white-space:nowrap}
@@ -98,9 +89,6 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .toolbar .secondary,.toolbar .danger,.toolbar #addMedicine{padding:8px 8px;font-size:12.5px}
   .toolbar #archiveView{overflow:hidden;text-overflow:ellipsis}
 }
-
-/* Bildirim ayarları */
-.switch-row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:15px;color:#333;cursor:pointer}
 .switch-row input{width:20px;height:20px;accent-color:#176b52;margin:0;flex:0 0 auto}
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .settings-grid label{font-size:13px;color:#555}
@@ -108,45 +96,29 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .settings-grid input:disabled,.settings-grid select:disabled{opacity:.55}
 #settingsDialog .hint{margin:6px 0}
 @media(max-width:420px){.settings-grid{grid-template-columns:1fr}}
-
-/* Punto ölçeği: ayarlardan seçilen --text-scale tüm metinlere uygulanır */
-:root{--text-scale:1}
-body{font-size:calc(16px * var(--text-scale))}
-.status{font-size:calc(14px * var(--text-scale))}
-.hint{font-size:calc(13px * var(--text-scale))}
 .secondary,.primary,.danger,.upload{font-size:calc(15px * var(--text-scale))}
-.add-menu button,.menu-upload{font-size:calc(15px * var(--text-scale))}
-.medicine-title{font-size:calc(21px * var(--text-scale));white-space:normal;overflow-wrap:anywhere;word-break:break-word}
-.medicine-meta{font-size:calc(18px * var(--text-scale))}
-.medicine-menu button,.reminder-menu button{font-size:calc(15px * var(--text-scale))}
-.medicine-alert{font-size:calc(13px * var(--text-scale))}
+.medicine-alert{
+padding:10px 11px;border:1px solid #e4bd72;border-left:4px solid #d18a13;border-radius:8px;background:#fff8e8;color:#67440b;font-size:calc(13px * var(--text-scale));line-height:1.45
+}
 form label,.import-row label,.settings-grid label{font-size:calc(13px * var(--text-scale))}
 form input,.import-row input,.settings-grid input,.settings-grid select{font-size:calc(15px * var(--text-scale))}
-.switch-row{font-size:calc(15px * var(--text-scale))}
-footer{font-size:calc(12px * var(--text-scale))}
+.switch-row{
+display:flex;align-items:center;gap:10px;margin:12px 0;font-size:calc(15px * var(--text-scale));color:#333;cursor:pointer
+}
 @media(max-width:560px){
   .medicine-title{font-size:calc(17px * var(--text-scale))}
   .medicine-meta{font-size:calc(14px * var(--text-scale))}
 }
-
-
-/* ---- Hatırlatıcılar, alarm ve kutu fotoğrafı penceresi ---- */
-.topbar{gap:10px}
 .topbar-button{flex:0 0 auto;padding:7px 10px;font-size:calc(13px * var(--text-scale))}
 @media(max-width:360px){.topbar-button{font-size:calc(12px * var(--text-scale));padding:6px 8px}}
-
-.reminder-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;padding:10px 12px;background:#fdecec;border-bottom:1px solid #f0b8b8;color:#8f2020;font-size:calc(13px * var(--text-scale));font-weight:600}
 .reminder-banner-text{flex:1 1 160px;min-width:0}
 .reminder-banner button{flex:0 0 auto;padding:6px 10px;font-size:calc(12px * var(--text-scale))}
 
 .medicine-full-name{grid-column:1/-1}
 .medicine-full-name strong{overflow-wrap:anywhere;word-break:break-word;user-select:text;-webkit-user-select:text;line-height:1.35}
-/* Satır başlığı kesilmeden alt satıra sarar. */
-.medicine-title{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;overflow-wrap:anywhere;hyphens:auto}
 
 
 .reminder-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;margin:6px 0}
-.reminder-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;padding:10px 12px;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc}
 .reminder-row.disabled{opacity:.62}
 .reminder-main{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:3px}
 .reminder-main strong{font-size:calc(15px * var(--text-scale));overflow-wrap:anywhere;word-break:break-word}
@@ -162,10 +134,6 @@ footer{font-size:calc(12px * var(--text-scale))}
 .alarm-dialog .hint{margin:2px 0}
 .alarm-actions{justify-content:center;flex-wrap:wrap;margin-top:12px}
 .alarm-actions button{min-width:96px}
-
-/* Üst satır menü: İlaç Ekle · Arşivle ▾ · Hatırlatıcı · Sil
-   Menü, uygulama adıyla aynı satırda durur; dar ekranda kendi satırına iner. */
-.topbar{height:auto;min-height:66px;flex-wrap:wrap;gap:8px 10px;padding:7px 12px}
 .topbar>strong{flex:1 1 auto;min-width:0}
 .topbar-menu{position:relative;flex:0 1 auto;max-width:100%;padding:0;margin:0;background:none;justify-content:flex-end}
 .topbar-menu .toolbar-actions{width:auto;max-width:100%;justify-content:flex-end}
@@ -183,27 +151,9 @@ footer{font-size:calc(12px * var(--text-scale))}
 
 /* İlaç Fotoğrafı penceresi: "Ekle" menüsü ve düğme satırı */
 .medicine-meta.use-line{color:#28734e}
-
-/* Güvenli alan (çentik / durum çubuğu): Android 15+ edge-to-edge ve iOS'ta uygulama adı ile
-   menü, telefonun saat/bildirim çubuğunun altında kalmasın. Tarayıcıda env() = 0 olduğu için
-   görünüm değişmez. */
-:root{
-  --safe-top:env(safe-area-inset-top, 0px);
-  --safe-left:env(safe-area-inset-left, 0px);
-  --safe-right:env(safe-area-inset-right, 0px);
-  --safe-bottom:env(safe-area-inset-bottom, 0px);
+footer{
+padding:22px 15px;color:#777;font-size:calc(12px * var(--text-scale));text-align:center;padding-bottom:calc(var(--safe-bottom) + 22px)
 }
-.topbar{
-  padding-top:calc(var(--safe-top) + 7px);
-  padding-left:calc(var(--safe-left) + 12px);
-  padding-right:calc(var(--safe-right) + 12px);
-}
-.app-update-notice{top:var(--safe-top)}
-body{
-  padding-left:var(--safe-left);
-  padding-right:var(--safe-right);
-}
-footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 @media(max-width:560px){
   .topbar{
     padding-left:calc(var(--safe-left) + 9px);
@@ -213,16 +163,10 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 @media(max-width:380px){
   .topbar{padding-top:calc(var(--safe-top) + 6px)}
 }
-
-/* Üst çubuk: logo + uygulama adı (en solda) · arama · sıralama.
-   ☰ menü düğmesi bir alt satırda, filtre çiplerinin solunda durur;
-   ilaç ekleme sağ alttaki + düğmesinden yapılır. */
-.topbar{gap:10px}
 .icon-button{flex:0 0 auto;border:1px solid #d5d7da;border-radius:10px;background:#fff;color:#222;font-size:20px;line-height:1;padding:8px 11px;cursor:pointer}
 .icon-button:hover{background:#f1f3f5}
 .icon-button:focus-visible{outline:2px solid #176b52;outline-offset:2px}
 .brand{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0}
-.brand strong{font-size:calc(19px * var(--text-scale));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Tur 28: logo + uygulama adı üst çubuğun ortasında; logo adın solunda ve
    biraz küçültüldü (26 px). Sağdaki boşluk düğmelerin genişliği kadar olduğu
    için ad gerçekten ortalanır (yalnız flex:1 ile sağa kayardı). */
@@ -244,14 +188,9 @@ footer{padding-bottom:calc(var(--safe-bottom) + 22px)}
 
 /* Menü çekmecesi (soldan açılır) */
 .menu-backdrop{position:fixed;inset:0;z-index:1200;background:#0006}
-.side-menu{position:fixed;top:0;left:0;bottom:0;z-index:1300;display:flex;flex-direction:column;gap:2px;width:min(76vw,290px);padding:14px calc(10px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));padding-top:calc(14px + env(safe-area-inset-top,0px));background:#fff;box-shadow:0 10px 40px #0004;overflow-y:auto;overscroll-behavior:contain;animation:side-menu-in .16s ease-out}
 @keyframes side-menu-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
-.side-menu-head{display:flex;align-items:center;gap:8px;padding:4px 8px 12px;color:#222}
 .side-menu-head strong{font-size:calc(17px * var(--text-scale))}
-.side-menu button{display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:8px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer}
 .side-menu button:hover{background:#f1f3f5}
-.side-menu button:disabled{color:#9aa2a8;background:#fff;cursor:not-allowed}
-.side-menu .menu-separator{margin:6px 4px}
 
 /* Seçim çubuğu: yalnızca seçim varken görünür */
 .selection-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#eef4f1;border-bottom:1px solid #cfe2d9}
@@ -330,14 +269,11 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
    Arama boşluğu doldurur, sıralama sağda sabit durur. */
 .search-row{display:flex;align-items:center;gap:8px;padding:8px 12px 6px;background:#f5f6f8;
   flex-wrap:wrap;position:static;border-bottom:1px solid #e6e9ec}
-.search-row .search-wrap{flex:1 1 140px;margin:0;min-width:0}
 .search-row .search-wrap input{width:100%;padding:8px 11px;font-size:calc(13.5px * var(--text-scale))}
 .search-row .sort-control,.search-row .filter-control{flex:0 1 auto;margin:0;gap:0;font-size:13px;color:#3d444b}
 .search-row .sort-control select{max-width:min(190px,46vw);padding:8px 24px 8px 9px;font-size:calc(13px * var(--text-scale))}
 :root[data-theme="dark"] .search-row{background:#12161a;border-bottom-color:#2c333b}
 .search-wrap{display:flex;align-items:center;margin:0 0 0 auto}
-.search-wrap input{width:min(190px,42vw);padding:9px 12px;border:1px solid #d5d7da;border-radius:8px;
-  background:#fff;color:#222;font-size:calc(14px * var(--text-scale));font-family:inherit}
 .search-wrap input::placeholder{color:#8b9298}
 .search-wrap input:focus-visible{outline:2px solid #16845d;outline-offset:1px}
 /* Sıralama kutusu en sağda; etiket metni yok. */
@@ -361,7 +297,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Tur 21: fotoğraf alanı kaldırıldı; başlık satırı yalnızca ad + rozet taşır. */
 .medicine-title-line{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px}
 .medicine-title-line .medicine-title{flex:1 1 auto;min-width:0;margin:0}
-.medicine-select{align-self:flex-start;padding-top:2px;width:17px;min-width:17px;margin:0}
+.medicine-select{
+display:flex;align-items:flex-start;padding-top:2px;cursor:pointer;align-self:flex-start;width:17px;min-width:17px;margin:0
+}
 
 /* ---- Satır durum rozeti (kalan gün) ------------------------------------ */
 .medicine-badge{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;
@@ -378,8 +316,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* ---- Kullanım geçmişi penceresi ---------------------------------------- */
 #historyDialog{width:min(96vw,560px);max-height:88vh;overflow:auto}
 .history-summary{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
-.history-card{flex:1 1 140px;display:flex;flex-direction:column;gap:2px;padding:10px 12px;
-  background:#f5f8f6;border:1px solid #dbe7e1;border-radius:10px}
 .history-card-label{font-size:calc(11px * var(--text-scale));font-weight:700;letter-spacing:.03em;
   color:#5d6b64;text-transform:uppercase}
 .history-card-value{font-size:calc(22px * var(--text-scale));font-weight:800;color:#176b52}
@@ -420,11 +356,8 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .history-dose-time{min-width:44px;font-weight:700;color:#176b52}
 .history-dose-name{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .history-dose-state{font-size:calc(11px * var(--text-scale));color:#6b7570}
-.history-dose-actions{display:flex;gap:6px;margin-left:auto}
 .history-dose-actions button{padding:6px 10px;font-size:calc(12px * var(--text-scale))}
 .history-log{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0}
-.history-log-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;
-  background:#f8f9fa;font-size:calc(12px * var(--text-scale))}
 .history-log-when{min-width:104px;color:#6b7570}
 .history-log-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .history-log-state{padding:2px 8px;border-radius:999px;background:#e9edf0;color:#3d444b;
@@ -458,8 +391,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .today-card-art{flex:0 0 auto;width:84px;max-width:26vw}
 .today-card-art svg{display:block;width:100%;height:auto}
 .today-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.today-stat{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;
-  border:1px solid #ffffffa8;border-radius:12px;background:#ffffff9e}
 .today-stat strong{font-size:calc(21px * var(--text-scale));font-weight:800;line-height:1.1;
   font-variant-numeric:tabular-nums}
 .today-stat span{font-size:calc(10.5px * var(--text-scale));font-weight:700;letter-spacing:.6px;
@@ -474,7 +405,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
   z-index:1200;display:flex;align-items:center;gap:10px;max-width:min(94vw,460px);padding:10px 12px;
   border-radius:11px;background:#22262b;color:#f4f6f8;box-shadow:0 8px 24px #0006;font-size:13px}
 .undo-toast .primary{padding:7px 12px;font-size:13px;background:#2f9c7a;border-color:#2f9c7a}
-.medicine-row{position:relative;touch-action:pan-y}
 .medicine-row.swiping{transition:none;will-change:transform;background:#fff5f5}
 
 /* Karanlık tema: sistem tercihi ya da Ayarlar → Tema = Koyu */
@@ -487,7 +417,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .review,:root[data-theme="dark"] .sort-bar,
 :root[data-theme="dark"] .history-card{background:#1b2027;color:#e6e9ec}
 :root[data-theme="dark"] .medicine-row.swiping{background:#3a2326}
-:root[data-theme="dark"] .medicine-meta{color:#b3bcc6}
 :root[data-theme="dark"] .medicine-meta.end{color:#8d97a2}
 :root[data-theme="dark"] .medicine-meta.actual{color:#5fd0a4}
 :root[data-theme="dark"] .hint,:root[data-theme="dark"] .status,
@@ -533,19 +462,20 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .stock-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
 .stock-actions button{padding:9px 12px;font-size:calc(13px * var(--text-scale))}
 /* Tur 39: ⋮ menüsü — öğeler tek sırada, aynı boyda; sıra DOM sırasıyla aynı. */
-.medicine-menu button,.reminder-menu button{padding:12px 14px;min-height:40px;white-space:nowrap}
+.medicine-menu button,.reminder-menu button{
+border:0;background:none;text-align:left;color:#1d2329;border-radius:10px;cursor:pointer;font-size:calc(15px * var(--text-scale));padding:12px 14px;min-height:40px;white-space:nowrap
+}
 @media(max-width:560px){
   .medicine-menu,.reminder-menu{right:10px}
   .medicine-menu button,.reminder-menu button{padding:11px 13px;font-size:calc(14px * var(--text-scale))}
 }
 .medicine-alert.stock-out{border-color:#e2a1a1;border-left-color:#b3261e;background:#fff1f1;color:#7a1b16}
-.reminder-banner{background:#fff6e5}
+.reminder-banner{
+display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;padding:10px 12px;background:#fff6e5;border-bottom:1px solid #f0b8b8;color:#8f2020;font-size:calc(13px * var(--text-scale));font-weight:600
+}
 .history-medicines{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
-.history-medicine-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:8px 10px;border:1px solid #e3e5e8;border-radius:9px;background:#fff;font-size:calc(13px * var(--text-scale))}
 .history-medicine-row .history-medicine-name{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .history-medicine-row .history-medicine-stats{flex:0 0 auto;color:#4a5158;font-variant-numeric:tabular-nums}
-.history-medicine-row .history-medicine-percent{flex:0 0 auto;font-weight:800;color:#176b52;min-width:44px;text-align:right}
 
 /* Karanlık tema: kalan yüzeyler (FAB, uyarılar, fotoğraf/OCR, geçmiş satırları) */
 :root[data-theme="dark"] .fab{background:#2f9c7a;color:#08120e}
@@ -575,7 +505,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Doz notu, sebep ve elle doz kaydı */
 .history-dose-note{flex:1 1 100%;font-size:calc(11px * var(--text-scale));color:#6b7570}
 .history-log-note{flex:1 1 100%;font-size:calc(11px * var(--text-scale));color:#6b7570;font-style:italic}
-.history-dose-actions{flex-wrap:wrap}
+.history-dose-actions{
+display:flex;gap:6px;margin-left:auto;flex-wrap:wrap
+}
 :root[data-theme="dark"] .history-dose-note,:root[data-theme="dark"] .history-log-note{color:#9aa4ae}
 :root[data-theme="dark"] .history-log-row[data-state="skipped"],:root[data-theme="dark"] .history-log-row[data-state="missed"]{background:#2b2417}
 
@@ -609,9 +541,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* ---- Görsel dil: yumuşak kart listesi (Tur 11) -------------------------- */
 /* Liste kart ızgarasına döner: satırlar arasında boşluk, yuvarlak köşe, hafif
    gölge ve duruma göre renklenen sol şerit. Bilgi satırları korunur. */
-.medicine-list{display:grid;gap:10px;padding:10px 12px 14px;background:transparent}
-.medicine-row{background:#fff;border:1px solid #e3e6e9;border-radius:14px;
-  padding:14px 16px 12px 18px;box-shadow:0 1px 2px #0b1c2410}
+.medicine-list{
+background:transparent;display:grid;gap:10px;padding:10px 12px 14px
+}
+.medicine-row{
+position:relative;padding:14px 16px 12px 18px;border-top:1px solid #d7d7d7;background:#fff;touch-action:pan-y;border:1px solid #e3e6e9;border-radius:14px;box-shadow:0 1px 2px #0b1c2410
+}
 .medicine-row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;
   border-radius:0 4px 4px 0;background:#cfd6dc}
 .medicine-row[data-tone="urgent"]::before{background:#b3261e}
@@ -626,8 +561,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .medicine-row[data-tone="warn"] .stock-meter span{background:#dd8a1f}
 .medicine-row[data-tone="soon"] .stock-meter span{background:#d9b300}
 /* Etiket solda sönük, değer sağda kalın: beş bilgi satırı tek bakışta taranır. */
-.medicine-meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
-  margin:0;padding:5px 0;border-bottom:1px dashed #eceff2}
+.medicine-meta{
+font-size:calc(18px * var(--text-scale));color:#555;margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #eceff2
+}
 .medicine-meta:last-child{border-bottom:0}
 .medicine-meta-label{color:#5b646d;font-weight:600}
 .medicine-meta-value{color:#1d2329;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
@@ -651,8 +587,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     transition-duration:.001ms!important}
 }
 /* İkincil metinlerde okunabilir kontrast (WCAG AA). */
-.status{color:#5b646d}
-.hint{color:#59626b}
+.status{
+margin:10px 15px;color:#5b646d;font-size:calc(14px * var(--text-scale))
+}
+.hint{
+font-size:calc(13px * var(--text-scale));color:#59626b;line-height:1.45
+}
 /* Koyu tema: kart yüzeyi, şerit ve çubuk ayrı tonlarda. */
 :root[data-theme="dark"] .medicine-list{background:transparent}
 :root[data-theme="dark"] .medicine-row{background:#1b2027;border-color:#2c333b;box-shadow:none}
@@ -662,7 +602,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .medicine-row[data-tone="soon"]::before{background:#e5c94a}
 :root[data-theme="dark"] .medicine-row[data-tone="ok"]::before{background:#4fd1a1}
 :root[data-theme="dark"] .stock-meter{background:#2c333b}
-:root[data-theme="dark"] .medicine-meta{border-bottom-color:#262d35}
+:root[data-theme="dark"] .medicine-meta{
+color:#b3bcc6;border-bottom-color:#262d35
+}
 :root[data-theme="dark"] .medicine-meta-label{color:#9aa4ae}
 :root[data-theme="dark"] .medicine-meta-value{color:#e6e9ec}
 :root[data-theme="dark"] .empty-state{background:#1b2027;border-color:#39424c}
@@ -694,8 +636,6 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-list-view="compact"] .medicine-row:first-child{border-top:0}
 :root[data-list-view="compact"] .medicine-row::before{top:8px;bottom:8px;width:3px}
 :root[data-list-view="compact"] .medicine-badge{display:none}
-:root[data-list-view="compact"] .days-ring{display:grid}
-:root[data-list-view="compact"] .medicine-title{font-size:calc(14.5px * var(--text-scale));margin:0}
 :root[data-list-view="compact"] .medicine-title-line{gap:8px;align-items:center}
 :root[data-list-view="compact"] .stock-meter{height:4px;margin:7px 0 5px;max-width:230px}
 :root[data-list-view="compact"] .medicine-metas{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin-top:4px}
@@ -710,27 +650,38 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 /* Üst bölge: arama satırı yapışkan değil — liste ile birlikte kayar, böylece
    ilaç kartları çubuğun arkasında kesilmiş gibi görünmez. Arama kutusu odaklanınca
    ince bir halka alır. */
-.search-wrap input{transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+.search-wrap input{
+width:min(190px,42vw);padding:9px 12px;border:1px solid #d5d7da;border-radius:8px;background:#fff;color:#222;font-size:calc(14px * var(--text-scale));font-family:inherit;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease
+}
 .search-wrap:focus-within input{border-color:#16845d;box-shadow:0 0 0 3px #16845d22}
-.search-row .search-wrap{transition:transform .15s ease}
+.search-row .search-wrap{
+flex:1 1 140px;margin:0;min-width:0;transition:transform .15s ease
+}
 .search-row .search-wrap:focus-within{transform:translateY(-1px)}
 
 /* ＋ menüsü ve çekmece: kart diliyle aynı köşe/gölge/geçiş. */
-.add-menu{border-radius:14px;box-shadow:0 14px 34px #0b1c2424;padding:8px}
-.add-menu button,.menu-upload{border-radius:10px;transition:background .15s ease,transform .12s ease}
+.add-menu{
+position:fixed;pointer-events:auto;z-index:1000;left:12px;top:12px;width:min(270px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d5d7da;border-radius:14px;box-shadow:0 14px 34px #0b1c2424;padding:8px;display:flex;flex-direction:column;gap:3px
+}
+.add-menu button,.menu-upload{
+display:block;width:100%;text-align:left;padding:12px 11px;border:0;border-radius:10px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer;min-height:44px;white-space:normal;overflow-wrap:anywhere;transition:background .15s ease,transform .12s ease
+}
 .add-menu button:active,.menu-upload:active{transform:scale(.99)}
-.side-menu{width:min(80vw,300px);border-radius:0 16px 16px 0;box-shadow:0 16px 44px #0b1c2433;
-  gap:3px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
-.side-menu button{border-radius:10px;transition:background .15s ease}
-.side-menu .menu-separator{margin:6px 4px}
+.side-menu button{
+display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:10px;background:#fff;color:#222;font-size:calc(15px * var(--text-scale));font-weight:500;cursor:pointer;transition:background .15s ease
+}
+.side-menu .menu-separator{
+  margin: 6px 4px
+}
 @media(prefers-reduced-motion:reduce){
   .add-menu button,.menu-upload,.side-menu button,.search-row .search-wrap{transition:none}
   .add-menu button:active,.menu-upload:active{transform:none}
 }
 
 /* Geçmiş ekranı: uyum yüzdesi halka olarak, ilaç satırlarında ince çubuk. */
-.history-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"label ring" "note ring";
-  align-items:center;gap:2px 10px}
+.history-card{
+flex:1 1 140px;display:grid;flex-direction:column;gap:2px 10px;padding:10px 12px;background:#f5f8f6;border:1px solid #dbe7e1;border-radius:10px;grid-template-columns:1fr auto;grid-template-areas:"label ring" "note ring";align-items:center
+}
 .history-card .history-card-label{grid-area:label}
 .history-card .history-card-note{grid-area:note}
 .history-ring{grid-area:ring;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
@@ -753,7 +704,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 @media(prefers-reduced-motion:no-preference){
   :root[data-list-view="compact"] .medicine-title-line{flex-wrap:nowrap}
 }
-:root[data-list-view="compact"] .days-ring{order:3;margin-left:2px}
+:root[data-list-view="compact"] .days-ring{
+display:grid;order:3;margin-left:2px
+}
 :root[data-list-view="compact"] .kebab{order:4}
 :root[data-theme="dark"][data-list-view="compact"] .medicine-list{background:#1b2027;border-color:#2c333b}
 :root[data-theme="dark"][data-list-view="compact"] .medicine-row,
@@ -858,11 +811,12 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .menu-ico-svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;
   stroke-linecap:round;stroke-linejoin:round}
 
-.side-menu{width:min(86vw,330px);padding:14px 12px calc(18px + env(safe-area-inset-bottom,0px));
-  padding-top:calc(14px + env(safe-area-inset-top,0px));gap:2px;background:#fff;
-  border-radius:0 20px 20px 0;box-shadow:0 24px 60px #0b1c2440}
-.side-menu-head{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;margin-bottom:4px;
-  border-bottom:1px solid #eceff2}
+.side-menu{
+position:fixed;top:0;left:0;bottom:0;z-index:1300;display:flex;flex-direction:column;gap:2px;width:min(86vw,330px);padding:14px 12px calc(18px + env(safe-area-inset-bottom,0px));padding-top:calc(14px + env(safe-area-inset-top,0px));background:#fff;box-shadow:0 24px 60px #0b1c2440;overflow-y:auto;overscroll-behavior:contain;animation:side-menu-in .16s ease-out;border-radius:0 20px 20px 0
+}
+.side-menu-head{
+display:flex;align-items:center;gap:10px;padding:2px 4px 12px;color:#222;margin-bottom:4px;border-bottom:1px solid #eceff2
+}
 .side-menu-head .brand-logo{border-radius:10px;flex:0 0 auto}
 .side-menu-brand{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
 .side-menu-head .side-menu-brand strong{font-size:calc(16px * var(--text-scale));line-height:1.2;color:#1d2329}
@@ -904,7 +858,9 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .menu-text small{font-size:calc(11.5px * var(--text-scale));font-weight:500;color:#6b747c;line-height:1.3}
 .menu-count{flex:0 0 auto;min-width:24px;padding:2px 8px;border-radius:999px;background:#16845d;color:#fff;
   font-size:calc(11.5px * var(--text-scale));font-weight:800;text-align:center}
-.side-menu button:disabled{opacity:.5;cursor:not-allowed}
+.side-menu button:disabled{
+color:#9aa2a8;background:#fff;cursor:not-allowed;opacity:.5
+}
 
 .menu-foot{margin-top:auto;padding-top:10px;border-top:1px solid #eceff2}
 .side-menu .menu-foot button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
@@ -962,14 +918,15 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 :root[data-theme="dark"] .side-menu .menu-group button:focus-visible,
 :root[data-theme="dark"] .side-menu .menu-foot button:focus-visible,
 :root[data-theme="dark"] .side-menu .side-menu-close:focus-visible{outline-color:#4fd1a1}
-
-/* ---- Tur 28: sabit üst çubuk ve sayfa panelleri ------------------------ */
-/* --topbar-h JS ile ölçülür (syncTopbarHeight); CSS'teki 64px yalnızca ilk
-   boyama için yedektir. */
-:root{--topbar-h:64px;--topbar-btn:46px;--topbar-btn-gap:6px}
-.topbar{position:fixed;top:0;left:0;right:0;max-width:900px;margin:0 auto;z-index:900}
-body{padding-top:var(--topbar-h)}
-.app-update-notice{top:var(--topbar-h)}
+.topbar{
+height:auto;background:#fff;display:flex;align-items:center;gap:10px;padding:7px 12px;box-shadow:0 2px 6px #0001;font-size:20px;min-height:66px;flex-wrap:wrap;padding-top:calc(var(--safe-top) + 7px);padding-left:calc(var(--safe-left) + 12px);padding-right:calc(var(--safe-right) + 12px);position:fixed;top:0;left:0;right:0;max-width:900px;margin:0 auto;z-index:900
+}
+body{
+overflow-x:hidden;margin:0;background:#f5f6f8;color:#222;font-family:Arial,Helvetica,sans-serif;font-size:calc(16px * var(--text-scale));padding-left:var(--safe-left);padding-right:var(--safe-right);padding-top:var(--topbar-h)
+}
+.app-update-notice{
+position:sticky;top:var(--topbar-h);z-index:2000;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 12px;padding:12px 14px;border:1px solid #9bc8b7;border-left:4px solid #176b52;border-radius:9px;background:#eef8f3;color:#174b3b;box-shadow:0 3px 12px #00000012;font-size:14px;line-height:1.4
+}
 @media(max-width:400px){:root{--topbar-btn:42px}}
 /* Sayfa açıkken arka plan kaymaz, ＋ düğmesi gizlenir (sayfa tam ekrandır). */
 body.page-open{overflow:hidden}
@@ -980,13 +937,21 @@ body.page-open .fab-wrap{display:none}
    adları aynı puntoyu kullanır; punto ölçeği (Ayarlar → Yazı boyutu) ikisini
    birlikte büyütür. Kompakt listede satırlar sıkıştığı için değişken küçülür ve
    başlık da aynı oranda küçülür (ikisi yine eşit kalır). */
-:root{--list-title-size:calc(24px * var(--text-scale))}
+:root{
+--text-scale:1;--safe-top:env(safe-area-inset-top, 0px);--safe-left:env(safe-area-inset-left, 0px);--safe-right:env(safe-area-inset-right, 0px);--safe-bottom:env(safe-area-inset-bottom, 0px);--topbar-h:64px;--topbar-btn:46px;--topbar-btn-gap:6px;--list-title-size:calc(24px * var(--text-scale))
+}
 @media(max-width:560px){:root{--list-title-size:calc(20px * var(--text-scale))}}
 @media(min-width:700px){:root{--list-title-size:calc(26px * var(--text-scale))}}
 :root[data-list-view="compact"]{--list-title-size:calc(18px * var(--text-scale))}
-.brand strong{font-size:var(--list-title-size);line-height:1.2}
-.medicine-title{font-size:var(--list-title-size)}
-:root[data-list-view="compact"] .medicine-title{font-size:var(--list-title-size)}
+.brand strong{
+font-size:var(--list-title-size);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2
+}
+.medicine-title{
+font-size:var(--list-title-size);font-weight:600;margin-bottom:10px;padding-right:0;overflow-wrap:anywhere;display:block;width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:0;margin:0 0 10px;white-space:normal;word-break:break-word;overflow:visible;text-overflow:clip;hyphens:auto
+}
+:root[data-list-view="compact"] .medicine-title{
+font-size:var(--list-title-size);margin:0
+}
 
 /* ---- Tur 25/28: menüler ayrı bir sayfa olarak açılır ------------------- */
 /* Tur 25'te hatırlatıcılar sayfa oldu; Tur 28'de Ayarlar, İletişim, Kullanım
@@ -1156,7 +1121,9 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 .reminder-section-body.hidden{display:none}
 .reminder-section-head[aria-expanded="true"] .reminder-chevron{transform:rotate(180deg)}
 .reminder-section-head[aria-expanded="false"] .reminder-chevron{transform:none}
-.reminder-row{display:block;padding:0;overflow:visible;position:relative}
+.reminder-row{
+display:block;gap:10px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;padding:0;border:1px solid #e4e6e8;border-radius:10px;background:#fafbfc;overflow:visible;position:relative
+}
 .reminder-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;
   border:0;background:transparent;color:inherit;text-align:left;font:inherit}
 .reminder-head:active{background:#f1f4f7}
@@ -1219,8 +1186,9 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 /* ---- Tur 35: "Alındı · Bekliyor · Alınmadı" kartları düğme ---------------- */
 /* Kartlar artık <button>: yazı tipi/çerçeve sıfırlanır, dokunma geri bildirimi
    ve açık durum (aria-expanded) görünür olur. */
-.today-stat{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;
-  transition:transform .12s ease,box-shadow .12s ease}
+.today-stat{
+display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;border:1px solid #ffffffa8;border-radius:12px;background:#ffffff9e;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease
+}
 .today-stat:active{transform:scale(.97)}
 .today-stat:focus-visible{outline:2px solid #176b52;outline-offset:2px}
 .today-stat.active{box-shadow:0 0 0 2px #176b52 inset}
@@ -1283,9 +1251,15 @@ dialog.page-dialog .reminder-repeat{font-size:calc(12.5px * var(--text-scale))}
 .history-dose-actions .dose-taken[data-tone="ok"]{background:#16845d;border-color:#16845d;color:#fff}
 .history-dose-actions .dose-taken[data-tone="miss"]{background:#b3261e;border-color:#b3261e;color:#fff}
 .history-dose-actions .dose-taken[data-tone="wait"]{background:#fff;border-color:#d3d8dd;color:#26303a}
-.history-medicine-row{padding:10px 12px;border-radius:12px;box-shadow:0 1px 2px #0f172a0a}
-.history-medicine-row .history-medicine-percent{min-width:52px;padding:3px 9px}
-.history-log-row{padding:9px 11px;border:1px solid #e6e9ec;border-radius:10px;background:#fbfcfd}
+.history-medicine-row{
+display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e3e5e8;border-radius:12px;background:#fff;font-size:calc(13px * var(--text-scale));box-shadow:0 1px 2px #0f172a0a
+}
+.history-medicine-row .history-medicine-percent{
+flex:0 0 auto;font-weight:800;color:#176b52;min-width:52px;text-align:right;padding:3px 9px
+}
+.history-log-row{
+display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;background:#fbfcfd;font-size:calc(12px * var(--text-scale));border:1px solid #e6e9ec
+}
 :root[data-theme="dark"] .history-dose-card{background:#1b2027;border-color:#2c333b;box-shadow:none}
 :root[data-theme="dark"] .history-dose-card[data-tone="ok"]{background:#16241f;border-color:#284237}
 :root[data-theme="dark"] .history-dose-card[data-tone="miss"]{background:#2a1a1e;border-color:#40262b}

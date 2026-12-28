@@ -389,7 +389,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.50";
+const APP_BUILD = "2026.12.25.51";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -464,21 +464,6 @@ function bindMenuOutsideClose() {
   document.addEventListener("keydown", event => { if (event.key === "Escape") closeAllMenus(); });
 }
 const PAGE_SIZE = 10;
-const todayKey = () => {
-  const d=new Date();
-  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-};
-function parseDateValue(value) {
-  if(value instanceof Date&&!Number.isNaN(value.getTime()))return new Date(value.getFullYear(),value.getMonth(),value.getDate());
-  const s=String(value??"").trim();
-  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),y,mo,day;
-  if(m){y=+m[1];mo=+m[2];day=+m[3];}
-  else {m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(!m)return null;day=+m[1];mo=+m[2];y=+m[3];}
-  const d=new Date(y,mo-1,day);
-  return d.getFullYear()===y&&d.getMonth()===mo-1&&d.getDate()===day?d:null;
-}
-function dateKeyFrom(d) {return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
-const fmt = d => d ? [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join(".") : "—";
 const normalizeMedicine = m => ({
   ...m,id:m.id||(crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())),
   name:String(m.name||"").trim(),prescriptionDate:String(m.prescriptionDate||""),
@@ -1068,14 +1053,6 @@ function actualEnd(m) {
   d.setDate(d.getDate()+Math.max(0,daysOfSupply-1));
   return d;
 }
-function dateKey(date) {
-  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-}
-function daysUntil(date) {
-  const today=new Date(); today.setHours(0,0,0,0);
-  const target=new Date(date); target.setHours(0,0,0,0);
-  return Math.round((target-today)/86400000);
-}
 // Stoğu biten (0) ilaçlar: listede rozet "Süresi geçti" görünür, burada da uyarı çıkar.
 function outOfStockMedicines() {
   return medicines.filter(m => !m.archived && Number(m.dailyUse) > 0 && Number(m.stock) === 0);
@@ -1301,18 +1278,6 @@ const REMINDER_BANNER_DELAY = 15 * 60000; // "kullanılmadı" uyarısı için ge
 const REMINDER_CHECK_INTERVAL = 20000;
 const WEEKDAY_LABELS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const REPEAT_LABELS = {hourly:"Saatlik", daily:"Günlük", weekly:"Haftalık", monthly:"Aylık"};
-const pad2 = value => String(value).padStart(2, "0");
-const isoWeekday = date => ((date.getDay() + 6) % 7) + 1;
-const daysInMonth = date => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-const startOfDay = date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-const timeLabel = date => pad2(date.getHours()) + ":" + pad2(date.getMinutes());
-const occurrenceKey = date => dateKey(date) + "T" + timeLabel(date);
-function parseOccurrenceKey(key) {
-  const match = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-  if (!match) return null;
-  return new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], 0, 0);
-}
 let reminders = [];
 function readReminders() {
   try {
@@ -3097,9 +3062,6 @@ $("medicineForm").addEventListener("submit",event=>{
   }
   save();$("medicineDialog").close();form.reset();editingId=null;
 });
-function normalizeImportText(value) {
-  return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").toUpperCase().replace(/[^A-Z0-9./-]+/g," ").trim();
-}
 function parseMedicineCrop(text) {
   const lines=String(text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   let name="",prescriptionDate="",prescribedEndDate="",expectName=false,expectPrescription=false,expectEnd=false;
@@ -3192,16 +3154,6 @@ $("saveReview").addEventListener("click",()=>{
   showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
   save();pending=[];$("review").classList.add("hidden");$("status").textContent=valid.length+" yeni ilaç kaydedildi."+(pendingSkippedDuplicates? " "+pendingSkippedDuplicates+" tekrar kayıt atlandı.":"");
 });
-function normalizeMedicineName(value) {
-  return String(value||"")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g,"")
-    .toLowerCase()
-    .replace(/ı/g,"i")
-    .replace(/[^a-z0-9]+/g," ")
-    .trim()
-    .replace(/\s+/g," ");
-}
 function filterNewMedicines(records) {
   const known=new Set(medicines.map(m=>normalizeMedicineName(m.name)).filter(Boolean));
   const unique=[],seen=new Set();let skipped=0;

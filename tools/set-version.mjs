@@ -34,9 +34,11 @@ function currentVersion() {
 // Her giriş tek bir yerdeki tek bir sürüm yazımını hedefler; desen tutmazsa hata verir.
 const targets = (version) => [
   ["app.js", /const APP_BUILD = "[^"]*";/, 'const APP_BUILD = "' + version + '";'],
+  ["index.html", /common\.js\?v=[^"]+/, "common.js?v=" + version],
   ["index.html", /app\.js\?v=[^"]+/, "app.js?v=" + version],
   ["index.html", /styles\.css\?v=[^"]+/, "styles.css?v=" + version],
   ["index.html", /manifest\.webmanifest\?v=[^"]+/, "manifest.webmanifest?v=" + version],
+  ["sw.js", /common\.js\?v=[^"'`]+/, "common.js?v=" + version],
   ["sw.js", /app\.js\?v=[^"'`]+/, "app.js?v=" + version],
   ["sw.js", /styles\.css\?v=[^"'`]+/, "styles.css?v=" + version],
   ["sw.js", /manifest\.webmanifest\?v=[^"'`]+/, "manifest.webmanifest?v=" + version],

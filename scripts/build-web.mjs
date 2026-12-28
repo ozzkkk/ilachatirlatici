@@ -11,6 +11,7 @@ const out = path.join(root, "www");
 const ENTRIES = [
   "index.html",
   "privacy.html",
+  "common.js",
   "app.js",
   "styles.css",
   "sw.js",

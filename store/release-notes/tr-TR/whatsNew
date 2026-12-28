@@ -1,4 +1,4 @@
-• Ayarlarda gizlilik seçeneği: bildirimde yalnız "İlaç zamanı" görünür, ilaç adı gizlenir
-• Alarm gövdesi "Ayrıntılar için uygulamayı açın" olur; stok bildirimi ad vermez
-• "+" menüsünde PDF/Excel okuyucu göstergesi: hazır ya da çevrimdışı uyarısı
-• Seçenek kapatılınca alarmlar eski gövdelerle yeniden planlanır
+• Kod temizliği turu: uygulama kodunun ilk modülü (common.js) ayrıldı
+• CSS'te 42 seçicideki tekrar eden kurallar tekilleştirildi, görünüm aynı
+• Hiçbir davranış değişmedi; tüm testler güncel yapıyı koruyor
+• Sonraki sürümlerde modül ayrımı kademeli olarak sürdürülecek
