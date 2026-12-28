@@ -8,43 +8,6 @@ const persistSettings = () => {
   try { localStorage.setItem(SETTINGS_STORE, JSON.stringify(settings)); }
   catch (error) { $("status").textContent = "Bildirim ayarları kaydedilemedi: " + (error.message || error); }
 };
-// ---- Uygulama kilidi (PIN) --------------------------------------------
-// Tur 43 (#90): PIN artık Web Crypto PBKDF2 ile rastgele tuzdan türetilir
-// (rapor bulgusu 3.1). Kayıt biçimi: {v:2, salt, hash, it}. Web Crypto yoksa
-// (eski WebView) eski iki turlu özet DEVAM EDEN uyumluluk için kalır ve giriş
-// başarılı olduğunda PBKDF2'ye yükseltilir. PIN tek başına verileri ŞİFRELEMEZ;
-// yalnız uygulama ekranını kilitler (açıklama gizlilik sayfasında).
-const PIN_PBKDF2_ITERATIONS = 100000;
-function pinCryptoSubtle() {
-  return typeof window !== "undefined" && window.crypto && window.crypto.subtle
-    && typeof window.crypto.subtle.importKey === "function" ? window.crypto.subtle : null;
-}
-function pinHash(pin) {
-  const text = "ilac-takip|" + String(pin || "");
-  let h1 = 5381, h2 = 52711;
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    h1 = ((h1 * 33) ^ code) >>> 0;
-    h2 = ((h2 * 31) + code) >>> 0;
-  }
-  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
-}
-const pinHexFromBytes = bytes => Array.from(new Uint8Array(bytes)).map(b => b.toString(16).padStart(2, "0")).join("");
-async function pinSalt() {
-  const bytes = new Uint8Array(16);
-  window.crypto.getRandomValues(bytes);
-  return pinHexFromBytes(bytes);
-}
-// Aynı algoritma hem kayıt hem doğrulamada kullanılır: PBKDF2-SHA256, 100.000 tur, 256 bit.
-async function pinHashV2(pin, saltHex) {
-  const subtle = pinCryptoSubtle();
-  if (!subtle) throw new Error("Web Crypto kullanılamıyor.");
-  const encoder = new TextEncoder();
-  const key = await subtle.importKey("raw", encoder.encode(String(pin || "")), "PBKDF2", false, ["deriveBits"]);
-  const salt = Uint8Array.from((String(saltHex || "").match(/.{2}/g) || []).map(byte => parseInt(byte, 16)));
-  const bits = await subtle.deriveBits({name: "PBKDF2", salt, iterations: PIN_PBKDF2_ITERATIONS, hash: "SHA-256"}, key, 256);
-  return pinHexFromBytes(bits);
-}
 // Kayıtlı PIN doğrulaması: { ile başlayan kayıt v2 (PBKDF2); eski 16 haneli özet →
 // birebir karşılaştırma (başarılıysa Web Crypto varsa v2'ye yükseltilir).
 async function verifyPinStored(pin) {
@@ -78,20 +41,6 @@ async function setPinStored(pin) {
   const salt = await pinSalt();
   const hash = await pinHashV2(pin, salt);
   settings = {...settings, lockPin: JSON.stringify({v: 2, salt, hash, it: PIN_PBKDF2_ITERATIONS})};
-}
-// Yanlış deneme sınırı: 3. denemeden sonra artan bekleme (30 sn → 5 dk üst sınır).
-const PIN_FAIL_THRESHOLD = 3;
-const PIN_FAIL_BASE_SECONDS = 30;
-const PIN_FAIL_MAX_SECONDS = 300;
-function pinLockRemainingSeconds(now = Date.now()) {
-  return Math.max(0, Math.ceil((Number(settings.lockUntil || 0) - now) / 1000));
-}
-function pinLockSecondsForFails(fails) {
-  if (Number(fails || 0) < PIN_FAIL_THRESHOLD) return 0;   // eşik altında bekleme yok
-  return Math.min(PIN_FAIL_MAX_SECONDS, PIN_FAIL_BASE_SECONDS * Math.pow(2, Number(fails || 0) - PIN_FAIL_THRESHOLD));
-}
-function pinLockedMessage(seconds) {
-  return "Çok fazla yanlış deneme. " + seconds + " saniye sonra tekrar deneyin.";
 }
 // Yanlış PIN ortak akışı: sayacı artırır, gerekiyorsa beklemeyi kurar ve mesajı yazar.
 function lockPinFailed() {
@@ -301,7 +250,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.53";
+const APP_BUILD = "2026.12.25.54";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -792,7 +741,6 @@ function restoreSnapshot(snapshot) {
   render(); checkMedicineAlerts(); renderSnapshots(); syncNativeNotifications();
   $("status").textContent = restored.length + " ilaç kaydı " + fmtSnapshotWhen(snapshot.at) + " tarihli yedekten geri yüklendi.";
 }
-const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function dayDiff(fromKey, toKey) {
   const from=parseDateValue(fromKey), to=parseDateValue(toKey);
@@ -1163,68 +1111,11 @@ async function checkMedicineAlerts() {
 //   medicine    → ilaç kullanma zamanı (alarm çalar, 5 dk erteleme, en fazla 4 erteleme)
 //   appointment → randevu hatırlatıcısı
 // Alarm uygulama açıkken pencere + ses/titreşimle, kapalıyken yerel bildirimle gelir.
-const REMINDER_STORE = "ilac-takip-reminders-v1";
-const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
-const REMINDER_LOG_LIMIT = 400;
-const SNOOZE_MINUTES = 5;
-// Bildirim üzerindeki hızlı eylemler (yalnız APK/Android): Aldım · Ertele
-const DOSE_ACTION_TYPE = "DOSE_ACTIONS";
-const SNOOZE_ACTION_MINUTES = 15;
-let doseActionTypesRegistered = false;
-async function registerDoseActionTypes(plugin) {
-  if (!plugin || doseActionTypesRegistered || typeof plugin.registerActionTypes !== "function") return;
-  doseActionTypesRegistered = true;
-  try {
-    await plugin.registerActionTypes({types: [{
-      id: DOSE_ACTION_TYPE,
-      actions: [
-        {id: "take", title: "Aldım"},
-        {id: "snooze", title: SNOOZE_ACTION_MINUTES + " dk ertele"}
-      ]
-    }]});
-  } catch (error) { console.warn("Bildirim eylemleri kaydedilemedi:", error); }
-}
-const SNOOZE_LIMIT = 4;
-const ALARM_MAX_AGE = 6 * 3600000;        // bu kadar eski kaçırılan alarmlar tekrar çalmaz
-const REMINDER_BANNER_DELAY = 15 * 60000; // "kullanılmadı" uyarısı için gecikme
-const REMINDER_CHECK_INTERVAL = 20000;
-const WEEKDAY_LABELS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
-const REPEAT_LABELS = {hourly:"Saatlik", daily:"Günlük", weekly:"Haftalık", monthly:"Aylık"};
 let reminders = [];
-function readReminders() {
-  try {
-    const value = JSON.parse(localStorage.getItem(REMINDER_STORE) || "[]");
-    return Array.isArray(value) ? value.filter(item => item && typeof item === "object").map(normalizeReminder) : [];
-  } catch { return []; }
-}
 function writeReminders(list) {
   reminders = list.map(normalizeReminder);
   try { localStorage.setItem(REMINDER_STORE, JSON.stringify(reminders)); }
   catch (error) { $("status").textContent = "Hatırlatıcılar kaydedilemedi: " + (error.message || error); }
-}
-function normalizeReminder(value) {
-  const raw = value && typeof value === "object" ? value : {};
-  const kind = raw.kind === "appointment" ? "appointment" : "medicine";
-  const repeat = Object.prototype.hasOwnProperty.call(REPEAT_LABELS, raw.repeat) ? raw.repeat : "daily";
-  const timeMatch = String(raw.time || "").match(/^(\d{1,2}):(\d{2})$/);
-  const hour = timeMatch ? Math.min(23, Math.max(0, Number(timeMatch[1]))) : 9;
-  const minute = timeMatch ? Math.min(59, Math.max(0, Number(timeMatch[2]))) : 0;
-  const weekday = Math.min(7, Math.max(1, Math.round(Number(raw.weekday) || 1)));
-  const dayOfMonth = Math.min(31, Math.max(1, Math.round(Number(raw.dayOfMonth) || 1)));
-  return {
-    id: String(raw.id || uid()),
-    kind,
-    title: String(raw.title || "").trim(),
-    medicineId: raw.medicineId ? String(raw.medicineId) : "",
-    repeat,
-    time: pad2(hour) + ":" + pad2(minute),
-    weekday,
-    dayOfMonth,
-    startDate: parseDateValue(raw.startDate) ? dateKeyFrom(parseDateValue(raw.startDate)) : todayKey(),
-    endDate: parseDateValue(raw.endDate) ? dateKeyFrom(parseDateValue(raw.endDate)) : "",
-    enabled: raw.enabled === undefined ? true : Boolean(raw.enabled),
-    createdAt: Number(raw.createdAt) || Date.now()
-  };
 }
 // Geri yüklemede doz geçmişi de aynı sınıra budanır (writeReminderLog ile aynı kural);
 // budama yazmadan ÖNCE yapıldığı için atomik yazma tek setItem ile gerçekleşir.

@@ -19,6 +19,8 @@ const appJs = read("app.js");
 const commonJs = read("common.js");
 const settingsJs = read("settings.js");
 const themeJs = read("theme.js");
+const lockJs = read("lock.js");
+const remindersJs = read("reminders.js");
 const html = read("index.html");
 const sw = read("sw.js");
 const boot = read("test/boot.cjs");
@@ -87,9 +89,42 @@ check("app.js tema/görünüm işlevlerini yeniden tanımlamaz", [
   "function preferredDark() {", "function resolvedTheme(",
   "function applyListView() {", "function applyTheme() {"
 ].filter(d => appJs.includes(d)).length, 0);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 4) lock.js — PIN kripto ve kilitleme politikası modülü
+// ---------------------------------------------------------------------------
+check("lock.js kripto ve kilitleme yardımcılarını tanımlar", [
+  lockJs.includes("const PIN_PBKDF2_ITERATIONS = 100000;"),
+  lockJs.includes("function pinHash(pin) {"),
+  lockJs.includes("async function pinHashV2(pin, saltHex) {"),
+  lockJs.includes("function pinLockRemainingSeconds("),
+  lockJs.includes("function pinLockSecondsForFails(fails) {"),
+  lockJs.includes("function pinLockedMessage(seconds) {")].every(Boolean), true);
+check("app.js PIN kripto/politika tanımlarını yeniden yapmaz", [
+  "const PIN_PBKDF2_ITERATIONS = 100000;", "function pinHash(pin) {",
+  "async function pinHashV2(pin, saltHex) {", "function pinLockSecondsForFails(fails) {"
+].filter(d => appJs.includes(d)).length, 0);
+
+// ---------------------------------------------------------------------------
+// 7.1 dilim 5) reminders.js — hatırlatıcı ve alarm şeması modülü
+// ---------------------------------------------------------------------------
+check("reminders.js sabitleri ve yardımcıları tanımlar", [
+  remindersJs.includes('const REMINDER_STORE = "ilac-takip-reminders-v1";'),
+  remindersJs.includes("const REMINDER_LOG_LIMIT = 400;"),
+  remindersJs.includes("const REPEAT_LABELS = {"),
+  remindersJs.includes("function normalizeReminder(value) {"),
+  remindersJs.includes("function readReminders() {")].every(Boolean), true);
+check("app.js hatırlatıcı şemasını yeniden tanımlamaz", [
+  'const REMINDER_STORE = "ilac-takip-reminders-v1";',
+  "function normalizeReminder(value) {", "function readReminders() {"
+].filter(d => appJs.includes(d)).length, 0);
 check("index.html common.js'i app.js'ten önce yükler",
   html.indexOf('src="./common.js?v=') > -1 && html.indexOf('src="./common.js?v=') < html.indexOf('src="./app.js?v='), true);
-check("boot.cjs dört dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "settings.js", "theme.js", "app.js"\];/.test(boot), true);
+check("boot.cjs altı dosyayı sırayla eval eder", /const APP_FILES = \["common.js", "settings.js", "theme.js", "lock.js", "reminders.js", "app.js"\];/.test(boot), true);
+check("index.html lock.js ve reminders.js'i doğru sırada yükler",
+  html.indexOf('src="./lock.js?v=') > html.indexOf('src="./theme.js?v=') &&
+  html.indexOf('src="./reminders.js?v=') > html.indexOf('src="./lock.js?v=') &&
+  html.indexOf('src="./reminders.js?v=') < html.indexOf('src="./app.js?v='), true);
 check("index.html theme.js'i doğru sırada yükler",
   html.indexOf('src="./theme.js?v=') > html.indexOf('src="./settings.js?v=') && html.indexOf('src="./theme.js?v=') < html.indexOf('src="./app.js?v='), true);
 check("index.html settings.js'i doğru sırada yükler",
@@ -108,6 +143,13 @@ check("build:web theme.js'i kopyalar", /"theme.js",/.test(buildWeb), true);
 check("set-version theme.js'i damgalar", [
   /\["index.html", \/theme\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
   /"theme\.js\?v=" \+ version/.test(setVersion)].every(Boolean), true);
+check("sw.js lock.js ve reminders.js'i önbellekler",
+  /"\.\/lock\.js\?v=/.test(sw) && /"\.\/reminders\.js\?v=/.test(sw), true);
+check("build:web lock.js ve reminders.js'i kopyalar",
+  /"lock.js",/.test(buildWeb) && /"reminders.js",/.test(buildWeb), true);
+check("set-version lock.js ve reminders.js'i damgalar", [
+  /\["index.html", \/lock\\\.js\\\?v=\[\^"\]\+\//.test(setVersion),
+  /\["index.html", \/reminders\\\.js\\\?v=\[\^"\]\+\//.test(setVersion)].every(Boolean), true);
 check("build:web common.js'i kopyalar", /"common.js",/.test(buildWeb), true);
 
 // ---------------------------------------------------------------------------

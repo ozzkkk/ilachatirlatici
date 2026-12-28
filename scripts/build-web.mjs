@@ -14,6 +14,8 @@ const ENTRIES = [
   "common.js",
   "settings.js",
   "theme.js",
+  "lock.js",
+  "reminders.js",
   "app.js",
   "styles.css",
   "sw.js",

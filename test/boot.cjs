@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 // Tur 47 (#98): app.js modüllere bölünüyor — klasik betik yükleme sırasını taklit
 // etmek için dosyalar aynı sırayla tek eval'de birleştirilir (common.js → app.js).
-const APP_FILES = ["common.js", "settings.js", "theme.js", "app.js"];
+const APP_FILES = ["common.js", "settings.js", "theme.js", "lock.js", "reminders.js", "app.js"];
 const appJs = APP_FILES.map(file => fs.readFileSync(path.join(ROOT, file), "utf8")).join("\n;\n");
 
 const STORE = "ilac-hatirlatici-v1";

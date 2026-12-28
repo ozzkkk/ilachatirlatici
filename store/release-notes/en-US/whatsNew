@@ -1,3 +1,4 @@
-• Code cleanup round III: theme and list view (theme.js) moved to its own module
-• Load order: common.js → settings.js → theme.js → app.js
+• Code cleanup round IV: PIN crypto/policy (lock.js) and reminder schema (reminders.js) extracted
+• Moved uid helper into common.js
+• Load order: common.js → settings.js → theme.js → lock.js → reminders.js → app.js
 • No behavior changed; the full test suite guards the new structure

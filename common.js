@@ -57,3 +57,5 @@ function normalizeMedicineName(value) {
     .trim()
     .replace(/\s+/g," ");
 }
+
+const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());
