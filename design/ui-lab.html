@@ -732,6 +732,24 @@
     </div>
     <p class="note">Test: <code>test/notification-privacy.test.cjs</code> (29 kontrol).</p>
   </section>
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#334155">T</span><h2>Kod temizliği I: ilk modül + CSS tekilleştirme</h2>
+      <small>uygulandı (2026.12.25.51) · rapor Aşama 5 / 7.1 + 7.2 ilk dilim</small></div>
+    <p class="note"><b>Kapsam:</b> davranış değişikliği yok — tamamı testlerle korunan yapısal tur. Rapor: “modüllere ayırma tek seferde yapılmamalı; her adımda test çalıştırılmalı.”</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">7.1 · common.js:</b> app.js’ten ilk modül ayrıldı — tümüyle <b>saf</b> tarih/saat ve metin yardımcıları
+        (parseDateValue, fmt, timeLabel, occurrenceKey, normalizeMedicineName… 16 tanım). app.js artık bu tanımları
+        <b>yeniden yapmaz</b>, yalnız çağırır; yükleme sırası common.js → app.js (index.html, sw.js, test yürüteci ve build aynı sözleşmede).
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">7.2 · CSS tekilleştirme:</b> styles.css’te <b>42 seçicide 68 tekrar blok</b> tekilleştirildi
+        (body, .topbar, .medicine-row, .medicine-title, .side-menu, .hint… raporun listeledikleri dahil).
+        Son blok kazanır kuralıyla birleştirildi — <b>etkin değerler birebir korundu</b>; üç bayat test kontratı etkin değere sabitlendi.
+      </div>
+    </div>
+    <p class="note">Test: <code>test/structure-modules.test.cjs</code> (14 kontrol) — tekrarların geri dönüşünü engeller.</p>
+  </section>
 
   <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>

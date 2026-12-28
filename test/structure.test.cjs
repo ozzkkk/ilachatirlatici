@@ -92,25 +92,25 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("koyu tema kuralları", /:root\[data-theme="dark"\] body\{background:#12161a/.test(css), true);
   // Tur 15: uygulama adı ile ilaç adları aynı puntoyu paylaşır (--list-title-size).
   check("uygulama adı ve ilaç adı aynı büyüklükte", [
-    /\.brand strong\{font-size:var\(--list-title-size\);line-height:1\.2\}/.test(css),
-    /(^|\n)\.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)
+    /\.brand strong\{[^}]*font-size:var\(--list-title-size\)[^}]*line-height:1\.2/.test(css),
+    /\.medicine-title\{[^}]*font-size:var\(--list-title-size\)/.test(css)
   ], [true, true]);
   // Tur 23: ad ve düğmeler büyütüldü (telefon 20 px, masaüstü 26 px).
-  check("punto ölçekli tek kaynak", [/:root\{--list-title-size:calc\(24px \* var\(--text-scale\)\)\}/.test(css),
+  check("punto ölçekli tek kaynak", [/:root\{[^}]*--list-title-size:calc\(24px \* var\(--text-scale\)/.test(css),
     /@media\(max-width:560px\)\{:root\{--list-title-size:calc\(20px \* var\(--text-scale\)\)\}\}/.test(css),
     /@media\(min-width:700px\)\{:root\{--list-title-size:calc\(26px \* var\(--text-scale\)\)\}\}/.test(css)], [true, true, true]);
   check("kompakt görünümde de eşit", [/:root\[data-list-view="compact"\]\{--list-title-size:calc\(18px \* var\(--text-scale\)\)\}/.test(css),
-    /:root\[data-list-view="compact"\] \.medicine-title\{font-size:var\(--list-title-size\)\}/.test(css)], [true, true]);
+    /:root\[data-list-view="compact"\] \.medicine-title\{[^}]*font-size:var\(--list-title-size\)/.test(css)], [true, true]);
   // Üst çubuk düğmeleri: 46 px kutu, 24-25 px simge, 34 px logo.
-  check("üst çubuk düğmeleri büyük", [/:root\{--topbar-h:64px;--topbar-btn:46px/.test(css),
+  check("üst çubuk düğmeleri büyük", [/:root\{[^}]*--topbar-h:64px;--topbar-btn:46px/.test(css),
     /\.topbar \.icon-button\.topbar-icon\{[^}]*width:var\(--topbar-btn\);height:var\(--topbar-btn\)/.test(css),
     /\.topbar \.icon-button\.topbar-icon\{[^}]*font-size:25px/.test(css),
     /\.topbar \.home-button \.menu-ico-svg\{width:24px;height:24px/.test(css)], [true, true, true, true]);
   check("logo küçültüldü (34 → 26 px)", [/\.topbar \.brand-logo\{width:26px;height:26px/.test(css),
     /\.brand-logo\{[^}]*width:34px;height:34px/.test(css)], [true, true]);
-  check("üst çubuk yüksekliği ve ad puntosu", [/\.topbar\{height:64px/.test(css), /\.topbar\{height:auto;min-height:66px/.test(css),
-    /\.brand strong\{font-size:var\(--list-title-size\)/.test(css)], [true, true, true]);
-  check("yazı ölçeği değişkeni", /:root\{--text-scale:1\}/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
+  check("üst çubuk yüksekliği ve ad puntosu", [/:root\{[^}]*--topbar-h:64px/.test(css), /\.topbar\{[^}]*height:auto[^}]*min-height:66px/.test(css),
+    /\.brand strong\{[^}]*font-size:var\(--list-title-size\)/.test(css)], [true, true, true]);
+  check("yazı ölçeği değişkeni", /:root\{[^}]*--text-scale:1/.test(css) && /font-size:calc\(16px \* var\(--text-scale\)\)/.test(css), true);
   check("tik satırı satır tikleriyle aynı hizada", /\.sort-bar \.select-all-wrap\{[^}]*padding:0 0 0 19px/.test(css)
     && /\.medicine-select\{[^}]*width:17px/.test(css), true);
 
@@ -183,8 +183,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   await tick();
   const vdoc = visualApp.document;
   const firstRow = vdoc.querySelector("#medicineList .medicine-row");
-  check("liste kart ızgarası", /\.medicine-list\{display:grid;gap:10px/.test(css), true);
-  check("satır kart görünümü", /\.medicine-row\{background:#fff;border:1px solid #e3e6e9;border-radius:14px/.test(css), true);
+  check("liste kart ızgarası", /\.medicine-list\{[^}]*display:grid;gap:10px/.test(css), true);
+  check("satır kart görünümü", /\.medicine-row\{[^}]*border:1px solid #e3e6e9;border-radius:14px/.test(css), true);
   check("durum şeridi renkleri", [/\.medicine-row\[data-tone="urgent"\]::before\{background:#b3261e\}/.test(css),
     /\.medicine-row\[data-tone="ok"\]::before\{background:#16845d\}/.test(css)], [true, true]);
   check("satırda durum tonu işaretli", ["urgent", "warn", "soon", "ok", "none"].includes(firstRow.dataset.tone), true);
@@ -209,8 +209,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ["Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil", "Ayrıntılar", "Düzenle", "＋ Stok ekle", "−1 doz", "Sil"]);
   check("menüler satır başına bir kapsayıcı ve role=menu", [vdoc.querySelectorAll(".medicine-row > .medicine-menu").length,
     vdoc.querySelectorAll(".medicine-row .medicine-menu[role=menu]").length], [2, 2]);
-  check("menü öğeleri aynı boyda ve ölçekli", [/\.medicine-menu button,\.reminder-menu button\{padding:12px 14px;min-height:40px/.test(css),
-    /\.medicine-menu button,\.reminder-menu button\{font-size:calc\(15px \* var\(--text-scale\)\)\}/.test(css)], [true, true]);
+  check("menü öğeleri aynı boyda ve ölçekli", [/\.medicine-menu button,\.reminder-menu button\{[^}]*padding:12px 14px;min-height:40px/.test(css),
+    /\.medicine-menu button,\.reminder-menu button\{[^}]*font-size:calc\(15px \* var\(--text-scale\)\)/.test(css)], [true, true]);
   check("sil öğesi tehlike renginde, menüde düz stilde", [menuItems[4].classList.contains("danger"),
     /\.medicine-menu \.danger,\.reminder-menu \.danger\{background:none;border:0;/.test(css)], [true, true]);
 
@@ -227,16 +227,16 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     ring.querySelector("small").textContent.trim(), firstRow.querySelector(".medicine-badge").textContent],
     ["0", "günlük", "Bugün bitiyor"]);
   check("kart görünümünde halka gizli", /\.days-ring\{display:none/.test(css), true);
-  check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{display:grid\}/.test(css), true);
+  check("kompakt görünümde halka görünür", /:root\[data-list-view="compact"\] \.days-ring\{[^}]*display:grid/.test(css), true);
   check("kompakt görünüm tek kart listesi", /:root\[data-list-view="compact"\] \.medicine-list\{display:block/.test(css), true);
   check("kompakt görünümde rozet yerine halka", /:root\[data-list-view="compact"\] \.medicine-badge\{display:none\}/.test(css), true);
   // Tur 19: arama satırı kaydırınca yukarı gider; kartlar çubuğun arkasında kesilmez.
   check("üst bölge yapışkan değil", [/\.search-row\{[^}]*position:static/.test(css), /\.search-row\{[^}]*position:sticky/.test(css)], [true, false]);
-  check("sayfa yatayda kaymaz", /html\{overflow-x:hidden\}/.test(css) && /body\{overflow-x:hidden\}/.test(css), true);
+  check("sayfa yatayda kaymaz", /html\{[^}]*overflow-x:hidden/.test(css) && /body\{[^}]*overflow-x:hidden/.test(css), true);
   check("dokunma halkası kapatıldı", /-webkit-tap-highlight-color:transparent/.test(css), true);
   check("odak halkası yalnız klavyede", /button:focus:not\(:focus-visible\)/.test(css), true);
   check("arama odağında halka", /\.search-wrap:focus-within input\{border-color:#16845d/.test(css), true);
-  check("çekmece ve menü köşe/gölge tutarlı", [/\.add-menu\{border-radius:14px/.test(css), /\.side-menu\{width:min\(80vw,300px\);border-radius:0 16px 16px 0/.test(css)], [true, true]);
+  check("çekmece ve menü köşe/gölge tutarlı", [/\.add-menu\{[^}]*border-radius:14px/.test(css), /\.side-menu\{[^}]*width:min\(86vw,330px\)[^}]*border-radius:0 20px 20px 0/.test(css)], [true, true]);
   check("kompakt görünüm koyu tema desteği", /:root\[data-theme="dark"\] \.days-ring small\{color:#9aa4ae\}/.test(css), true);
   check("görsel satır testleri sonrası konsol hatası yok", visualApp.errors.length, 0);
   visualApp.close();
@@ -297,7 +297,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     (navHtml.match(/<use href="#i-[a-z]+"/g) || []).length >= 12], [14, true]);
   check("çekmece özeti ve alt not", [/id="menuSummary"/.test(navHtml), /menu-foot-note/.test(navHtml)], [true, true]);
   check("çekmece arşiv sayacı", [/id="archiveViewLabel"/.test(navHtml), /id="archiveCount" class="menu-count"/.test(navHtml)], [true, true]);
-  check("çekmece kart ve satır CSS", [/\.side-menu\{width:min\(86vw,330px\)/.test(css),
+  check("çekmece kart ve satır CSS", [/\.side-menu\{[^}]*width:min\(86vw,330px\)/.test(css),
     /\.side-menu \.menu-tile\{display:flex/.test(css), /\.side-menu \.menu-group button\{display:flex/.test(css)], [true, true, true]);
   check("çekmece simge ve sayaç CSS", [/\.menu-ico-svg\{width:20px;height:20px/.test(css),
     /\.menu-count\{flex:0 0 auto;min-width:24px/.test(css)], [true, true]);
@@ -512,7 +512,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("tur 25 davranışı korunur (modal değil)",
     [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"\]/.test(appJs),
      /dialog\.show\(\);/.test(appJs)], [true, true, true]);
-  check("üst çubuk sabit ve ad ortalı", [/\.topbar\{position:fixed;top:0;left:0;right:0/.test(css),
+  check("üst çubuk sabit ve ad ortalı", [/\.topbar\{[^}]*position:fixed;top:0;left:0;right:0/.test(css),
     /body\{padding-top:var\(--topbar-h\)\}/.test(css) || /body\{[^}]*padding-top:var\(--topbar-h\)/.test(css),
     /\.topbar-spacer\{/.test(css)], [true, true, true]);
   check("sayfa açıkken arka plan kilitli", [/\.page-open\{overflow:hidden\}/.test(css) || /body\.page-open\{overflow:hidden\}/.test(css),

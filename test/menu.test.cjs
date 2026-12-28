@@ -265,7 +265,9 @@ check("arama satırı kaydırınca taşmaz", /\.search-row\{[^}]*flex-wrap:wrap/
 check("arama satırı menü düğmesiyle hizalı", /\.search-row\{display:flex;align-items:center;gap:8px/.test(rowCss), true);
 check("seçim çubuğu ayrı satır değil", /\.sort-bar \.selection-bar\{[^}]*padding:0/.test(rowCss) && /\.sort-bar \.selection-bar\{[^}]*background:transparent/.test(rowCss), true);
 // Tur 19: kutu, kart içindeki tiklerle aynı sütuna oturur (liste 12px + kart 18px = 30px).
-check("tümünü seç satır hizasında (12px + 19px iç boşluk)", /\.sort-bar\{[^}]*padding:6px 12px/.test(rowCss) && /\.medicine-row\{[^}]*padding:16px 18px/.test(rowCss), true);
+// Tur 47 (#98): .medicine-row'un üç üst düzey bloğu tekilleştirildi; etkin padding
+// zaten "14px 16px 12px 18px" idi (son blok kazanır) — kontrat etkin değere sabitlendi.
+check("tümünü seç satır hizasında (12px + 18px iç boşluk)", /\.sort-bar\{[^}]*padding:6px 12px/.test(rowCss) && /\.medicine-row\{[^}]*padding:14px 16px 12px 18px/.test(rowCss), true);
 check("tümünü seç kutusu satır tikleriyle aynı sütunda", /\.sort-bar \.select-all-wrap\{[^}]*padding:0 0 0 19px/.test(rowCss)
   && /\.select-all-wrap input,\.medicine-select input\{[^}]*margin:0/.test(rowCss)
   && /\.medicine-select\{[^}]*width:17px/.test(rowCss), true);

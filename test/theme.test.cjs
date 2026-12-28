@@ -44,7 +44,8 @@ const appJs = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
   check("ayarlarda tema seçici", $("settingTheme").value, "system");
   check("koyu tema CSS kuralları", /:root\[data-theme="dark"\]/.test(css), true);
   check("koyu temada yüzey rengi", /:root\[data-theme="dark"\] \.history-card\{background:#1b2027/.test(css), true);
-  check("swipe CSS", /\.medicine-row\{position:relative;touch-action:pan-y\}/.test(css), true);
+  // Tur 47 (#98): .medicine-row tekilleştirildi — swipe sözleşmesi etkin blokta aranır.
+  check("swipe CSS", /\.medicine-row\{[^}]*touch-action:pan-y/.test(css), true);
 
   // --- 2) Ayarlardan koyu tema ------------------------------------------
   $("openMenu").click();
