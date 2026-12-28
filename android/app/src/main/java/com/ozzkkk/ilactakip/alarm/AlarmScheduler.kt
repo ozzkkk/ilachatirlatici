@@ -203,22 +203,33 @@ object AlarmScheduler {
     /** Cihaz yeniden başladıktan sonra gelecekteki alarmları yeniden kurar. */
     fun rescheduleAll(context: Context) {
         val now = System.currentTimeMillis()
-        val items = readAll(context).values.toList()
-        writeAll(context, emptyMap())
-        for (item in items) {
-            val at = item.optLong("at", 0L)
-            if (at <= now) continue
-            schedule(
-                context,
-                item.optString("id"),
-                at,
-                item.optString("title", ""),
-                item.optString("body", ""),
-                item.optBoolean("sound", true),
-                item.optBoolean("vibrate", true),
-                item.optInt("snooze", 0),
-                item.optString("doneLabel", "Tamam")
-            )
+        // Tur 42 (#88): güvenli yeniden planlama (rapor bulgusu 2.4). Depo başta
+        // BOŞALTILMAZ: eski "önce temizle, sonra kur" sırasında kurulum ortasında hata
+        // olsaydı henüz kurulmamış alarmlar kayboluyordu. Artık yalnız geçmişi geçen
+        // (veya kimliği boş) kayıtlar depodan düşer; kurulumu başarısız olan kayıt
+        // depoda kalır ve bir sonraki rescheduleAll'da yeniden denenir.
+        val all = readAll(context)
+        val drop = all.filterValues { it.optLong("at", 0L) <= now || it.optString("id").isBlank() }.keys.toList()
+        if (drop.isNotEmpty()) {
+            for (key in drop) all.remove(key)
+            writeAll(context, all)
+        }
+        for (item in all.values.toList()) {
+            try {
+                schedule(
+                    context,
+                    item.optString("id"),
+                    item.optLong("at", 0L),
+                    item.optString("title", ""),
+                    item.optString("body", ""),
+                    item.optBoolean("sound", true),
+                    item.optBoolean("vibrate", true),
+                    item.optInt("snooze", 0),
+                    item.optString("doneLabel", "Tamam")
+                )
+            } catch (error: Exception) {
+                Log.w(TAG, "Alarm yeniden kurulamadı, kayıt korunuyor: " + item.optString("id"), error)
+            }
         }
     }
 

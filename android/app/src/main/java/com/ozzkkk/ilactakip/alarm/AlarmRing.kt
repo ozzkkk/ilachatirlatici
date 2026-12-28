@@ -2,6 +2,7 @@ package com.ozzkkk.ilactakip.alarm
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +20,7 @@ import org.json.JSONObject
  */
 object AlarmRing {
     private const val PREFS = "ilac_alarm_ring"
+    private const val TAG = "AlarmRing"
     private const val KEY_CURRENT = "current"
     private const val KEY_QUEUE = "queue"
     private const val QUEUE_LIMIT = 12
@@ -54,7 +56,14 @@ object AlarmRing {
         val key = item.optString("id") + "@" + item.optLong("at")
         if (list.any { it.optString("id") + "@" + it.optLong("at") == key }) return list.size
         list.add(item)
-        while (list.size > QUEUE_LIMIT) list.removeAt(0)
+        // Tur 42 (#88): kuyruk dolduğunda en eski alarm sessizce silinmez; "missed" olarak
+        // işaretlenir. Web katmanı consume'da bu kaydı doz geçmişine "Kaçırıldı" yazar —
+        // böylece kuyruk dışında kalan alarm görünmez şekilde kaybolmaz (rapor bulgusu 2.3).
+        while (list.size > QUEUE_LIMIT) {
+            val dropped = list.removeAt(0)
+            Log.w(TAG, "Alarm kuyruğu doldu, en eski alarm kaçırıldı olarak işaretleniyor: " + dropped.optString("id"))
+            AlarmActions.record(context, dropped.optString("id"), "missed")
+        }
         val array = JSONArray()
         list.forEach { array.put(it) }
         prefs(context).edit().putString(KEY_QUEUE, array.toString()).apply()

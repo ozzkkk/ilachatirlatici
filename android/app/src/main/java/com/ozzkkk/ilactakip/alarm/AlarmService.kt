@@ -147,7 +147,10 @@ class AlarmService : Service() {
     /** Karar verildi: kaydet (gerekirse erteleme kur), sesi kes, kuyruktaki sıradakini çal. */
     private fun finishRinging(action: String) {
         val current = AlarmRing.current(this)
-        if (current != null) {
+        // Tur 42 (#88): erteleme kaydı YALNIZ snoozeCurrent() içinde dakika ve yeni alarm
+        // saatiyle birlikte yapılır. Burada ikinci bir kayıt oluşursa web katmanı iki kaydı
+        // da işler: 10/15 dk erteleme 5 dk'ya düşer ve sayaç iki kez artar (rapor bulgusu 2.1).
+        if (current != null && action != "snoozed") {
             val id = current.optString("id")
             if (id.isNotEmpty()) AlarmActions.record(this, id, action)
         }

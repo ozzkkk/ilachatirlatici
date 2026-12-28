@@ -571,6 +571,52 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#b3261e">A</span><h2>Alarm güvenilirliği paketi (inceleme raporu)</h2>
+      <small>uygulandı (2026.12.25.46) · rapor bulguları 2.1–2.4 + 9.2</small></div>
+    <p class="note"><b>Kapsam:</b> 27.12.2026 tarihli kod inceleme raporundaki KRİTİK/YÜKSEK alarm bulguları tek pakette giderildi.</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>2.1 · Erteleme çift kayıt</b><br><span style="color:#c99a95">10/15 dk erteleme 5 dk'ya düşüyor, sayaç iki artıyordu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> kayıt yalnız snoozeCurrent'ta (dakika + yeni saat); finishRinging ikinci kaydı atlıyor
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>2.2 · 48 alarm sınırı</b><br><span style="color:#c99a95">Saatlik hatırlatıcı 7 günde 168 alarm istiyor; plan 48'de kesiliyordu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> en yakın <b>200</b> alarm öncelikli; pencere her senkronda yeniden hesaplanır, kalan dönem devredilir
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>2.3 · Kuyruk (12) sessiz silme</b><br><span style="color:#c99a95">Taşan alarm hiç görünmeden kayboluyordu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> taşan alarm “Kaçırıldı” olarak geçmişe işlenir, günlüğe yazılır
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#2a1a1e;border:1px solid #40262b;color:#f0c0bb;font-size:12px">
+          <b>2.4 · rescheduleAll riskli</b><br><span style="color:#c99a95">Depo önce boşaltılıyordu; hata olursa alarmlar kayboluyordu</span>
+        </div>
+        <div style="flex:1;min-width:210px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>Düzeltildi:</b> yalnız geçmiş kayıtlar düşer; kurulamayan kayıt korunur, tekrar denenir
+        </div>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">9.2 · Tanılama (ilk dilim):</b> Ayarlar'daki “Uygulama kapalıyken çalması için” kartında artık
+        <b>planlanan alarm sayısı</b> ve <b>sıradaki alarm saati</b> yazıyor.
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px">Ayrıca: README'den kalan Tesseract ibaresi silindi, gizlilik politikası sürümü güncellendi.</p>
+    <p class="note">Test: <code>test/alarm-reliability.test.cjs</code> (29 kontrol: Kotlin kaynak sözleşmeleri + jsdom davranışları).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>

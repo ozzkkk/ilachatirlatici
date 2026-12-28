@@ -1,4 +1,5 @@
-• The arrow on reminder rows is gone: Close/Open, Edit and Delete now live in a ⋮ menu
-• Tapping a row shows next time, daily dose and snooze info; "Taken" stays in place
-• Picking a day in the history calendar lists that day's records in a panel
-• The record limit is now stated on screen: up to 400 dose entries, oldest are pruned
+• Snooze is now recorded once: the chosen 10/15 min is kept and the counter increments correctly
+• The 48-alarm cap is gone: the nearest 200 alarms are scheduled first, the rest rolls forward
+• A full alarm queue no longer drops entries silently — overflow is marked as "Missed"
+• After a reboot the alarm plan is rebuilt safely; failed entries are kept and retried
+• Settings now show the scheduled alarm count and the next alarm

@@ -1,4 +1,5 @@
-• Hatırlatıcı satırlarındaki ok kaldırıldı: Kapat/Aç, Düzenle ve Sil artık ⋮ menüsünde
-• Satıra dokununca sıradaki saat, günlük doz ve erteleme bilgisi açılır; Kullandım yerinde durur
-• Kullanım geçmişi takviminde bir gün seçilince o günün kayıtları panelde listelenir
-• Kayıt sınırı artık açıkça yazıyor: en fazla 400 doz kaydı tutulur, eskiler otomatik silinir
+• Erteleme artık tek kayıt: 10/15 dk seçimi korunur, erteleme sayacı doğru artar
+• 48 alarm sınırı kaldırıldı: en yakın 200 alarm öncelikli kurulur, kalan dönem devredilir
+• Alarm kuyruğu dolarsa taşan alarm "Kaçırıldı" olarak geçmişe işlenir, sessizce silinmez
+• Telefon yeniden başladığında alarm planı güvenli kurulur; başarısız kayıt kaybolmaz
+• Ayarlar'da planlanan alarm sayısı ve sıradaki alarm artık görünür
