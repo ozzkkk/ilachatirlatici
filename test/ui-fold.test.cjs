@@ -169,7 +169,7 @@ const reminder = overrides => ({
   check("karta dokununca detay açıldı", [detail.open, d$("medicineDetailTitle").textContent], [true, "Parol 500 mg"]);
   check("detayda doz miktarı", ddoc.querySelector(".md-dose").textContent, "Günlük 2 kapsül");
   check("detay hücreleri", [...ddoc.querySelectorAll(".md-cell .md-label")].map(n => n.textContent),
-    ["Mevcut miktar", "Günlük kullanım", "Kalan süre", "Reçete tarihi", "Doz bitiş tarihi", "Mevcut doz bitişi"]);
+    ["Mevcut miktar", "Günlük kullanım", "Kalan süre", "Reçete tarihi", "Doz bitiş tarihi", "Stok bitişi (tahmini)"]);
   check("detay hatırlatıcı satırı", [ddoc.querySelector(".md-reminder-clock").textContent,
     /Günlük/.test(ddoc.querySelector(".md-reminder-text").textContent)], ["09:00", true]);
   check("detay son kullanımlar (en yeni önce)", [...ddoc.querySelectorAll(".md-log")].map(n => [

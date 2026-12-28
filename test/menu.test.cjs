@@ -314,7 +314,7 @@ check("seçim kutusu ad ile aynı hizada", [
 check("fotoğraf ölçüsü değişkeni kalmadı", /--thumb-size/.test(rowCss), false);
 const metaLines = [...firstRow.querySelectorAll(".medicine-meta")].map(node => node.textContent.split("　")[0].trim());
 check("beş bilgi satırı", metaLines,
-  ["Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitiş Tarihi", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
+  ["Reçete Tarihi", "Doz Bitiş Tarihi", "Stok Bitişi (tahmini)", "Mevcut İlaç Miktarı", "Günlük Kullanım Miktarı"]);
 check("tik satırı yapışkan değil (listenin hemen üstünde)", /\.sort-bar\{[^}]*position:static/.test(rowCss), true);
 check("tik satırı çerçevesiz ve ince", /\.sort-bar\{[^}]*background:transparent;border:0/.test(rowCss)
   && /\.sort-bar\{[^}]*margin:12px 0 0/.test(rowCss), true);

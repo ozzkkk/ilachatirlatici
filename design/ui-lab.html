@@ -662,6 +662,39 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><span class="tag" style="background:#334155">T</span><h2>Test/yayın güvenilirliği + tanılama tamamlanması</h2>
+      <small>uygulandı (2026.12.25.48) · rapor bulguları 9.2, 9.1, 8.3, 5.2, 5.4</small></div>
+    <p class="note"><b>Kapsam:</b> raporun Aşama 3 maddeleri ve Aşama 4'ün ilk dilimi.</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">9.2 · Tanılama tamam:</b> Ayarlar kartında artık “Son alarm senkronizasyonu: tarih saat” ve
+        “Son senkron hatası: …” satırları da var. Başarılı senkron hatayı temizler. Ek olarak Tur 42'de tanıtılan
+        senkron satırındaki bir TypeError yakalanıp düzeltildi (her başarılı senkron hatalı sayılıyor, exact durumu güncellenmiyordu).
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>9.1 · Tarih etiketleri:</b> kartta ve detayda “Mevcut Doz Bitiş Tarihi” → <b>“Stok Bitişi (tahmini)”</b> — reçete bitişiyle karışmaz
+        </div>
+        <div style="flex:1;min-width:200px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>8.3 · Hata mesajları:</b> PDF/Excel okuyucu yüklenmezse çözüm adımı + CSV alternatifi yazılır
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>5.2 · Cihaz kontrol listesi:</b> README'ye 12 senaryolu test listesi eklendi (kilitli ekran, reboot, 5/10/15 dk erteleme, saat dilimi…)
+        </div>
+        <div style="flex:1;min-width:200px;padding:10px 12px;border-radius:12px;background:#16241f;border:1px solid #284237;color:#bfe6d4;font-size:12px">
+          <b>5.4 · CI sözleşmesi:</b> derlemesiz release çıkmaz — release adımı yalnız publish_release=true girdisiyle, başarılı derleme sonrası çalışır
+        </div>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">5.2 madde 12 · Saat dilimi:</b> bölge değişince mesaj çıkar, alarmlar yeni saate göre yeniden planlanır; aynı bölgede gereksiz mesaj yok.
+      </div>
+    </div>
+    <p class="note">Test: <code>test/release-readiness.test.cjs</code> (28 kontrol).</p>
+  </section>
+
+  <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>
       <small>uygulandı (2026.12.25.38) · #67 / #65</small></div>
     <p class="note"><b>Şikâyet:</b> “Bildirimler ekranı gereksiz kaplıyor / süre bildirimleri ekranı çok kaplıyor.”</p>
