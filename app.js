@@ -37,7 +37,12 @@ async function verifyPinStored(pin) {
 }
 async function setPinStored(pin) {
   const subtle = pinCryptoSubtle();
-  if (!subtle) { settings = {...settings, lockPin: pinHash(pin)}; return; }
+  if (!subtle) {
+    settings = {...settings, lockPin: pinHash(pin)};
+    const status = $("status");
+    if (status) status.textContent = "Uyarı: Cihazda güvenli şifreleme (Web Crypto) bulunamadı; PIN eski yöntemle saklandı.";
+    return;
+  }
   const salt = await pinSalt();
   const hash = await pinHashV2(pin, salt);
   settings = {...settings, lockPin: JSON.stringify({v: 2, salt, hash, it: PIN_PBKDF2_ITERATIONS})};
@@ -250,7 +255,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.56";
+const APP_BUILD = "2026.12.25.57";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;

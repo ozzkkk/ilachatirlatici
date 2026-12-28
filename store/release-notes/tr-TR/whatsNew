@@ -1,4 +1,4 @@
-• Bildirim gizliliği artık varsayılan olarak açık (ilaç adı ve doz gizli; ayarlardan açılabilir)
-• Android alarm işlem kuyruğu güçlendirildi (eşzamanlı erişim koruması, 500 kayıt sınırı, eşzamanlı diske yazma)
-• Gizlilik politikası güncellendi (IndexedDB kaldırıldı, sürüm 2026.12.25.56+)
-• Hatırlatıcı doz alanı için testler güncellendi ve eklendi
+• Android alarm planlama kayıtları diske eşzamanlı yazılıyor (commit)
+• Web Crypto yoksa PIN kaydederken kullanıcıya açık uyarı gösteriliyor
+• Teknik alarm olay günlüğü altyapısı eklendi (ilac-takip-alarm-tech-log-v1)
+• README harici bağımlılıklar (PDF.js/XLSX) ve çevrimdışı kullanım bilgisiyle güncellendi

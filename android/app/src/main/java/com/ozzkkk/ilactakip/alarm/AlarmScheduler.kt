@@ -41,7 +41,7 @@ object AlarmScheduler {
     private fun writeAll(context: Context, map: Map<String, JSONObject>) {
         val array = JSONArray()
         map.values.forEach { array.put(it) }
-        prefs(context).edit().putString(KEY_ALARMS, array.toString()).apply()
+        prefs(context).edit().putString(KEY_ALARMS, array.toString()).commit()
     }
 
     private fun requestCode(id: String, at: Long): Int = (id + "|" + at).hashCode()
