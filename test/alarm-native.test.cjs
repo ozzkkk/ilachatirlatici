@@ -72,7 +72,7 @@ const newBuffer = () => ({ alarms: [], notifications: [], actions: [], cancelled
   check("alarm kimliği hatırlatıcı + doz", medicineAlarm?.id, "r1|2026-12-24T15:00");
   check("alarm zamanı 15:00", new Date(medicineAlarm?.at).getHours(), 15);
   check("alarm başlığı", medicineAlarm?.title, "İlaç zamanı");
-  check("alarm gövdesi ilaç adı + doz + saat", medicineAlarm?.body, "Parol 500 mg · 2 tablet · 15:00");
+  check("alarm gövdesi varsayılan olarak gizli", medicineAlarm?.body, "Ayrıntılar için uygulamayı açın · 15:00.");
   check("ilaç alarmında düğme 'Kullandım'", medicineAlarm?.doneLabel, "Kullandım");
   check("alarm sesi/titreşimi ayardan", [medicineAlarm?.sound, medicineAlarm?.vibrate], [true, true]);
   check("erteleme sayacı sıfır", medicineAlarm?.snooze, 0);

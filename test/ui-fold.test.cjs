@@ -250,7 +250,10 @@ const reminder = overrides => ({
   const dose = createApp({
     when: NOW,
     records: [medicine({ id: "m1", name: "Parol 500 mg", stock: 30, dailyUse: 2 })],
-    storage: { [REMINDER_STORE]: [reminder({ id: "r1", time: "11:00" })] },
+    storage: {
+      [REMINDER_STORE]: [reminder({ id: "r1", time: "11:00" })],
+      "ilac-takip-settings-v1": { notificationPrivacy: false }
+    },
     stub: window => {
       window.console.warn = () => {};
       window.Capacitor = {
