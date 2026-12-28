@@ -1,2 +1,2 @@
-• Açılış ekranından WebView'a geçişteki siyah ekran düzeltildi
-• activity_main.xml ve MainActivity WebView arka planı açılış rengiyle (#176b52) eşitlendi
+• Koyu temada açılışta üstte bir anlığına görünen beyaz üst çubuk (FOUC) kökten düzeltildi
+• Tema tercihi (data-theme) artık CSS yüklenmeden önce eşzamanlı olarak uygulanıyor
