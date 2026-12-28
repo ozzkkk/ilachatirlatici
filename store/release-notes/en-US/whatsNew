@@ -1,4 +1,2 @@
-• Android alarm schedule records are now committed synchronously to disk
-• Added an explicit user warning when saving a PIN without Web Crypto support
-• Added a technical alarm event log helper (ilac-takip-alarm-tech-log-v1)
-• Updated README with external CDN dependencies (PDF.js/XLSX) and offline notes
+• Fixed the black screen and white square flash on launch (Android 12+/OneUI splash theme)
+• The app now launches cleanly with the brand green background (#176b52) and icon
