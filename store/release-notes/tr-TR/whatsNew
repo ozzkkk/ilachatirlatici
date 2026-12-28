@@ -1,2 +1,2 @@
-• Açılışta görünen siyah ekran ve beyaz kare kökten düzeltildi (MainActivity doğrudan AppTheme.NoActionBar + yerel Android 12+ values-v31/styles.xml)
-• Açılış ekranı marka yeşili (#176b52) ve simgeyle pürüzsüz açılıyor
+• Açılış ekranından WebView'a geçişteki siyah ekran düzeltildi
+• activity_main.xml ve MainActivity WebView arka planı açılış rengiyle (#176b52) eşitlendi
