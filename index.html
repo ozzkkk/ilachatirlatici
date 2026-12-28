@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.48">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.49">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.48">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.49">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./app.js?v=2026.12.25.48" defer></script>
+  <script src="./app.js?v=2026.12.25.49" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -194,6 +194,7 @@
     </section>
     <div id="searchRow" class="search-row">
       <label class="search-wrap" for="searchInput"><input id="searchInput" type="search" placeholder="İlaç ara" aria-label="İlaçlarda ara" autocomplete="off"></label>
+      <label class="filter-control" for="filterMedicines"><select id="filterMedicines" aria-label="İlaçları stoğa göre filtrele" title="Filtre: tüm ilaçlar · stoku bitenler · azalan stok (≤7 gün) · yakında bitenler"><option value="" selected>Tümü</option><option value="outOfStock">Stoku biten</option><option value="lowStock">Azalan stok</option><option value="endingSoon">Yakında biten</option></select></label>
       <label class="sort-control" for="sortMedicines"><select id="sortMedicines" aria-label="İlaçları tarihe göre sırala" title="Sıralama: mevcut doz bitişi · reçete tarihi · planlanan bitiş · eklenme sırası"><option value="actualEnd" selected>Mevcut bitiş</option><option value="prescriptionDate">Reçete</option><option value="prescribedEndDate">Planlanan</option><option value="">Eklenme</option></select></label>
     </div>
     <section id="medicineAlerts" class="medicine-alerts hidden" aria-live="polite"></section>
@@ -202,6 +203,7 @@
       <!-- Tur 35: OCR kaldırıldı; bu ekran PDF (metin katmanı) ve Excel/CSV aktarımını onaylatır. -->
       <div class="review-head"><h2>İçe aktarılan kayıtları kontrol et</h2><span id="importCount"></span></div>
       <p class="hint">Okunamayan veya eksik alanları kaydetmeden önce düzeltin. İçe aktarılan kayıt kendiliğinden kesin kabul edilmez.</p>
+      <p id="importSummary" class="hint import-summary" aria-live="polite"></p>
       <div id="reviewRows"></div>
       <div class="review-actions"><button id="cancelReview" type="button" class="secondary">Vazgeç</button><button id="saveReview" type="submit" class="primary">Onayla ve kaydet</button></div>
     </section>
@@ -461,7 +463,7 @@
       <div class="settings-grid">
         <label>Kaç gün önce<input id="settingDays" type="number" min="0" max="30" step="1" inputmode="numeric"></label>
         <label>Hangi tarihe göre<select id="settingSource">
-          <option value="actual">Mevcut doz bitişi (hesaplanan)</option>
+          <option value="actual">Stok bitişi (tahmini)</option>
           <option value="prescribed">Doz bitiş tarihi (reçete)</option>
           <option value="both">İkisi de</option>
         </select></label>

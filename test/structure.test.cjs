@@ -129,8 +129,8 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("tik satırı listenin hemen üstünde", $("sortBar").nextElementSibling.id, "medicineList");
   check("arama ve sıralama arama satırında", [$("searchRow").contains($("searchInput")), $("searchRow").contains($("sortMedicines"))], [true, true]);
   check("üst çubukta arama kutusu yok", Boolean(doc.querySelector(".topbar #searchInput")), false);
-  check("arama satırının iki öğesi", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
-    ["search-wrap", "sort-control"]);
+  check("arama satırının üç öğesi", [...$("searchRow").children].map(node => node.className.split(" ")[0]),
+    ["search-wrap", "filter-control", "sort-control"]);
   check("arama esneyen sütun kuralı", /\.search-row \.search-wrap\{[^}]*flex:1 1 140px/.test(css), true);
   check("seçim çubuğu başta gizli", $("selectionBar").classList.contains("hidden"), true);
   check("seçim çubuğu tikin sağında", [...$("sortBar").children].indexOf($("selectionBar")), 1);
@@ -458,7 +458,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
     /\.topbar \.brand-logo\{width:26px;height:26px/.test(css)], [true, true, true]);
   check("filtre satırı kaldırıldı", [tdoc.querySelector("#filterChips"), tdoc.querySelector("#chipsRow")], [null, null]);
   check("arama satırı aramayla başlar", [...t$("searchRow").children].map(node => node.className.split(" ")[0]),
-    ["search-wrap", "sort-control"]);
+    ["search-wrap", "filter-control", "sort-control"]);
   check("bugün kartı üst bölgede", tdoc.querySelector("main").firstElementChild.nextElementSibling.id, "todaySummary");
   check("kart başlık · sıradaki · sayaçlar",
     [tdoc.querySelector(".today-kicker").textContent.trim(), Boolean(t$("todayNextTime")),

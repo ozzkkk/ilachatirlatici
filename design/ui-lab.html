@@ -693,6 +693,27 @@
     </div>
     <p class="note">Test: <code>test/release-readiness.test.cjs</code> (28 kontrol).</p>
   </section>
+  <section class="card">
+    <div class="card-head"><span class="tag" style="background:#334155">T</span><h2>İçe aktarma önizleme özeti + stok filtreleri</h2>
+      <small>uygulandı (2026.12.25.49) · rapor bulguları 9.5, 9.3</small></div>
+    <p class="note"><b>Kapsam:</b> raporun Aşama 4 ikinci dilimi — Excel/PDF onay ekranı şeffaflaştı, listede stok filtresi geldi.</p>
+    <div class="demo" style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1a1f24 0%,#22282f 100%);border:1px solid #333c45">
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">9.5 · Önizleme özeti:</b> onay ekranının üstünde tek satır — “4 kayıt okundu · 2 tanesi yeni olarak kaydedilecek ·
+        1 tekrar (kaydedilmez) · 1 kayıtta ilaç adı eksik · 1 geçersiz tarih”. Tekrar ve eksik satırlar da <b>listelenir</b>
+        (eski davranışta sessizce atılıyordu); adı yazılan veya tarihi düzeltilen satır özette canlı tazelenir.
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#12181d;border:1px solid #2b343d;color:#cfd8de;font-size:12px">
+        <b style="color:#f0c76a">9.3 · Stok filtresi:</b> arama satırında ikinci seçmelik —
+        <span style="padding:1px 7px;border-radius:999px;background:#1d2b3a;color:#9fc6e8;font-size:11px;font-weight:700">Tümü</span>
+        <span style="padding:1px 7px;border-radius:999px;background:#2a1d1d;color:#e8a89f;font-size:11px;font-weight:700">Stoku biten</span>
+        <span style="padding:1px 7px;border-radius:999px;background:#2a241d;color:#e8c89f;font-size:11px;font-weight:700">Azalan stok</span>
+        <span style="padding:1px 7px;border-radius:999px;background:#1d2a24;color:#9fe8c2;font-size:11px;font-weight:700">Yakında biten</span>
+        — azalan/yakında 7 günlük eşik; arama, sıralama ve sayfalama ile birlikte çalışır, tercih cihazda saklanır.
+      </div>
+    </div>
+    <p class="note">Test: <code>test/filter-import.test.cjs</code> (40 kontrol).</p>
+  </section>
 
   <section class="card">
     <div class="card-head"><span class="tag" style="background:#2f5fa8">T</span><h2>Katlanır hatırlatıcı listesi + tek satır uyarı</h2>

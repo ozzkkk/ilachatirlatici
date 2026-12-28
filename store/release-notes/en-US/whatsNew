@@ -1,5 +1,4 @@
-• Alarm diagnostics completed: the settings card now also shows last sync time and last sync error
-• "Current dose end date" became "Stock end (estimate)" so it is not confused with the prescription end
-• If the PDF/Excel reader fails to load, a fix step and a CSV alternative are shown
-• Time zone changes are detected and alarms are re-scheduled for the new zone
-• Fixed a TypeError in the sync record; README gained a 12-step device test checklist
+• Excel/PDF review screen gains a summary line: records read, saved as new, duplicates
+• Duplicate and incomplete rows are listed too; the summary refreshes as you edit
+• Stock filter in the list header: Out of stock · Running low · Ending soon (7 days)
+• Filter choice is stored on device and works with search and paging

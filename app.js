@@ -387,7 +387,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.48";
+const APP_BUILD = "2026.12.25.49";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -418,6 +418,32 @@ function writeStoredChoice(key, value) {
 let sortKey = readStoredChoice(SORT_STORE, SORT_KEYS, "actualEnd");
 // Arama: liste yalnızca adı eşleşen ilaçları gösterir (oturum boyunca).
 let searchQuery = "";
+// Tur 45 (#94): stok temelli filtre (rapor bulgusu 9.3) — Tur 26'da kaldırılan hatırlatıcı
+// aciliyet filtresinin geri dönüşü DEĞİL; arama satırındaki ayrı seçmelikten çalışır ve
+// tercih cihazda saklanır. Tümü (varsayılan) mevcut davranışı korur.
+// NOT: Tur 26'da kaldırılan DURUM filtresi (Tümü · Acil · Yakın · Süresi geçen çipleri ve
+// eski filtre deposu) geri gelmiyor; stok filtresinin deposu kasıtlı olarak farklıdır.
+const FILTER_STORE = "ilac-takip-stock-filter-v1";
+const FILTER_KEYS = ["", "outOfStock", "lowStock", "endingSoon"];
+const FILTER_DAYS = 7;
+let filterKey = readStoredChoice(FILTER_STORE, FILTER_KEYS, "");
+function matchesFilter(m) {
+  if (!filterKey) return true;
+  const stock = Number(m.stock) || 0, daily = Number(m.dailyUse) || 0;
+  if (filterKey === "outOfStock") return daily > 0 && stock === 0;
+  if (filterKey === "lowStock") return daily > 0 && stock > 0 && stock / daily <= FILTER_DAYS;
+  if (filterKey === "endingSoon") {
+    if (daily > 0 && stock === 0) return false;   // tükenmiş olan zaten "Stoku biten"de
+    // Reçete bitişi VEYA stok bitişinden herhangi biri yakın olabilir (rapor 9.1: iki ayrı kavram).
+    const candidates = [actualEnd(m), parseDateValue(m.prescribedEndDate)].filter(Boolean);
+    if (!candidates.length) return false;
+    return candidates.some(end => {
+      const days = daysUntil(end);
+      return days !== null && days >= 0 && days <= FILTER_DAYS;
+    });
+  }
+  return true;
+}
 // Tur 39/41: kart başına ⋮ menüleri (ilaç + hatırlatıcı) — dış tık/Escape ile kapanır
 // (dinleyici bir kez bağlanır; ilaç listesi boşken de hatırlatıcı menüsü için bağlanır).
 let medMenuOutsideBound = false;
@@ -2517,7 +2543,9 @@ function render() {
   const sortSelect = $("sortMedicines");
   if (sortSelect && sortSelect.value !== sortKey) sortSelect.value = sortKey;
   const inView = medicines.filter(m => Boolean(m.archived) === showingArchive);
-  const visible = sortForDisplay(inView.filter(matchesSearch));
+  const visible = sortForDisplay(inView.filter(m => matchesSearch(m) && matchesFilter(m)));
+  const filterSelect = $("filterMedicines");
+  if (filterSelect && filterSelect.value !== filterKey) filterSelect.value = filterKey;
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   currentPage = Math.min(Math.max(1, currentPage), pageCount);
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -2576,9 +2604,11 @@ function render() {
     addPageButton("Sonraki", currentPage + 1, currentPage === pageCount);
   }
   if (!visible.length) {
-    const narrowed = Boolean(searchQuery);
-    const message = searchQuery
-      ? "“" + searchQuery + "” ile eşleşen ilaç yok."
+    const narrowed = Boolean(searchQuery) || Boolean(filterKey);
+    const message = searchQuery && filterKey
+      ? "Bu filtre ve aramayla eşleşen ilaç yok."
+      : searchQuery ? "“" + searchQuery + "” ile eşleşen ilaç yok."
+      : filterKey ? "Bu filtreyle eşleşen ilaç yok."
       : showingArchive ? 'Arşivde ilaç bulunmuyor.' : 'Henüz ilaç kaydı yok.';
     // Arama yokken boş liste bir çağrıya dönüşür: tek dokunuşla ilk ilaç eklenir.
     const withAction = !narrowed && !showingArchive;
@@ -2679,7 +2709,7 @@ function render() {
 // gelen dokunuş kutuyu ikinci kez çevirse bile davranış şaşmaz; aynı dokunuşta
 // iki olay (click + change) gelirse 80 ms içinde ikincisi yok sayılır.
 function toggleSelectAll() {
-  const visible = medicines.filter(m => Boolean(m.archived) === showingArchive);
+  const visible = medicines.filter(m => Boolean(m.archived) === showingArchive && matchesSearch(m) && matchesFilter(m));
   const pageItems = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const allSelected = pageItems.length > 0 && pageItems.every(m => selectedIds.has(m.id));
   if (allSelected) pageItems.forEach(m => selectedIds.delete(m.id));
@@ -2752,6 +2782,13 @@ $("undoButton").addEventListener("click", () => {
   if (action) action();
 });
 bindSwipeToDelete();
+$("filterMedicines").addEventListener("change", event => {
+  // Tur 45 (#94): stok filtresi — tercih cihazda saklanır, sayfa 1'e döner.
+  filterKey = FILTER_KEYS.includes(event.target.value) ? event.target.value : "";
+  writeStoredChoice(FILTER_STORE, filterKey);
+  currentPage = 1;
+  render();
+});
 $("sortMedicines").addEventListener("change", event => {
   sortKey = SORT_KEYS.includes(event.target.value) ? event.target.value : "actualEnd";
   writeStoredChoice(SORT_STORE, sortKey);
@@ -3058,15 +3095,48 @@ function parseMedicineCrop(text) {
 }
 function showReview() {
   $("review").classList.remove("hidden");$("importCount").textContent=pending.length+" kayıt";$("reviewRows").innerHTML="";
+  // Tekrar tespiti render anında: listede zaten var olan adlar + dosya içindeki yinelenenler.
+  const knownNames=new Set(medicines.map(item=>normalizeMedicineName(item.name)).filter(Boolean));
+  const seenInFile=new Set();
+  pending.forEach(record=>{
+    const key=normalizeMedicineName(record.name);
+    record.__duplicate=Boolean(key)&&(knownNames.has(key)||seenInFile.has(key));
+    if(key)seenInFile.add(key);
+  });
   pending.forEach((m,i)=>{
     const item=document.createElement("div");item.className="import-row";const missing=[];
     if(!m.name)missing.push("ilaç adı");if(!m.prescriptionDate)missing.push("reçete tarihi");if(!m.prescribedEndDate)missing.push("doz bitiş tarihi");
+    if(m.prescriptionDate&&!parseDateValue(m.prescriptionDate))missing.push("reçete tarihi geçersiz");if(m.prescribedEndDate&&!parseDateValue(m.prescribedEndDate))missing.push("doz bitiş tarihi geçersiz");
+    if(m.__duplicate)missing.push("tekrar: kaydedilmez");
     item.innerHTML='<label>İlaç adı<input data-i="'+i+'" data-k="name" value="'+esc(m.name)+'"></label><label>Reçete tarihi<input data-i="'+i+'" data-k="prescriptionDate" value="'+esc(m.prescriptionDate)+'" placeholder="GG.AA.YYYY"></label><label>Doz bitiş tarihi<input data-i="'+i+'" data-k="prescribedEndDate" value="'+esc(m.prescribedEndDate)+'" placeholder="GG.AA.YYYY"></label><label>Mevcut miktar<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="stock" value="'+esc(m.stock??0)+'"></label><label>Günlük kullanım<input type="number" min="0" step="0.5" data-i="'+i+'" data-k="dailyUse" value="'+esc(m.dailyUse??0)+'"></label>'+(missing.length?'<p class="hint import-warning">Kontrol gerekli: '+esc(missing.join(", "))+' okunamadı. Bu satırı kaydetmeden önce doğrulayın.</p>':"");
     $("reviewRows").append(item);
   });
+  renderImportSummary();
+}
+// Tur 45 (#94): kaydetmeden önce önizleme özeti (rapor bulgusu 9.5) — kaç kayıt okundu,
+// kaçı kaydedilecek, kaç tekrar/eksik ad/geçersiz tarih var. Her düzenlemede tazelenir.
+function importIssueFor(m) {
+  const issues = [];
+  if (!String(m.name || "").trim()) issues.push("ilaç adı eksik");
+  if (m.prescriptionDate && !parseDateValue(m.prescriptionDate)) issues.push("reçete tarihi geçersiz");
+  if (m.prescribedEndDate && !parseDateValue(m.prescribedEndDate)) issues.push("doz bitiş tarihi geçersiz");
+  return issues;
+}
+function renderImportSummary() {
+  const node = $("importSummary");
+  if (!node) return;
+  if (!pending.length) { node.textContent = ""; return; }
+  const {unique, skipped} = filterNewMedicines(pending);
+  const missingName = pending.filter(m => !String(m.name || "").trim()).length;
+  const invalid = pending.filter(m => importIssueFor(m).some(text => text.includes("geçersiz"))).length;
+  const parts = [pending.length + " kayıt okundu", unique.length + " tanesi yeni olarak kaydedilecek"];
+  if (skipped) parts.push(skipped + " tekrar (kaydedilmez)");
+  if (missingName) parts.push(missingName + " kayıtta ilaç adı eksik");
+  if (invalid) parts.push(invalid + " geçersiz tarih");
+  node.textContent = parts.join(" · ");
 }
 $("reviewRows").addEventListener("input",event=>{
-  const el=event.target;if(el.dataset.i!==undefined){const i=Number(el.dataset.i),k=el.dataset.k;pending[i][k]=["stock","dailyUse"].includes(k)?Number(el.value):el.value;}
+  const el=event.target;if(el.dataset.i!==undefined){const i=Number(el.dataset.i),k=el.dataset.k;pending[i][k]=["stock","dailyUse"].includes(k)?Number(el.value):el.value;renderImportSummary();}
 });
 $("cancelReview").addEventListener("click",()=>{$("review").classList.add("hidden");pending=[];});
 $("saveReview").addEventListener("click",()=>{
@@ -3111,19 +3181,20 @@ function filterNewMedicines(records) {
   return {unique,skipped};
 }
 async function finishImport(found,label) {
-  const filtered=filterNewMedicines(found);
-  pending=filtered.unique;
-  pendingSkippedDuplicates=filtered.skipped;
-  if(!pending.length){
+  if(!found.length){
     $("review").classList.add("hidden");
-    $("status").textContent=filtered.skipped
-      ? "Yeni ilaç bulunamadı. "+filtered.skipped+" kayıt daha önce eklenmiş olduğu için atlandı."
-      : label+" içinde ilaç kayıtları bulunamadı. Tam ekran ve net görüntü veya başlık satırlı Excel dosyası deneyin.";
+    $("status").textContent=label+" içinde ilaç kayıtları bulunamadı. Tam ekran ve net görüntü veya başlık satırlı Excel dosyası deneyin.";
     return;
   }
+  // Tur 45 (#94): önizlemede BÜTÜN satırlar görülür (rapor bulgusu 9.5). Tekrar ve
+  // eksik satırlar işaretlenerek listelenir; kullanıcı adı düzeltirse kaydedilebilir
+  // hâle gelir. Tekrarlar "Onayla ve kaydet" aşamasında yine atlanır.
+  const filtered=filterNewMedicines(found);
+  pendingSkippedDuplicates=filtered.skipped;
+  pending=found;
   showReview();
   const incomplete=pending.filter(m=>!m.name||!m.prescriptionDate||!m.prescribedEndDate).length;
-  $("status").textContent=pending.length+" yeni ilaç bulundu"+(filtered.skipped?"; "+filtered.skipped+" tekrar kayıt atlandı":"")+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
+  $("status").textContent=filtered.unique.length+" yeni ilaç bulundu"+(filtered.skipped?"; "+filtered.skipped+" tekrar kayıt işaretlendi":"")+(incomplete?"; "+incomplete+" kayıtta eksik alan var, lütfen kontrol edin.":"; kaydetmeden önce bilgileri doğrulayın.");
 }
 /* ---- PDF'ten ilaç aktarma (metin katmanı) ----------------------------- */
 // Tur 35: OCR tamamen kaldırıldı. PDF artık **metin katmanından** okunur
@@ -3264,7 +3335,10 @@ async function importSpreadsheet(file) {
     if(nameCol<0){if(headerIndex>=0)throw new Error("'İlaç Adı' sütunu bulunamadı.");nameCol=0;prescriptionCol=1;endCol=2;stockCol=3;dailyCol=4;}
     const first=headerIndex>=0?headerIndex+1:0,imported=[];
     for(const row of rows.slice(first)){
-      const name=String(row[nameCol]??"").trim();if(!name)continue;
+      const name=String(row[nameCol]??"").trim();
+      // Tur 45 (#94): adı boş ama içeriği olan satırlar da önizlemeye girer — kullanıcı
+      // adı kaydetmeden önce doldurabilir; tamamen boş satırlar atlanır.
+      if(!name&&!row.some(cell=>String(cell??"").trim()))continue;
       imported.push({name,prescriptionDate:prescriptionCol>=0?spreadsheetCellDate(row[prescriptionCol]):"",prescribedEndDate:endCol>=0?spreadsheetCellDate(row[endCol]):"",stock:stockCol>=0?Number(row[stockCol])||0:0,dailyUse:dailyCol>=0?Number(row[dailyCol])||0:0});
     }
     await finishImport(imported,"Excel dosyası");
@@ -3739,7 +3813,7 @@ async function downloadCsv(filename, rows) {
     return false;
   }
 }
-const CSV_LIST_HEADER = ["İlaç Adı", "Reçete Tarihi", "Doz Bitiş Tarihi", "Mevcut Doz Bitişi", "Miktar", "Günlük Kullanım"];
+const CSV_LIST_HEADER = ["İlaç Adı", "Reçete Tarihi", "Doz Bitiş Tarihi", "Stok Bitişi (tahmini)", "Miktar", "Günlük Kullanım"];
 async function exportListCsv() {
   hideAddMenu();
   const rows = pdfListRows();

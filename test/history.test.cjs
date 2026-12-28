@@ -165,7 +165,7 @@ const buildLog = (entries) => Object.fromEntries(entries);
   $("exportCsv").click();
   await tick();
   check("liste CSV üretildi", files.length, 2);
-  check("liste CSV başlığı", files[1].text.split("\r\n")[0].slice(1), "İlaç Adı;Reçete Tarihi;Doz Bitiş Tarihi;Mevcut Doz Bitişi;Miktar;Günlük Kullanım");
+  check("liste CSV başlığı", files[1].text.split("\r\n")[0].slice(1), "İlaç Adı;Reçete Tarihi;Doz Bitiş Tarihi;Stok Bitişi (tahmini);Miktar;Günlük Kullanım");
   check("liste CSV satırı", files[1].text.split("\r\n")[1].split(";")[0], "Parol 500 mg");
   check("liste CSV durum metni", /ilaç CSV olarak dışa aktarıldı/.test($("status").textContent), true);
   check("konsol hatası yok", app.errors.length, 0);
