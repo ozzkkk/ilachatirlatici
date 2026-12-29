@@ -7,6 +7,18 @@ gerçek cihazda hangi ölçümlerin yapılacağını ve sonuçların nasıl yoru
 > depodaki hiçbir test/rapor cihaz ölçümü iddiası taşımaz. Ölçümler yalnızca senin cihazında,
 > bu protokolle üretilir.
 
+## 0. APK
+
+| Alan | Değer |
+|---|---|
+| Sürüm | `2026.12.25.63` (debug, sabit debug anahtarıyla imzalı) |
+| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.63/app-debug.apk |
+| Kurulum | APK'yı telefona indir → "Bilinmeyen kaynaklara izin ver" → kur. Aynı anahtarla imzalı olduğu için önceki sürümün **üzerine** kurulur. |
+| Doğrulama | CI `Build Android APK` derlemesi geçti (birim testleri + `assembleDebug` + widget paket denetimi) ve APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
+
+Samsung cihazda ölçüm yaparken bu derlemeyi kullan; teşhis yalnızca bu tür (debuggable) APK'da
+çalışır. Play Store/sürüm derlemesinde hiçbir ölçüm kodu devreye girmez.
+
 ## 1. Teşhis derlemesi ne toplar, ne toplamaz
 
 | Toplanır | Kaynak |

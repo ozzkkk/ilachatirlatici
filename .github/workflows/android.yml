@@ -82,6 +82,24 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew testDebugUnitTest --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
+      - name: Birim testi özeti (annotation)
+        # Test sayısı görünür olsun: run günlükleri indirilemiyor, annotation'lar okunabiliyor.
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failed = skipped = 0
+          for path in glob.glob('android/app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              total += int(root.get('tests') or 0)
+              failed += int(root.get('failures') or 0) + int(root.get('errors') or 0)
+              skipped += int(root.get('skipped') or 0)
+          print(f"::notice::Birim testleri: {total} test, {failed} başarısız, {skipped} atlandı")
+          for path in sorted(glob.glob('android/app/build/test-results/testDebugUnitTest/*Widget*.xml')):
+              print(f"::notice::test dosyası: {path.split('/')[-1]}")
+          PY
       - name: Assemble debug APK
         working-directory: android
         env:
