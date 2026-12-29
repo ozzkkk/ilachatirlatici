@@ -26,6 +26,8 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
       medicine({ id: "m3", name: "Arşiv İlaç", stock: 5, dailyUse: 1, archived: true })
     ],
     storage: {
+      // Bu test ilaç adlarının widget'a gidişini doğrular; gizlilik açıkken ayrı test dosyasında denetlenir.
+      "ilac-takip-settings-v1": { notificationPrivacy: false },
       [REMINDER_STORE]: [
         { id: "r_daily", kind: "medicine", medicineId: "m1", repeat: "daily", time: "09:00", startDate: "2026-12-01", enabled: true },
         { id: "r_weekly_hit", kind: "medicine", medicineId: "m2", repeat: "weekly", weekday: 4, time: "13:00", startDate: "2026-12-01", enabled: true },

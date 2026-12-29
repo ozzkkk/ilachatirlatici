@@ -41,4 +41,21 @@ object WidgetDataStore {
 
     fun todayItems(snapshot: JSONObject?): JSONArray =
         snapshot?.optJSONArray("todayItems") ?: JSONArray()
+
+    /**
+     * Gizlilik (notificationPrivacy) açık mı? Anahtar yoksa (eski/bozuk veri) güvenli
+     * tarafta kalınır ve ilaç adları gösterilmez.
+     */
+    fun isPrivate(snapshot: JSONObject?): Boolean =
+        snapshot?.optBoolean("privacy", true) ?: true
+
+    fun medicineCount(snapshot: JSONObject?): Int {
+        if (snapshot == null) return 0
+        return if (snapshot.has("medicineCount")) snapshot.optInt("medicineCount", 0) else medicines(snapshot).length()
+    }
+
+    fun todayCount(snapshot: JSONObject?): Int {
+        if (snapshot == null) return 0
+        return if (snapshot.has("todayCount")) snapshot.optInt("todayCount", 0) else todayItems(snapshot).length()
+    }
 }

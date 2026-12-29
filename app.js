@@ -391,11 +391,13 @@ function syncWidgetData() {
       })
       .filter(Boolean)
       .sort((a, b) => a.time.localeCompare(b.time));
-    Promise.resolve(plugin.sync({
-      medicines: widgetMedicines,
-      todayItems,
-      updatedAt: Date.now()
-    })).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
+    // Gizlilik (notificationPrivacy, tek doğruluk kaynağı) açıkken ilaç adı, stok ve kimlik
+    // köprüden hiç geçmez; widget yalnızca sayıları alır. Android tarafı da bunu zorlar.
+    const privacy = !!settings.notificationPrivacy;
+    const payload = privacy
+      ? { privacy: true, medicines: [], todayItems: [], medicineCount: active.length, todayCount: todayItems.length, updatedAt: Date.now() }
+      : { privacy: false, medicines: widgetMedicines, todayItems, medicineCount: active.length, todayCount: todayItems.length, updatedAt: Date.now() };
+    Promise.resolve(plugin.sync(payload)).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
   } catch (error) {
     console.warn("Widget verisi hazırlanamadı:", error);
   }
@@ -678,6 +680,7 @@ async function restoreBackupFile(file) {
     render();
     checkMedicineAlerts();
     syncNativeNotifications(true);
+    syncWidgetData();
     $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
       + " yedekten geri yüklendi.";
   } catch(error) {
@@ -4898,6 +4901,7 @@ $("applySettings").addEventListener("click", () => {
   reconcileStock();
   scheduleStockDeduction();
   applyTextScale();
+  syncWidgetData();
   applyListView();
   renderSettingsDialog();
   $("settingsDialog").close();
@@ -4949,6 +4953,8 @@ if ("serviceWorker" in navigator) {
 // Aynı tarayıcıda başka bir sekmede yapılan değişiklikler bu sekmeye de yansısın
 // (son yazan kazanır yerine, liste her iki sekmede de güncel kalır).
 window.addEventListener("storage", event => {
+  // Gizlilik ayarı başka sekmede değişirse widget de hemen buna uysun.
+  if (event.key === SETTINGS_STORE) { settings = readSettings(); syncWidgetData(); return; }
   if (event.key !== STORE) return;
   let stored;
   try { stored = JSON.parse(event.newValue || "[]"); } catch { return; }
