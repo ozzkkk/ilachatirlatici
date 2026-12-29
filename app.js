@@ -357,47 +357,28 @@ function syncWidgetData() {
   const plugin = widgetBridgePlugin();
   if (!plugin || typeof plugin.sync !== "function") return;
   try {
-    const active = medicines.filter(m => m && !m.archived);
-    const widgetMedicines = active.map(m => {
-      const stockNum = Number(m.stock);
-      const stockLabel = Number.isFinite(stockNum)
-        ? (Number.isInteger(stockNum) ? String(stockNum) : String(stockNum).replace(".", ",")) +
-          " " + (DOSE_UNITS.includes(m.doseUnit) ? m.doseUnit : DEFAULT_DOSE_UNIT)
-        : "";
-      return { id: String(m.id || ""), name: String(m.name || "").trim(), stockLabel };
-    });
-    const todayStart = startOfDay(new Date());
-    const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
-    const todayItems = reminders
-      .filter(r => r && r.enabled && r.kind === "medicine" && r.medicineId)
-      .filter(r => occurrencesBetween(r, todayStart, todayEnd).length > 0)
-      .map(r => {
-        const med = active.find(m => m.id === r.medicineId);
-        if (!med) return null;
-        const stockNum = Number(med.stock);
-        const stockLabel = Number.isFinite(stockNum)
-          ? (Number.isInteger(stockNum) ? String(stockNum) : String(stockNum).replace(".", ",")) +
-            " " + (DOSE_UNITS.includes(med.doseUnit) ? med.doseUnit : DEFAULT_DOSE_UNIT)
-          : "";
-        const timeLabelText = r.repeat === "hourly"
-          ? "Saatlik :" + String((r.time || "09:00").split(":")[1] || "00").padStart(2, "0")
-          : String(r.time || "");
-        return {
-          id: String(r.id || ""),
-          name: String(med.name || "").trim() + (timeLabelText ? " · " + timeLabelText : ""),
-          time: String(r.time || ""),
-          stockLabel
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.time.localeCompare(b.time));
-    // Gizlilik (notificationPrivacy, tek doğruluk kaynağı) açıkken ilaç adı, stok ve kimlik
-    // köprüden hiç geçmez; widget yalnızca sayıları alır. Android tarafı da bunu zorlar.
+    // Sayılar ve sıradaki doz, uygulamanın Bugün kartıyla AYNI hesaptan gelir:
+    // todayDoses() + todayDoseGroupOf(). Saati gelmemiş olan seçimi widget tarafında her
+    // güncellemede yapılır (geçmiş saatli doz sıradaki sayılmaz).
+    let doses = [];
+    try { doses = todayDoses(); } catch { doses = []; }
+    const groups = {taken: [], waiting: [], missed: []};
+    for (const dose of doses) groups[todayDoseGroupOf(dose)].push(dose);
     const privacy = !!settings.notificationPrivacy;
-    const payload = privacy
-      ? { privacy: true, medicines: [], todayItems: [], medicineCount: active.length, todayCount: todayItems.length, updatedAt: Date.now() }
-      : { privacy: false, medicines: widgetMedicines, todayItems, medicineCount: active.length, todayCount: todayItems.length, updatedAt: Date.now() };
-    Promise.resolve(plugin.sync(payload)).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
+    // Gizlilik açıkken doz adı hiç gönderilmez (Android tarafı da zorlar).
+    const upcoming = groups.waiting.map(dose => ({
+      atMs: dose.at.getTime(),
+      time: timeLabel(dose.at),
+      name: privacy ? "" : String(reminderMedicineName(dose.reminder) || "")
+    }));
+    Promise.resolve(plugin.sync({
+      privacy,
+      taken: groups.taken.length,
+      waiting: groups.waiting.length,
+      missed: groups.missed.length,
+      upcoming,
+      updatedAt: Date.now()
+    })).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
   } catch (error) {
     console.warn("Widget verisi hazırlanamadı:", error);
   }
@@ -1202,6 +1183,8 @@ function writeReminderLog(log) {
     for (const stale of keys.slice(0, keys.length - REMINDER_LOG_LIMIT)) delete log[stale];
   }
   try { localStorage.setItem(REMINDER_LOG_STORE, JSON.stringify(log)); } catch {}
+  // Doz durumu değişince (Alındı/Atlandı/Ertelendi) widget de hemen güncellensin.
+  syncWidgetData();
 }
 const reminderLogKey = (reminderId, at) => reminderId + "|" + occurrenceKey(at);
 // "skipped" = alarm kapatıldı ama ilaç kullanılmadı (uyarı görünür), "dismissed" = uyarı gizlendi.
@@ -4955,6 +4938,8 @@ if ("serviceWorker" in navigator) {
 window.addEventListener("storage", event => {
   // Gizlilik ayarı başka sekmede değişirse widget de hemen buna uysun.
   if (event.key === SETTINGS_STORE) { settings = readSettings(); syncWidgetData(); return; }
+  // Başka sekmede doz durumu değişirse (Alındı/Atlandı) widget de güncellensin.
+  if (event.key === REMINDER_LOG_STORE) { syncWidgetData(); return; }
   if (event.key !== STORE) return;
   let stored;
   try { stored = JSON.parse(event.newValue || "[]"); } catch { return; }

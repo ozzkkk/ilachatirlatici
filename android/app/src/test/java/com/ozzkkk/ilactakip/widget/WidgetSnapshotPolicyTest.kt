@@ -6,86 +6,60 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Eski ve yeni widget kayıtlarının gizlilik normalizasyonu (JSON'a bağımlı olmayan çekirdek).
- * Bu testler, WidgetDataStore.sanitize'ın kullandığı kararları doğrular.
+ * Widget özetinin saf kuralları: gizlilik varsayılanı, sayı sınırlaması, sıradaki doz seçimi.
+ * JSON/Android bağımlılığı olmadığı için JVM birim testleriyle doğrulanır.
  */
 class WidgetSnapshotPolicyTest {
 
     @Test
-    fun legacySnapshotWithoutPrivacyKeyIsPrivateAndKeepsCounts() {
-        // Önceki sürümden kalan kayıt: "privacy" yok, sayılar yalnızca dizilerden gelir.
-        val result = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(
-                privacyKey = null,
-                medicineCountKey = null,
-                todayCountKey = null,
-                medicineListLength = 2,
-                todayListLength = 3
-            )
-        )
-        assertTrue(result.privacy)
-        assertEquals(2, result.medicineCount)
-        assertEquals(3, result.todayCount)
-        assertFalse(result.keepLists)
+    fun privacyDefaultsToOnWhenKeyMissingOrNotBoolean() {
+        assertTrue(WidgetSnapshotPolicy.privacyOf(null))
+        assertFalse(WidgetSnapshotPolicy.privacyOf(false))
+        assertTrue(WidgetSnapshotPolicy.privacyOf(true))
     }
 
     @Test
-    fun privacyTrueWithLeakedListsKeepsExistingCountSummary() {
-        // privacy=true ama ilaç dizileri doluysa özet sayılar anahtardan korunur.
-        val result = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(
-                privacyKey = true,
-                medicineCountKey = 5,
-                todayCountKey = 2,
-                medicineListLength = 3,
-                todayListLength = 3
-            )
-        )
-        assertTrue(result.privacy)
-        assertEquals(5, result.medicineCount)
-        assertEquals(2, result.todayCount)
-        assertFalse(result.keepLists)
+    fun onlyCurrentSchemaIsAccepted() {
+        assertTrue(WidgetSnapshotPolicy.hasCurrentSchema(2))
+        assertFalse(WidgetSnapshotPolicy.hasCurrentSchema(null))
+        assertFalse(WidgetSnapshotPolicy.hasCurrentSchema(1))
     }
 
     @Test
-    fun privacyTrueWithoutCountKeysUsesListLengths() {
-        val result = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(true, null, null, 4, 1)
-        )
-        assertEquals(4, result.medicineCount)
-        assertEquals(1, result.todayCount)
-        assertFalse(result.keepLists)
+    fun countsAreClampedToZero() {
+        assertEquals(0, WidgetSnapshotPolicy.count(null))
+        assertEquals(0, WidgetSnapshotPolicy.count(-3))
+        assertEquals(4, WidgetSnapshotPolicy.count(4))
     }
 
     @Test
-    fun privacyFalseKeepsNormalDataAndLists() {
-        val result = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(false, 2, 3, 2, 3)
-        )
-        assertFalse(result.privacy)
-        assertEquals(2, result.medicineCount)
-        assertEquals(3, result.todayCount)
-        assertTrue(result.keepLists)
+    fun nextDoseIsEarliestFutureDose() {
+        val now = 1_000L
+        // 500 (geçmiş), 1500 ve 2000 (gelecek): sıradaki 1500 (indeks 1)
+        assertEquals(1, WidgetSnapshotPolicy.nextIndex(listOf(500L, 1500L, 2000L), now))
     }
 
     @Test
-    fun normalizationIsIdempotent() {
-        // Temizlenmiş kayıt (privacy=true, sayı anahtarları, boş diziler) tekrar işlenince değişmez.
-        val first = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(null, null, null, 2, 3)
-        )
-        val second = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(first.privacy, first.medicineCount, first.todayCount, 0, 0)
-        )
-        assertEquals(first, second)
+    fun pastDosesAreNeverNext() {
+        // Hepsi geçmişte: sıradaki yok.
+        assertEquals(-1, WidgetSnapshotPolicy.nextIndex(listOf(100L, 900L), 1_000L))
     }
 
     @Test
-    fun negativeCountsAreClampedToZero() {
-        val result = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(null, -1, -4, 0, 0)
-        )
-        assertEquals(0, result.medicineCount)
-        assertEquals(0, result.todayCount)
+    fun doseAtExactlyNowIsNotNext() {
+        // Saati tam şimdi olan doz "henüz zamanı gelmemiş" sayılmaz.
+        assertEquals(-1, WidgetSnapshotPolicy.nextIndex(listOf(1_000L), 1_000L))
+        assertEquals(1, WidgetSnapshotPolicy.nextIndex(listOf(1_000L, 1_001L), 1_000L))
+    }
+
+    @Test
+    fun emptyListHasNoNext() {
+        assertEquals(-1, WidgetSnapshotPolicy.nextIndex(emptyList(), 1_000L))
+    }
+
+    @Test
+    fun nextIndexIsIndependentOfListOrder() {
+        // Liste sıralı değilse de en erken gelecek doz seçilir.
+        assertEquals(2, WidgetSnapshotPolicy.nextIndex(listOf(5_000L, 300L, 2_000L), 1_000L))
     }
 }
