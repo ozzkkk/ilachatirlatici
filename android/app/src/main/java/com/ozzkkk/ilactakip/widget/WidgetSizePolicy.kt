@@ -177,32 +177,43 @@ object WidgetSizePolicy {
     }
 
     /**
-     * Android 12+ `OPTION_APPWIDGET_SIZES` (dp) listesinden kullanılacak boyut.
+     * Launcher'ın verdiği `AppWidgetManager` seçeneklerinden **mevcut** boyutu çıkarır.
      *
-     * Resmi rehber: `OPTION_APPWIDGET_MIN/MAX_WIDTH/HEIGHT` ekstraları "her durumda çalışmaz";
-     * Android 12+ için launcher'ın bildirdiği gerçek boyut listesi (`OPTION_APPWIDGET_SIZES`)
-     * önerilir. Liste varsa mevcut alt sınırlara en yakın **en az o kadar** aday seçilir; böylece
-     * plan gerçek boyuta göre hesaplanır. Liste yoksa (API 30 ve altı ya da launcher göndermiyorsa)
-     * MIN/MAX alt sınırına düşülür. Sonuç kendi yatay/dikey tabanımızın altına inemez.
+     * Android dokümanı (AppWidgetManager):
+     * - `OPTION_APPWIDGET_MIN_WIDTH/HEIGHT`: widget **örneğinin şu anki** genişlik/yüksekliğinin
+     *   alt sınırı (dip). Kullanıcı tutamacı sürükledikçe güncellenir → **birincil kaynak budur**.
+     * - `OPTION_APPWIDGET_SIZES`: widget'ın alabileceği **olası** boyutlar listesi. Mevcut boyut
+     *   değildir; çoğu launcher yalnızca varsayılan/başlangıç boyutunu koyar.
+     *
+     * Issue #124 (dikey boyutlandırmada içerik donuyordu): önceki sürüm bu listeyi birincil kabul
+     * edip "mevcut alt sınırdan büyük en küçük adayı" seçiyordu. Liste sabit olduğu için dönen
+     * boyut da sabit kalıyor; yükseklik bandı hiç değişmiyor, yani kullanıcı dikeyde büyütse de
+     * yazı boyutları/boşluklar aynı kalıyordu. Artık liste yalnızca MIN/MAX bilgisi yoksa
+     * kullanılır ve asla mevcut boyutun önüne geçmez.
+     *
+     * Sonuç, politika tabanlarının ([MIN_RESIZE_WIDTH_DP], [MIN_RESIZE_HEIGHT_DP]) altına inemez;
+     * böylece launcher abartılı küçük bir değer bildirse bile içerik kırpılmaz.
      */
-    fun sizeFromCandidates(
-        candidates: List<Pair<Int, Int>>,
+    fun sizeFromOptions(
         minWidthDp: Int,
         minHeightDp: Int,
         maxWidthDp: Int,
-        maxHeightDp: Int
+        maxHeightDp: Int,
+        candidates: List<Pair<Int, Int>> = emptyList()
     ): Pair<Int, Int> {
-        val target = widthFrom(minWidthDp, maxWidthDp) to heightFrom(minHeightDp, maxHeightDp)
         val valid = candidates.filter { it.first > 0 && it.second > 0 }
-        if (valid.isEmpty()) return target
-        val atLeastTarget = valid
-            .filter { it.first >= target.first && it.second >= target.second }
-            .minByOrNull { it.first.toLong() * it.second }
-        val best = atLeastTarget ?: valid.minByOrNull {
-            kotlin.math.abs(it.first - target.first) + kotlin.math.abs(it.second - target.second)
-        } ?: return target
-        return maxOf(best.first, MIN_RESIZE_WIDTH_DP) to
-            maxOf(best.second, MIN_RESIZE_HEIGHT_DP)
+        val smallestCandidate = valid.minByOrNull { it.first.toLong() * it.second }
+        val width = when {
+            minWidthDp > 0 -> minWidthDp
+            maxWidthDp > 0 -> maxWidthDp
+            else -> smallestCandidate?.first ?: DEFAULT_WIDTH_DP
+        }
+        val height = when {
+            minHeightDp > 0 -> minHeightDp
+            maxHeightDp > 0 -> maxHeightDp
+            else -> smallestCandidate?.second ?: DEFAULT_HEIGHT_DP
+        }
+        return maxOf(width, MIN_RESIZE_WIDTH_DP) to maxOf(height, MIN_RESIZE_HEIGHT_DP)
     }
 
     /** Widget yüksekliği: taşma olmaması için alt sınır (`MIN_HEIGHT`) esas alınır. */

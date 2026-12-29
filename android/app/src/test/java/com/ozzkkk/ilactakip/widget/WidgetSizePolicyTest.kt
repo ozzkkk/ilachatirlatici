@@ -455,49 +455,101 @@ class WidgetSizePolicyTest {
     }
 
     @Test
-    fun sizesCandidatesPickTheCurrentSizeOnAndroid12() {
-        // OPTION_APPWIDGET_SIZES: launcher'ın gerçek boyut listesi. Mevcut alt sınırlara (178×150)
-        // en yakın "en az o kadar" aday seçilir → 203×220 (3 × 2 hücrenin tipik alanı).
-        val picked = WidgetSizePolicy.sizeFromCandidates(
-            candidates = listOf(130 to 110, 203 to 220, 276 to 220),
-            minWidthDp = 178,
-            minHeightDp = 150,
-            maxWidthDp = 276,
-            maxHeightDp = 220
+    fun possibleSizesNeverOverrideTheCurrentSize() {
+        // Issue #124 (regresyon): OPTION_APPWIDGET_SIZES "olası" boyutlardır ve çoğu launcher'da
+        // sabittir (varsayılan boyut). Birincil kaynak MIN/MAX'tır; liste mevcut boyutun önüne
+        // geçerse dikey boyutlandırmada plan donar (çerçeve değişir, içerik değişmez).
+        val picked = WidgetSizePolicy.sizeFromOptions(
+            minWidthDp = 203,
+            minHeightDp = 260,
+            maxWidthDp = 350,
+            maxHeightDp = 400,
+            candidates = listOf(190 to 180, 276 to 220)
         )
-        assertEquals(203 to 220, picked)
-        assertEquals(WidgetSizePolicy.HeightBand.NORMAL, WidgetSizePolicy.plan(picked.first, picked.second).band)
+        assertEquals(203 to 260, picked)
+        assertEquals(
+            "260dp yükseklik uzun banda geçmeli (içerik büyümeli)",
+            WidgetSizePolicy.HeightBand.TALL,
+            WidgetSizePolicy.plan(picked.first, picked.second).band
+        )
     }
 
     @Test
-    fun sizesCandidatesFallBackToMinMaxWhenAbsent() {
-        // API 30 ve altı (ya da liste göndermeyen launcher): MIN/MAX alt sınırı kullanılır.
+    fun sizeReadsMinBoundFirstSoContentNeverOverflows() {
+        // MIN_* = widget örneğinin ŞU ANKİ boyutunun alt sınırı → taşma olmaması için birincil.
         assertEquals(
-            178 to 150,
-            WidgetSizePolicy.sizeFromCandidates(emptyList(), 178, 150, 300, 400)
+            190 to 250,
+            WidgetSizePolicy.sizeFromOptions(
+                minWidthDp = 190,
+                minHeightDp = 250,
+                maxWidthDp = 320,
+                maxHeightDp = 400,
+                candidates = listOf(320 to 400)
+            )
+        )
+    }
+
+    @Test
+    fun sizeFallsBackToMaxWhenMinIsMissing() {
+        assertEquals(
+            300 to 320,
+            WidgetSizePolicy.sizeFromOptions(
+                minWidthDp = 0,
+                minHeightDp = 0,
+                maxWidthDp = 300,
+                maxHeightDp = 320
+            )
+        )
+    }
+
+    @Test
+    fun sizeFallsBackToPossibleSizesOnlyWhenBoundsAreMissing() {
+        // MIN ve MAX hiç gelmezse (eski/özel host): en küçük olası boyut, o da yoksa varsayılan.
+        assertEquals(
+            200 to 240,
+            WidgetSizePolicy.sizeFromOptions(0, 0, 0, 0, listOf(203 to 280, 200 to 240))
         )
         assertEquals(
             WidgetSizePolicy.DEFAULT_WIDTH_DP to WidgetSizePolicy.DEFAULT_HEIGHT_DP,
-            WidgetSizePolicy.sizeFromCandidates(emptyList(), 0, 0, 0, 0)
+            WidgetSizePolicy.sizeFromOptions(0, 0, 0, 0)
         )
     }
 
     @Test
-    fun sizesCandidatesNeverGoBelowPolicyFloor() {
+    fun sizeNeverGoesBelowPolicyFloor() {
         // Launcher abartılı küçük boyut bildirse bile politika tabanının altına inilmez.
-        val picked = WidgetSizePolicy.sizeFromCandidates(
-            candidates = listOf(50 to 40),
-            minWidthDp = 0,
-            minHeightDp = 0,
-            maxWidthDp = 0,
-            maxHeightDp = 0
+        assertEquals(
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP to WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP,
+            WidgetSizePolicy.sizeFromOptions(50, 40, 0, 0, listOf(50 to 40))
         )
-        assertEquals(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP to WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP, picked)
         // Geçersiz (0 veya negatif) adaylar yok sayılır.
         assertEquals(
             WidgetSizePolicy.DEFAULT_WIDTH_DP to WidgetSizePolicy.DEFAULT_HEIGHT_DP,
-            WidgetSizePolicy.sizeFromCandidates(listOf(0 to 0, -5 to 100), 0, 0, 0, 0)
+            WidgetSizePolicy.sizeFromOptions(0, 0, 0, 0, listOf(0 to 0, -5 to 100))
         )
+    }
+
+    @Test
+    fun verticalGrowthMovesThroughEveryBand() {
+        // Dikey sürükleme: MIN_HEIGHT arttıkça bant ve içerik gerçekten değişmeli.
+        val shortPlan = WidgetSizePolicy.plan(0, WidgetSizePolicy.sizeFromOptions(203, 150, 203, 150).second)
+        val normalPlan = WidgetSizePolicy.plan(0, WidgetSizePolicy.sizeFromOptions(203, 180, 203, 180).second)
+        val tallPlan = WidgetSizePolicy.plan(0, WidgetSizePolicy.sizeFromOptions(203, 320, 203, 320).second)
+        assertEquals(WidgetSizePolicy.HeightBand.SHORT, shortPlan.band)
+        assertEquals(WidgetSizePolicy.HeightBand.NORMAL, normalPlan.band)
+        assertEquals(WidgetSizePolicy.HeightBand.TALL, tallPlan.band)
+        assertTrue("küçültmede ilaç adı gizlenir", !shortPlan.showName)
+        assertTrue("büyütmede saat/başlık büyür", tallPlan.timeSp > normalPlan.timeSp)
+        assertTrue("büyütmede sayılar büyür", tallPlan.numberSp > normalPlan.numberSp)
+        assertTrue("büyütmede dikey boşluk artar", tallPlan.rootVerticalPaddingDp >= normalPlan.rootVerticalPaddingDp)
+        // Daraltma ve büyütme sırasında içerik her zaman sığmalı.
+        for (height in 150..400 step 5) {
+            val plan = WidgetSizePolicy.plan(203, height)
+            assertTrue(
+                "yükseklik ${height}dp: gereken ${WidgetSizePolicy.requiredHeightDp(plan.band)}dp",
+                WidgetSizePolicy.requiredHeightDp(plan.band) <= height
+            )
+        }
     }
 
     @Test

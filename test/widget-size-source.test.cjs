@@ -294,9 +294,67 @@ check(
   true
 );
 check("sağlayıcı OPTION_APPWIDGET_SIZES kullanıyor", provider.includes("OPTION_APPWIDGET_SIZES"), true);
-check("sağlayıcı boyutu politikadan seçiyor", provider.includes("sizeFromCandidates"), true);
+check("sağlayıcı boyutu politikadan seçiyor", provider.includes("WidgetSizePolicy.sizeFromOptions("), true);
 check("sağlayıcı etiketi fontScale ile sınırlıyor", provider.includes("fontScale"), true);
 check("bu test npm zincirinde", read("package.json").includes("widget-size-source.test.cjs"), true);
+
+// --- 6) Dikey yeniden boyutlandırma (Issue #124) -----------------------------------------
+
+check(
+  "onAppWidgetOptionsChanged taze paketi (newOptions) kullanıyor",
+  provider.includes("updateWidget(context, appWidgetManager, appWidgetId, newOptions)"),
+  true
+);
+check(
+  "seçenekler çağrı anında yeniden okunmuyor (bayat boyut riski yok)",
+  /options \?: appWidgetManager\.getAppWidgetOptions/.test(provider),
+  true
+);
+check(
+  "olası boyut listesi mevcut boyutun önüne geçmiyor (pinning kaldırıldı)",
+  /atLeastTarget/.test(policy),
+  false
+);
+check(
+  "Android 12+ için boyuta göre RemoteViews varyantları üretiliyor",
+  /RemoteViews\(variants\)/.test(provider) && /Build\.VERSION_CODES\.S/.test(provider),
+  true
+);
+check("varyant sayısı sınırlı (MAX_VARIANTS)", /MAX_VARIANTS/.test(provider), true);
+check(
+  "içerik her varyant için yeniden oluşturuluyor (buildViews)",
+  /private fun buildViews\(/.test(provider) && /buildViews\(\s*context,/.test(provider),
+  true
+);
+check(
+  "politika MIN_* değerini birincil boyut kaynağı olarak belgeliyor",
+  policy.includes("OPTION_APPWIDGET_MIN_WIDTH/HEIGHT") &&
+    policy.includes("olası") &&
+    policy.includes("Issue #124"),
+  true
+);
+
+// Dikey dolgu: kök ve kart satırı sabit yükseklik taşımamalı, satır ağırlıkla büyümeli.
+function attrsById(xml, id) {
+  const index = xml.indexOf(`android:id="@+id/${id}"`);
+  if (index < 0) throw new Error(`id yok: ${id}`);
+  const start = xml.lastIndexOf("<", index);
+  const end = xml.indexOf(">", index);
+  const out = {};
+  for (const m of xml.slice(start, end + 1).matchAll(/android:(\w+)="([^"]*)"/g)) out[m[1]] = m[2];
+  return out;
+}
+
+const rootAttrs = attrsById(layoutXml, "widgetRoot");
+const cardsAttrs = attrsById(layoutXml, "widgetCards");
+check("kök yüksekliği match_parent (konak yüksekliğini alır)", rootAttrs.layout_height, "match_parent");
+check("kart satırı ağırlıkla artan yüksekliği emer", cardsAttrs.layout_weight, "1");
+check("kart satırında sabit dp yükseklik yok", /^\d+dp$/.test(cardsAttrs.layout_height), false);
+check(
+  "üç kart da satır yüksekliğini doldurur (match_parent)",
+  countOccurrences(layoutXml.slice(layoutXml.indexOf('widgetCards')), 'android:layout_height="match_parent"'),
+  3
+);
 
 // --- 6) Çözücü gerçekten çalışıyor (yanlış isim sessizce geçmesin) --------------------------
 

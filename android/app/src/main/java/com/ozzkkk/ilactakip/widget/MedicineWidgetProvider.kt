@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.ozzkkk.ilactakip.MainActivity
 import com.ozzkkk.ilactakip.R
+import org.json.JSONObject
 import java.util.TimeZone
 
 /**
@@ -32,9 +33,13 @@ import java.util.TimeZone
  * Alındı / Bekliyor / Alınmadı kartları her boyutta tek satırda kalır; bunun okunabilirliği
  * yatay alt sınırla (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP) garanti edilir.
  *
- * Boyut kaynağı: Android 12+ için `OPTION_APPWIDGET_SIZES` (gerçek boyut listesi), altında
- * `OPTION_APPWIDGET_MIN/MAX_*` ekstraları kullanılır; etiket yazı boyutu kart genişliğine ve
- * sistem yazı ölçeğine göre sınırlanır, böylece hiçbir genişlikte metin kırpılmaz.
+ * Boyut kaynağı (Issue #124): birincil kaynak `OPTION_APPWIDGET_MIN/MAX_*` (örneğin **şu anki**
+ * boyutunun alt sınırı) ve `onAppWidgetOptionsChanged` ile gelen taze pakettir.
+ * `OPTION_APPWIDGET_SIZES` yalnızca "olası boyutlar"dır: Android 12+ cihazlarda bu listenin her
+ * elemanı için ayrı RemoteViews üretilip `RemoteViews(sizeMap)` olarak verilir (host kendi
+ * ölçtüğü boyuta en yakın varyantı seçer); mevcut boyutun yerine geçmez.
+ * Etiket yazı boyutu kart genişliğine ve sistem yazı ölçeğine göre sınırlanır, böylece hiçbir
+ * genişlikte metin kırpılmaz.
  */
 class MedicineWidgetProvider : AppWidgetProvider() {
 
@@ -49,31 +54,97 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         scheduleNextRefresh(context)
     }
 
+    /**
+     * Kullanıcı boyut tutamacını sürükledi (Issue #124).
+     *
+     * Önemli: yeni boyut **`newOptions`** içinde gelir. Bu çağrı anında
+     * `getAppWidgetOptions()` hâlâ ESKİ değerleri döndürebilir (launcher seçenekleri henüz
+     * yazmamıştır); önceki sürüm bu yüzden her sürüklemede eski boyutla yeniden çiziyordu —
+     * çerçeve değişiyor, içerik (yazı boyutları, boşluklar, bant) sabit kalıyordu. Artık
+     * launcher'ın verdiği paket doğrudan kullanılır.
+     */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        // Boyut değişti: yazı boyutları ve kenar boşluğu yeni alana göre uygulanır.
-        updateWidget(context, appWidgetManager, appWidgetId)
+        updateWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
+    /**
+     * Widget'ı günceller.
+     *
+     * Boyut kaynakları (Issue #124):
+     * 1. `options` — [onAppWidgetOptionsChanged] ile gelen **taze** paket (varsa).
+     * 2. Yoksa `getAppWidgetOptions()`.
+     *
+     * Android 12+ (`VERSION_CODES.S`) launcher'larda ayrıca `OPTION_APPWIDGET_SIZES` listesindeki
+     * her olası boyut için ayrı RemoteViews üretilip `RemoteViews(sizeMap)` ile verilir; host
+     * kendi ölçtüğü boyuta **en yakın** varyantı seçer. Böylece içerik, geri çağrı gelmese veya
+     * seçenekler gecikse bile gösterilen boyuta göre yerleşir. Eski cihazlarda tek RemoteViews
+     * kullanılır (davranış aynı).
+     */
     private fun updateWidget(
         context: Context,
         appWidgetManager: AppWidgetManager,
-        appWidgetId: Int
+        appWidgetId: Int,
+        options: Bundle? = null
     ) {
-        val views = RemoteViews(context.packageName, R.layout.widget_medicine_summary)
-        val plan = planFor(context, appWidgetManager, appWidgetId)
-        applyPlan(context, views, plan)
-
+        val resolvedOptions = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+        val candidates = optionSizes(resolvedOptions)
+        val current = WidgetSizePolicy.sizeFromOptions(
+            minWidthDp = resolvedOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+            minHeightDp = resolvedOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+            maxWidthDp = resolvedOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
+            maxHeightDp = resolvedOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+            candidates = candidates
+        )
         val snapshot = WidgetDataStore.read(context)
         val nowMs = System.currentTimeMillis()
+        val fontScale = context.resources.configuration.fontScale
+
+        // Boyuta göre varyantlar: mevcut boyut her zaman dahil, liste en fazla MAX_VARIANTS.
+        val sizes = (listOf(current) + candidates).distinct().take(MAX_VARIANTS)
+        val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sizes.size > 1) {
+            val variants = sizes.associate { (widthDp, heightDp) ->
+                SizeF(widthDp.toFloat(), heightDp.toFloat()) to
+                    buildViews(
+                        context,
+                        WidgetSizePolicy.plan(widthDp, heightDp, fontScale),
+                        snapshot,
+                        nowMs
+                    )
+            }
+            RemoteViews(variants)
+        } else {
+            buildViews(
+                context,
+                WidgetSizePolicy.plan(current.first, current.second, fontScale),
+                snapshot,
+                nowMs
+            )
+        }
+
+        appWidgetManager.updateAppWidget(appWidgetId, views)
+    }
+
+    /**
+     * Verilen plan için tam RemoteViews üretir (içerik + tıklama + boyuta bağlı görünüm).
+     * Her çağrı yeni bir RemoteViews döndürür; böylece boyut değişiminde içerik gerçekten
+     * yeniden oluşturulup uygulanır (tek bir nesneyi yeniden kullanmak eski ölçüleri taşır).
+     */
+    private fun buildViews(
+        context: Context,
+        plan: WidgetSizePolicy.Plan,
+        snapshot: JSONObject?,
+        nowMs: Long
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_medicine_summary)
+        applyPlan(context, views, plan)
 
         // Bugünün gün bloğu yoksa (eski günün verisi) hiçbir sayı gösterilmez.
         val block = WidgetDataStore.todayBlock(snapshot, nowMs)
-
         if (snapshot == null || block == null) {
             views.setViewVisibility(R.id.widgetSubtitle, View.VISIBLE)
             views.setTextViewTextSize(
@@ -153,32 +224,15 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widgetRoot, pendingIntent)
 
-        appWidgetManager.updateAppWidget(appWidgetId, views)
-    }
-
-    /** Launcher'ın bildirdiği boyuttan uygulanacak planı üretir. */
-    private fun planFor(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int
-    ): WidgetSizePolicy.Plan {
-        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val (width, height) = WidgetSizePolicy.sizeFromCandidates(
-            candidates = optionSizes(options),
-            minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
-            minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
-            maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
-            maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        )
-        // Etiketler sistem yazı ölçeği büyükse taşmasın diye boyut burada sınırlanır.
-        return WidgetSizePolicy.plan(width, height, context.resources.configuration.fontScale)
+        return views
     }
 
     /**
-     * Android 12+ `OPTION_APPWIDGET_SIZES` listesi: launcher'ın bildirdiği olası boyutlar (dp).
-     * Android rehberi bu listeyi MIN/MAX ekstralarına tercih etmeyi önerir ("her durumda
-     * çalışmaz"). Liste yoksa (API 30 ve altı, ya da launcher göndermiyorsa) boş döner ve
-     * [WidgetSizePolicy.sizeFromCandidates] MIN/MAX alt sınırını kullanır.
+     * Android 12+ `OPTION_APPWIDGET_SIZES` listesi: widget'ın alabileceği **olası** boyutlar (dp).
+     *
+     * Mevcut boyut DEĞİLDİR: birincil kaynak `OPTION_APPWIDGET_MIN/MAX_*` ve taze `newOptions`
+     * paketidir. Liste iki işe yarar: (1) MIN/MAX hiç gelmezse yedek boyut, (2) Android 12+'ta
+     * her olası boyut için ayrı RemoteViews üretip `RemoteViews(sizeMap)` ile vermek.
      * `targetCellWidth/targetCellHeight` burada KULLANILMAZ: onlar yalnızca launcher'ın
      * yerleşim ipucudur, çalışma anındaki piksel boyutunu göstermez.
      */
@@ -269,6 +323,12 @@ class MedicineWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val REFRESH_REQUEST_CODE = 4117
+
+        /**
+         * `RemoteViews(sizeMap)` için üretilecek en fazla varyant sayısı: her varyant tam bir
+         * RemoteViews + içerik demektir, gereksiz bellek/parcel maliyeti yaratmayalım.
+         */
+        private const val MAX_VARIANTS = 6
 
         /** Kart sayıları (Alındı / Bekliyor / Alınmadı). */
         private val CARD_COUNT_IDS = intArrayOf(

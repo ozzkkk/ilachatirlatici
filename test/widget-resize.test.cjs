@@ -226,10 +226,14 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   const optionsChanged = provider.slice(provider.indexOf("override fun onAppWidgetOptionsChanged"));
   check("onAppWidgetOptionsChanged içeriği yeniden uygular", /updateWidget\(/.test(optionsChanged.slice(0, 400)), true);
   check("sağlayıcı boyut planını kullanır", [
-    /WidgetSizePolicy\.sizeFromCandidates\(/.test(provider),
-    /WidgetSizePolicy\.plan\(width, height, context\.resources\.configuration\.fontScale\)/.test(provider),
+    /WidgetSizePolicy\.sizeFromOptions\(/.test(provider),
+    /WidgetSizePolicy\.plan\(current\.first, current\.second, fontScale\)/.test(provider),
     /WidgetSizePolicy\.plan\(/.test(provider)
   ], [true, true, true]);
+  check("dikey boyut değişiminde taze seçenekler kullanılır", [
+    /updateWidget\(context, appWidgetManager, appWidgetId, newOptions\)/.test(provider),
+    /RemoteViews\(variants\)/.test(provider)
+  ], [true, true]);
   check("sağlayıcı yazı boyutlarını ve kenar boşluğunu günceller", [
     /setTextViewTextSize\(R\.id\.widgetNextTime/.test(provider),
     /setViewPadding\(R\.id\.widgetRoot/.test(provider)
