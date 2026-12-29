@@ -177,11 +177,14 @@ class WidgetSizePolicyTest {
 
     @Test
     fun lowerBoundIsPreferredSoContentNeverOverflows() {
-        // OPTION_APPWIDGET_MIN_* alt sınırdır: taşma olmaması için o kullanılır.
+        // OPTION_APPWIDGET_MIN_* alt sınırdır: taşma olmaması için önce o kullanılır.
         assertEquals(180, WidgetSizePolicy.widthFrom(180, 300))
-        assertEquals(180, WidgetSizePolicy.widthFrom(0, 300))
         assertEquals(210, WidgetSizePolicy.heightFrom(210, 320))
-        assertEquals(210, WidgetSizePolicy.heightFrom(0, 320))
+        // Alt sınır bildirilmezse üst sınır, o da yoksa güvenli varsayılan.
+        assertEquals(300, WidgetSizePolicy.widthFrom(0, 300))
+        assertEquals(320, WidgetSizePolicy.heightFrom(0, 320))
+        assertEquals(WidgetSizePolicy.DEFAULT_WIDTH_DP, WidgetSizePolicy.widthFrom(0, 0))
+        assertEquals(WidgetSizePolicy.DEFAULT_HEIGHT_DP, WidgetSizePolicy.heightFrom(0, 0))
     }
 
     @Test
