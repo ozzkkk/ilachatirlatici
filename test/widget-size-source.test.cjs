@@ -2,10 +2,10 @@
 /*
  * Widget boyutlarının TEK kaynaktan geldiğini doğrular (Issue #123 tutarlılık düzeltmesi).
  *
- * Amaç: "178dp mi 186dp mi" gibi iki farklı sayının kodda, XML'de, testlerde ve dokümanda
- * tekrar ortaya çıkmasını engellemek. WidgetSizePolicy (Kotlin) tek doğruluk kaynağıdır;
- * buradaki kontroller Kotlin sabitlerini okuyup XML'deki değerleri ve yorumlardaki sayıları
- * aynı formülden yeniden hesaplar.
+ * Kural: WidgetSizePolicy.kt **tek doğruluk kaynağıdır**. Bu test hiçbir boyut değerini kendi
+ * içinde tekrar yazmaz; Kotlin'deki `const val` / `val` tanımlarını (formüller dahil) okuyup
+ * `medicine_widget_info.xml` ve düzen dosyasındaki değerlerle karşılaştırır. Kotlin ile XML
+ * arasında en küçük tutarsızlıkta test kırmızıya döner.
  */
 "use strict";
 
@@ -20,7 +20,6 @@ const PROVIDER = "android/app/src/main/java/com/ozzkkk/ilactakip/widget/Medicine
 const KOTLIN_TEST = "android/app/src/test/java/com/ozzkkk/ilactakip/widget/WidgetSizePolicyTest.kt";
 
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
-const readIfExists = (p) => (fs.existsSync(path.join(ROOT, p)) ? read(p) : "");
 
 let passed = 0;
 let failed = 0;
@@ -36,101 +35,272 @@ function check(name, actual, expected) {
   }
 }
 
+/** Testin kendi çöktüğü durumları da "başarısız kontrol" olarak raporlar. */
+function checkThrows(name, fn) {
+  try {
+    fn();
+    failed += 1;
+    console.log(`FAIL  ${name}  → hata bekleniyordu ama oluşmadı`);
+  } catch (error) {
+    passed += 1;
+    console.log(`PASS  ${name}  → ${error.message}`);
+  }
+}
+
 const policy = read(POLICY);
 const infoXml = read(INFO_XML);
 const layoutXml = read(LAYOUT_XML);
 const provider = read(PROVIDER);
 const kotlinTest = read(KOTLIN_TEST);
 
-/** Kotlin'deki `const val AD = 12` / `const val AD = 1.5f` sabitini okur. */
-function ktConst(name) {
-  const match = policy.match(new RegExp(`const val ${name}\\s*(?::\\s*\\w+)?\\s*=\\s*(-?[\\d.]+)f?`));
-  if (!match) throw new Error(`Kotlin sabiti bulunamadı: ${name}`);
-  return Number(match[1]);
+// --- Kotlin sabit okuyucu: `const val` VE `val`, tip belirtimi ve formüller dahil ------------
+
+/**
+ * WidgetSizePolicy içindeki nesne seviyesindeki `const val` / `val` tanımlarını toplar.
+ * Çok satıra yayılan formüller (`... +` ile biten satırlar) birleştirilir. `data class Plan`
+ * gibi 8 boşlukla girintili üyeler kapsam dışıdır (yalnızca 4 boşluklu nesne üyeleri okunur).
+ */
+function parsePolicyDeclarations(source) {
+  const lines = source.split("\n");
+  const declarations = new Map();
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = lines[i].match(/^ {4}(?:const )?val (\w+)\s*(?::\s*[\w.<>]+)?\s*=\s*(.*)$/);
+    if (!match) continue;
+    let expression = match[2].trim();
+    let cursor = i;
+    // İfade satır sonunda bitmiş olabilir (`val X: Int =` + sonraki satır) veya `+` ile sürebilir.
+    while (
+      (expression === "" || /[+\-*/,(]$/.test(expression)) &&
+      cursor + 1 < lines.length
+    ) {
+      cursor += 1;
+      expression = (expression === "" ? "" : expression + " ") + lines[cursor].trim();
+    }
+    declarations.set(match[1], expression);
+  }
+  return declarations;
 }
 
+const declarations = parsePolicyDeclarations(policy);
+const resolved = new Map();
+
+/** Kotlin ifadesini JS'e çevirir: kotlin.math.*, .toInt()/.toDouble() ve `f` sonekleri. */
+function toJs(expression) {
+  return expression
+    .replace(/kotlin\.math\./g, "")
+    .replace(/\.to(?:Int|Double|Float)\(\)/g, "")
+    .replace(/(\d)f\b/g, "$1");
+}
+
+const HELPERS = {
+  ceil: Math.ceil,
+  floor: Math.floor,
+  round: Math.round,
+  abs: Math.abs,
+  min: Math.min,
+  max: Math.max,
+  labelWidthDp: (labelSp) => resolve("LONGEST_LABEL_EM") * labelSp,
+  cardWidthDp: (widthDp) =>
+    (widthDp - 2 * resolve("PADDING_DP") -
+      resolve("CARD_GAP_DP") * (resolve("CARD_COLUMNS") - 1)) /
+    resolve("CARD_COLUMNS")
+};
+
+/**
+ * Kotlin tanımının sayısal değeri. Tanımlar birbirine referans verebilir (`HORIZONTAL_PADDING_DP
+ * = PADDING_DP`, `MIN_RESIZE_WIDTH_DP = CARD_COLUMNS * MIN_CARD_WIDTH_DP + ...`); bu yüzden
+ * bağımlılıklar özyinelemeli çözülür.
+ */
+function resolve(name, stack = []) {
+  if (resolved.has(name)) return resolved.get(name);
+  if (!declarations.has(name)) throw new Error(`Kotlin tanımı bulunamadı: ${name}`);
+  if (stack.includes(name)) throw new Error(`Döngüsel tanım: ${name}`);
+  const expression = declarations.get(name);
+  const js = toJs(expression);
+  const identifiers = [...new Set(js.match(/[A-Za-z_]\w*/g) || [])];
+  const scope = {};
+  for (const identifier of identifiers) {
+    if (Object.prototype.hasOwnProperty.call(HELPERS, identifier)) {
+      scope[identifier] = HELPERS[identifier];
+    } else {
+      scope[identifier] = resolve(identifier, [...stack, name]);
+    }
+  }
+  const names = Object.keys(scope);
+  const value = Function(...names, `return (${js});`)(...names.map((n) => scope[n]));
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    throw new Error(`${name} sayıya çözülemedi: ${expression}`);
+  }
+  resolved.set(name, value);
+  return value;
+}
+
+/** Kotlin tanımının kendi metni (formül doğrulaması için). */
+const ktExpr = (name) => {
+  if (!declarations.has(name)) throw new Error(`Kotlin tanımı bulunamadı: ${name}`);
+  return declarations.get(name);
+};
+
 /** XML attribute değerini sayı olarak okur (`180dp` ve `3` biçimlerini destekler). */
-function attrDp(xml, attr) {
+function attrValue(xml, attr) {
   const match = xml.match(new RegExp(`android:${attr}="(\\d+)(?:dp)?"`));
   if (!match) throw new Error(`XML attribute bulunamadı: ${attr}`);
   return Number(match[1]);
 }
 
-/** Verilen dosyada "186" gibi eski/çelişkili bir sayının geçip geçmediğini sayar. */
-function countOccurrences(text, needle) {
-  return text.split(needle).length - 1;
+const countOccurrences = (text, needle) => text.split(needle).length - 1;
+
+// --- 1) Kotlin içi zincir tutarlı (kart tabanı → yatay alt sınır) ---------------------------
+
+const columns = resolve("CARD_COLUMNS");
+const gap = resolve("CARD_GAP_DP");
+const padding = resolve("PADDING_DP");
+const innerPadding = resolve("CARD_INNER_PADDING_DP");
+const safety = resolve("CARD_TEXT_SAFETY_DP");
+const minLabelSp = resolve("MIN_LABEL_SP");
+const labelWidth = HELPERS.labelWidthDp(minLabelSp);
+
+check(
+  "kart tabanı = ceil(en uzun etiket @MIN_LABEL_SP) + 2 × iç boşluk + pay",
+  resolve("MIN_CARD_WIDTH_DP"),
+  Math.ceil(labelWidth) + 2 * innerPadding + safety
+);
+check(
+  "kart tabanı en uzun etiketi kesmiyor",
+  resolve("MIN_CARD_WIDTH_DP") - 2 * innerPadding >= labelWidth,
+  true
+);
+// İstenen 3: MIN_RESIZE_WIDTH_DP formülü aynen doğrulanır (hem değer hem metin olarak).
+check(
+  "MIN_RESIZE_WIDTH_DP = 3 × kart + 2 × ara boşluk + 2 × kenar",
+  resolve("MIN_RESIZE_WIDTH_DP"),
+  columns * resolve("MIN_CARD_WIDTH_DP") + (columns - 1) * gap + 2 * padding
+);
+check(
+  "MIN_RESIZE_WIDTH_DP tanımı formülü taşır (elle yazılmış sayı değil)",
+  /CARD_COLUMNS\s*\*\s*MIN_CARD_WIDTH_DP/.test(ktExpr("MIN_RESIZE_WIDTH_DP")) &&
+    /CARD_GAP_DP/.test(ktExpr("MIN_RESIZE_WIDTH_DP")) &&
+    /PADDING_DP/.test(ktExpr("MIN_RESIZE_WIDTH_DP")),
+  true
+);
+
+// --- 2) XML ↔ Kotlin: her boyut attribute'u doğrudan karşılığıyla aynı -----------------------
+
+const xmlToKotlin = [
+  ["minWidth", "DEFAULT_WIDTH_DP"],
+  ["minHeight", "DEFAULT_HEIGHT_DP"],
+  ["minResizeWidth", "MIN_RESIZE_WIDTH_DP"],
+  ["minResizeHeight", "MIN_RESIZE_HEIGHT_DP"],
+  ["targetCellWidth", "TARGET_COLUMNS"],
+  ["targetCellHeight", "TARGET_ROWS"]
+];
+
+for (const [attr, constant] of xmlToKotlin) {
+  check(
+    `XML ${attr} = Kotlin ${constant}`,
+    attrValue(infoXml, attr),
+    resolve(constant)
+  );
 }
 
-// --- Tek kaynak: Kotlin sabitlerinden türetilen değerler ---
-
-const columns = ktConst("CARD_COLUMNS");
-const gap = ktConst("CARD_GAP_DP");
-const padding = ktConst("PADDING_DP");
-const innerPadding = ktConst("CARD_INNER_PADDING_DP");
-const minLabelSp = ktConst("MIN_LABEL_SP");
-const labelEm = ktConst("LONGEST_LABEL_EM");
-const safety = ktConst("CARD_TEXT_SAFETY_DP");
-
-const labelWidthAtMinSp = labelEm * minLabelSp;
-const minCardWidth = Math.ceil(labelWidthAtMinSp) + 2 * innerPadding + safety;
-const minResizeWidth = columns * minCardWidth + (columns - 1) * gap + 2 * padding;
-const defaultWidth = 180; // Android rehberi: 3 sütun = 180dp (3 × 73 − 16 = 203dp alan)
-const defaultHeight = 180;
-const minResizeHeight = 150;
-
-check("en uzun etiket @10sp ≈ 47dp (ölçüm)", Math.round(labelWidthAtMinSp), 47);
-check("kart tabanı formülden 52dp çıkar", minCardWidth, 52);
-check("yatay alt sınır formülden 178dp çıkar", minResizeWidth, 178);
-check("yatay alt sınır üç kartın toplamıyla aynı", columns * minCardWidth + (columns - 1) * gap + 2 * padding, 178);
-
-// --- XML bu değerlerle birebir aynı olmalı ---
-
-check("XML minWidth = Kotlin varsayılan genişlik", attrDp(infoXml, "minWidth"), defaultWidth);
-check("XML minResizeWidth = Kotlin formülü", attrDp(infoXml, "minResizeWidth"), minResizeWidth);
-check("XML minHeight = Kotlin varsayılan yükseklik", attrDp(infoXml, "minHeight"), defaultHeight);
-check("XML minResizeHeight = Kotlin dikey tabanı", attrDp(infoXml, "minResizeHeight"), minResizeHeight);
-check("minResizeWidth < minWidth (Android aksi hâlde yok sayar)", attrDp(infoXml, "minResizeWidth") < attrDp(infoXml, "minWidth"), true);
-check("minResizeHeight < minHeight (Android aksi hâlde yok sayar)", attrDp(infoXml, "minResizeHeight") < attrDp(infoXml, "minHeight"), true);
-check("targetCellWidth resmi 3 sütun hedefi", attrDp(infoXml, "targetCellWidth"), 3);
-check("targetCellHeight resmi 2 satır hedefi", attrDp(infoXml, "targetCellHeight"), 2);
-check("targetCellWidth Kotlin hedefiyle aynı", attrDp(infoXml, "targetCellWidth"), 3);
+check(
+  "minResizeWidth < minWidth (Android aksi hâlde yok sayar)",
+  attrValue(infoXml, "minResizeWidth") < attrValue(infoXml, "minWidth"),
+  true
+);
+check(
+  "minResizeHeight < minHeight (Android aksi hâlde yok sayar)",
+  attrValue(infoXml, "minResizeHeight") < attrValue(infoXml, "minHeight"),
+  true
+);
+check(
+  "targetCellWidth = kart sütun sayısı (tek satır üç kart)",
+  resolve("TARGET_COLUMNS"),
+  columns
+);
 check("resizeMode yatay + dikey", /android:resizeMode="horizontal\|vertical"/.test(infoXml), true);
 check("maxResize* tanımlı değil (büyüme sınırsız)", /android:maxResize/.test(infoXml), false);
 
-// --- Düzen (layout) dp değerleri politikayla aynı ---
-
-check("düzen kenar boşluğu = PADDING_DP", countOccurrences(layoutXml, `android:paddingStart="${padding}dp"`) >= 2, true);
-check("kart arası boşluk = CARD_GAP_DP", countOccurrences(layoutXml, `android:layout_marginStart="${gap}dp"`), 2);
-check("kart iç yatay boşluk = CARD_INNER_PADDING_DP", countOccurrences(layoutXml, `android:paddingStart="${innerPadding}dp"`), 3);
-
-// --- Çelişkili/eski sayılar hiçbir yerde kalmamalı ---
-
-const stale = ["186", "184"];
-const sources = [POLICY, INFO_XML, LAYOUT_XML, PROVIDER, KOTLIN_TEST, read("test/widget-resize.test.cjs")];
-for (const value of stale) {
-  check(`eski "${value}dp" değeri kodda/XML'de/testlerde yok`, sources.filter((t) => t.includes(value)).length, 0);
-}
-
-// XML attribute'larındaki (yorum satırları hariç) her dp değeri türetilen değerlerden biri olmalı.
-const knownDp = new Set([0, 1, 2, 3, 4, 6, 8, 10, 11, 12, 13, 22, 52, 130, 150, 165, 178, 180, 203, 250, 320]);
-const attrDpValues = [...(infoXml + layoutXml).matchAll(/android:\w+="(\d+)dp"/g)].map((m) =>
-  Number(m[1])
+// Provider XML'inde Kotlin'de karşılığı olmayan bir dp değeri kalmamalı (ör. eski 210/186dp).
+const policyValues = new Set(
+  [...declarations.keys()]
+    .map((name) => {
+      try {
+        return Math.round(resolve(name));
+      } catch (error) {
+        return null;
+      }
+    })
+    .filter((value) => value !== null)
 );
-const unknownAttrs = [...new Set(attrDpValues.filter((n) => !knownDp.has(n)))];
+const infoDpValues = [...infoXml.matchAll(/android:\w+="(\d+)dp"/g)].map((m) => Number(m[1]));
+const unknownInfoDp = [...new Set(infoDpValues.filter((value) => !policyValues.has(value)))];
 check(
-  `XML attribute'larında bilinmeyen dp değeri yok (${unknownAttrs.join(",")})`,
-  unknownAttrs,
+  `provider XML'inde Kotlin'de tanımı olmayan dp yok (${unknownInfoDp.join(",")})`,
+  unknownInfoDp,
   []
 );
 
-// --- Kotlin testi ve sağlayıcı tutarlılığı ---
+// --- 3) Düzen (layout) dp değerleri politikayla aynı ---------------------------------------
 
-check("Kotlin testi ölçülen em değerini doğruluyor", kotlinTest.includes("4.7021"), true);
-check("Kotlin testi 178dp bekliyor", kotlinTest.includes("assertEquals(178, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)"), true);
+check(
+  "düzen kenar boşluğu = PADDING_DP",
+  countOccurrences(layoutXml, `android:paddingStart="${padding}dp"`) >= 2,
+  true
+);
+check(
+  "kart arası boşluk = CARD_GAP_DP",
+  countOccurrences(layoutXml, `android:layout_marginStart="${gap}dp"`),
+  columns - 1
+);
+check(
+  "kart iç yatay boşluk = CARD_INNER_PADDING_DP",
+  countOccurrences(layoutXml, `android:paddingStart="${innerPadding}dp"`),
+  columns
+);
+
+// --- 4) Eski/çelişkili sayılar hiçbir yerde kalmamalı --------------------------------------
+
+const sources = [POLICY, INFO_XML, LAYOUT_XML, PROVIDER, KOTLIN_TEST, read("test/widget-resize.test.cjs")];
+for (const value of ["186", "184"]) {
+  check(
+    `eski "${value}dp" değeri kodda/XML'de/testlerde yok`,
+    sources.filter((text) => text.includes(value)).length,
+    0
+  );
+}
+
+// --- 5) Kotlin testi ve sağlayıcı da tek kaynağa dayanıyor ---------------------------------
+
+check(
+  "Kotlin testi türetilmiş genişliği sabit yazmıyor (178)",
+  /assertEquals\(\s*178\s*,/.test(kotlinTest),
+  false
+);
+check(
+  "Kotlin testi kart tabanını sabit yazmıyor (52)",
+  /assertEquals\(\s*52\s*,/.test(kotlinTest),
+  false
+);
+check(
+  "Kotlin testi yatay alt sınırı politikadan türetiyor",
+  /MIN_RESIZE_WIDTH_DP\s*\n?\s*\+|CARD_COLUMNS \* WidgetSizePolicy\.MIN_CARD_WIDTH_DP/.test(kotlinTest),
+  true
+);
+check(
+  "Kotlin testi XML ile aynı değerleri politika üzerinden karşılaştırıyor",
+  kotlinTest.includes("WidgetSizePolicy.MIN_CARD_WIDTH_DP") &&
+    kotlinTest.includes("WidgetSizePolicy.MIN_RESIZE_WIDTH_DP"),
+  true
+);
 check("sağlayıcı OPTION_APPWIDGET_SIZES kullanıyor", provider.includes("OPTION_APPWIDGET_SIZES"), true);
 check("sağlayıcı boyutu politikadan seçiyor", provider.includes("sizeFromCandidates"), true);
 check("sağlayıcı etiketi fontScale ile sınırlıyor", provider.includes("fontScale"), true);
 check("bu test npm zincirinde", read("package.json").includes("widget-size-source.test.cjs"), true);
+
+// --- 6) Çözücü gerçekten çalışıyor (yanlış isim sessizce geçmesin) --------------------------
+
+checkThrows("bilinmeyen Kotlin sabiti hata verir", () => resolve("BOYLE_BIR_SABIT_YOK"));
 
 console.log(`\n${passed + failed} kontrol: ${passed} geçti, ${failed} başarısız`);
 if (failed > 0) process.exit(1);

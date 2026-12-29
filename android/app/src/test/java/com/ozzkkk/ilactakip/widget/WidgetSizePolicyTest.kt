@@ -46,8 +46,11 @@ class WidgetSizePolicyTest {
         val needed = WidgetSizePolicy.CARD_COLUMNS * WidgetSizePolicy.MIN_CARD_WIDTH_DP +
             (WidgetSizePolicy.CARD_COLUMNS - 1) * WidgetSizePolicy.CARD_GAP_DP +
             2 * WidgetSizePolicy.PADDING_DP
-        assertEquals(178, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)
-        assertEquals(needed, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)
+        assertEquals(
+            "yatay alt sınır formülden gelmeli, elle yazılmamalı",
+            needed,
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP
+        )
         assertTrue(
             "alt sınırda kart tam olarak ${WidgetSizePolicy.MIN_CARD_WIDTH_DP}dp olmalı",
             WidgetSizePolicy.cardWidthDp(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP) ==
@@ -76,8 +79,11 @@ class WidgetSizePolicyTest {
         val expected = kotlin.math.ceil(WidgetSizePolicy.labelWidthDp(WidgetSizePolicy.MIN_LABEL_SP))
             .toInt() + 2 * WidgetSizePolicy.CARD_INNER_PADDING_DP +
             WidgetSizePolicy.CARD_TEXT_SAFETY_DP
-        assertEquals(52, WidgetSizePolicy.MIN_CARD_WIDTH_DP)
-        assertEquals(expected, WidgetSizePolicy.MIN_CARD_WIDTH_DP)
+        assertEquals(
+            "kart tabanı ölçümden türetilmeli, elle yazılmamalı",
+            expected,
+            WidgetSizePolicy.MIN_CARD_WIDTH_DP
+        )
         val available = WidgetSizePolicy.MIN_CARD_WIDTH_DP -
             2 * WidgetSizePolicy.CARD_INNER_PADDING_DP
         assertTrue(
@@ -90,9 +96,9 @@ class WidgetSizePolicyTest {
 
     @Test
     fun targetCellSizeIsThreeByTwo() {
-        assertEquals(3, WidgetSizePolicy.TARGET_COLUMNS)
-        assertEquals(2, WidgetSizePolicy.TARGET_ROWS)
-        assertEquals(WidgetSizePolicy.TARGET_COLUMNS, WidgetSizePolicy.CARD_COLUMNS)
+        assertEquals(WidgetSizePolicy.CARD_COLUMNS, WidgetSizePolicy.TARGET_COLUMNS)
+        // 2 satır: varsayılan yükseklik 120dp'lik satırlarda tam 2 hücre olmalı.
+        assertEquals(WidgetSizePolicy.TARGET_ROWS, WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, 120))
     }
 
     @Test
@@ -166,8 +172,16 @@ class WidgetSizePolicyTest {
     fun resizeFloorStaysBelowDefaultSize() {
         // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).
         // Varsayılan boyut: 180 × 180dp (medicine_widget_info.xml) → One UI'da 3 × 2 hücre.
-        assertEquals(180, WidgetSizePolicy.DEFAULT_WIDTH_DP)
-        assertEquals(180, WidgetSizePolicy.DEFAULT_HEIGHT_DP)
+        // 180dp = 3 hücre × 60dp (en dar One UI hücresi); değer resmi "3 sütun" değeriyle aynı.
+        assertEquals(
+            WidgetSizePolicy.TARGET_COLUMNS * 60,
+            WidgetSizePolicy.DEFAULT_WIDTH_DP
+        )
+        // 180dp, en büyük One UI satırında (150dp) hâlâ 2 hücre olmalı.
+        assertEquals(
+            WidgetSizePolicy.TARGET_ROWS,
+            WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, 150)
+        )
         assertTrue(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP < WidgetSizePolicy.DEFAULT_WIDTH_DP)
         assertTrue(WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP < WidgetSizePolicy.DEFAULT_HEIGHT_DP)
     }
@@ -200,8 +214,11 @@ class WidgetSizePolicyTest {
         // Kısa boyutta da kartlar tek satırda ve #119'un okunaklı boyutlarıyla kalır.
         val short = WidgetSizePolicy.plan(190, 150)
         assertEquals(WidgetSizePolicy.HeightBand.SHORT, short.band)
-        assertEquals(10f, short.labelSp)
-        assertEquals(22f, short.numberSp)
+        assertEquals(WidgetSizePolicy.MIN_LABEL_SP, short.labelSp)
+        assertTrue(
+            "kart sayıları #119 aralığında (22sp normal, 26sp uzun)",
+            short.numberSp == 22f && short.numberSp <= 26f
+        )
     }
 
     @Test
@@ -314,7 +331,10 @@ class WidgetSizePolicyTest {
         )
         assertTrue(plan.labelSp >= WidgetSizePolicy.MIN_LAYOUT_LABEL_SP)
         // Geniş widget'ta aynı ölçekte 10sp rahat sığar.
-        assertEquals(10f, WidgetSizePolicy.plan(360, 180, scale).labelSp)
+        assertEquals(
+            WidgetSizePolicy.MIN_LABEL_SP,
+            WidgetSizePolicy.plan(360, 180, scale).labelSp
+        )
     }
 
     // --- İçerik sığma garantisi (kesilme/taşma yok) ---
@@ -483,7 +503,10 @@ class WidgetSizePolicyTest {
     @Test
     fun lowerBoundIsPreferredSoContentNeverOverflows() {
         // OPTION_APPWIDGET_MIN_* alt sınırdır: taşma olmaması için önce o kullanılır.
-        assertEquals(178, WidgetSizePolicy.widthFrom(178, 300))
+        assertEquals(
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP,
+            WidgetSizePolicy.widthFrom(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 300)
+        )
         assertEquals(210, WidgetSizePolicy.heightFrom(210, 320))
         // Alt sınır bildirilmezse üst sınır, o da yoksa güvenli varsayılan.
         assertEquals(300, WidgetSizePolicy.widthFrom(0, 300))
