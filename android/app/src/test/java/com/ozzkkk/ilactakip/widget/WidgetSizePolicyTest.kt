@@ -168,6 +168,53 @@ class WidgetSizePolicyTest {
         )
     }
 
+    // --- Issue #125: kart yüksekliği içerikle sınırlı ---
+
+    @Test
+    fun cardVerticalPaddingKeepsBoxesTight() {
+        // Kart kutusu = sayı + etiket + 2 × CARD_VERTICAL_PADDING_DP; keyfî dikey pay yok.
+        assertTrue(
+            "kart dikey boşluğu küçük olmalı (${WidgetSizePolicy.CARD_VERTICAL_PADDING_DP}dp)",
+            WidgetSizePolicy.CARD_VERTICAL_PADDING_DP <= 2
+        )
+        assertTrue(
+            "kart dikey boşluğu yatay iç boşluktan büyük olmamalı",
+            WidgetSizePolicy.CARD_VERTICAL_PADDING_DP <= WidgetSizePolicy.CARD_INNER_PADDING_DP + 1
+        )
+    }
+
+    @Test
+    fun cardBoxHeightIsContentSizedInEveryBand() {
+        // Satır yüksekliği planla büyüse de kart kutusu içerik yüksekliğinde kalır:
+        // kart içeriği = sayı satırı + etiket satırı + 2 × dikey boşluk (+ 0 satır aralığı).
+        val lineFactor = 1.2f // tek satır yüksekliği ≈ 1.2 × punto (yuvarlama payıyla)
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 5) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            val cardContent = (plan.numberSp + plan.labelSp) * lineFactor +
+                2 * WidgetSizePolicy.CARD_VERTICAL_PADDING_DP
+            assertTrue(
+                "yükseklik ${height}dp: kart içeriği ${cardContent}dp, band gereksinimi " +
+                    "${WidgetSizePolicy.requiredHeightDp(plan.band)}dp",
+                cardContent < WidgetSizePolicy.requiredHeightDp(plan.band)
+            )
+        }
+    }
+
+    @Test
+    fun minimumHeightFitsCompactCardsWithSlack() {
+        // minResizeHeight, kompakt kartlarla içeriğin sığdığı en küçük yüksekliğin üzerinde
+        // (rastgele küçültme yok) ama gereksiz büyük de değil: en fazla +%30 pay.
+        val needed = WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.SHORT)
+        assertTrue(
+            "minResizeHeight ${WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP}dp ≥ gereken ${needed}dp",
+            WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP >= needed
+        )
+        assertTrue(
+            "minResizeHeight gereğinden çok büyük olmamalı (≤ %30 pay)",
+            WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP <= (needed * 1.3f).toInt()
+        )
+    }
+
     @Test
     fun resizeFloorStaysBelowDefaultSize() {
         // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).

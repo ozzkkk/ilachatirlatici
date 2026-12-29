@@ -18,11 +18,15 @@ package com.ozzkkk.ilactakip.widget
  *
  * Boşluk dengesi (Issue #122): widget'ın üstünde/altında ölü yeşil alan kalıyordu; nedeni kök
  * düzenin `gravity="center_vertical"` ile içeriği dikeyde ortalamasıydı — launcher içerikten
- * yüksek bir alan verdiğinde artan yükseklik iki yana eşit "boşluk" olarak dağıtılıyordu. Düzen
- * artık ortalamaz: **artan dikey alanı kartlar emer** (kart satırı `layout_weight=1`, kartlar
- * `match_parent`), böylece boşluk yerine kart tasarımı büyür ve içerik hiçbir boyutta kırpılmaz
- * (ağırlık yalnızca FAZLA alanı böler; yer daraldığında kartlar içerik yüksekliğinde kalır).
- * Kök ve "Sıradaki İlaç" kartı dikey boşlukları bu yüzden küçük ve sınırlıdır.
+ * yüksek bir alan verdiğinde artan yükseklik iki yana eşit "boşluk" olarak dağıtılıyordu. Kök
+ * artık ortalamaz; artan dikey alanı kart **satırı** (`layout_weight = 1`) emer.
+ *
+ * Kart yüksekliği (Issue #125): kartlar `match_parent` olduğunda satırın tüm yüksekliğini
+ * dolduruyor, widget büyüdükçe yeşil kutular dikeyde şişiyordu (en küçük boyutta bile gereksiz
+ * uzundu). Kartlar artık `wrap_content`: yükseklik = sayı + etiket + 2 × [CARD_VERTICAL_PADDING_DP].
+ * Satır ağırlıklı kaldığı için artan alan boşluk olarak alta yığılmaz; kartlar bu alanda
+ * `gravity="center_vertical"` ile ortalanır (kutu büyümez). Bu yüzden dikey bantlarda yazı
+ * boyutları büyürken kart kutuları içerikle sınırlı kalır.
  *
  * Tasarım kararı: **Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır.** Bu yüzden
  * yatay alt sınır, üç kartın etiketleri ve sayıları kesilmeden sığdığı gerçek genişlikten
@@ -51,6 +55,13 @@ object WidgetSizePolicy {
 
     /** Kartın kendi yatay iç boşluğu (düzendeki 1dp paddingStart/End ile aynı). */
     const val CARD_INNER_PADDING_DP = 1
+
+    /**
+     * Kartın dikey iç boşluğu (düzendeki 2dp paddingTop/Bottom ile aynı).
+     * Issue #125: kart yüksekliği artık İÇERİĞE bağlı — `wrap_content` ve bu tek boşluk.
+     * Böylece sayı + etiket + 2 × 2dp dışında dikey pay kalmaz; kart widget büyüdükçe uzamaz.
+     */
+    const val CARD_VERTICAL_PADDING_DP = 2
 
     /**
      * Etiket metin genişliği: **tahmin değil, ölçüm**. Android widget'ları sistem yazı tipiyle

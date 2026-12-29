@@ -1,6 +1,7 @@
 // Widget üst/alt boşluk kuralları (Issue #122) — statik kontroller, cihaz gerekmez.
 // - Ölü yeşil boşluğun kaynağı kök düzenin dikeyde ortalamasıydı; kök artık ortalamaz.
-// - Artan dikey alan boşluk olarak değil, kart satırına (layout_weight=1) ve kartlara gider.
+// - Artan dikey alan boşluk olarak değil, kart SATIRINA (layout_weight=1) gider; kartlar
+//   içeriği kadar yüksektir (Issue #125: match_parent kaldırıldı, wrap_content).
 // - Kök dikey boşluğu küçük ve yatay boşluktan büyük değil; "Sıradaki İlaç" kartı büyümez.
 // - Hiçbir bileşene keyfî sabit yükseklik verilmez (yalnız wrap_content / match_parent / ağırlık).
 // - Daraltma/genişletmede kırpılma olmaması için bant içerik yükseklikleri sınırlarıyla test edilir.
@@ -66,7 +67,17 @@ for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2
     cards.layout_weight
   ], ["wrap_content", "1"]);
   const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
-  check("üç kart satırın yüksekliğini doldurur (match_parent)", countOf(cardsBlock, 'android:layout_height="match_parent"'), 3);
+  // Issue #125: kartlar satırın yüksekliğini DOLDURMAZ; kutu yüksekliği içerik kadardır.
+  check("kartlarda match_parent yükseklik yok", countOf(cardsBlock, 'android:layout_height="match_parent"'), 0);
+  check("üç kart da içeriği kadar yüksek (wrap_content)", countOf(cardsBlock, 'android:layout_height="wrap_content"') >= 3, true);
+  check("kartlar satır içinde dikeyde ortalanır", cards.gravity, "center_vertical");
+  check("kart içerikleri kart içinde ortalanır", [
+    countOf(layout, 'android:gravity="center"')
+  ], [3]);
+  const cardTopPaddings = [
+    ...new Set([...cardsBlock.matchAll(/android:paddingTop="(\d+)dp"/g)].map(m => Number(m[1])))
+  ];
+  check("kart dikey iç boşluğu politika sabitiyle aynı", cardTopPaddings, [ktConst("CARD_VERTICAL_PADDING_DP")]);
   check("kart satırı ara boşluğu azaltıldı (≤ 6dp)", dp(cards.layout_marginTop) <= 6, true);
 
   // 4) "Sıradaki İlaç" alanı gereksiz yükselmez

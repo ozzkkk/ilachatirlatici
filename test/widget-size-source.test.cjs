@@ -351,9 +351,26 @@ check("kök yüksekliği match_parent (konak yüksekliğini alır)", rootAttrs.l
 check("kart satırı ağırlıkla artan yüksekliği emer", cardsAttrs.layout_weight, "1");
 check("kart satırında sabit dp yükseklik yok", /^\d+dp$/.test(cardsAttrs.layout_height), false);
 check(
-  "üç kart da satır yüksekliğini doldurur (match_parent)",
-  countOccurrences(layoutXml.slice(layoutXml.indexOf('widgetCards')), 'android:layout_height="match_parent"'),
-  3
+  "kartlar satır yüksekliğini doldurmaz (match_parent yok, Issue #125)",
+  countOccurrences(layoutXml.slice(layoutXml.indexOf("widgetCards")), 'android:layout_height="match_parent"'),
+  0
+);
+check(
+  "üç kart da içeriği kadar yüksek (wrap_content)",
+  countOccurrences(layoutXml.slice(layoutXml.indexOf("widgetCards")), 'android:layout_height="wrap_content"') >= 3,
+  true
+);
+check("kart satırı kartları dikeyde ortalar", cardsAttrs.gravity, "center_vertical");
+
+// Kart dikey iç boşluğu politikadaki tek kaynakla aynı olmalı.
+const cardBlock = layoutXml.slice(layoutXml.indexOf("widgetCards"));
+const cardVerticalPaddings = [
+  ...new Set([...cardBlock.matchAll(/android:paddingTop="(\d+)dp"/g)].map((m) => Number(m[1])))
+];
+check(
+  `kart dikey boşluğu = CARD_VERTICAL_PADDING_DP (${resolve("CARD_VERTICAL_PADDING_DP")}dp)`,
+  cardVerticalPaddings,
+  [resolve("CARD_VERTICAL_PADDING_DP")]
 );
 
 // --- 6) Çözücü gerçekten çalışıyor (yanlış isim sessizce geçmesin) --------------------------
