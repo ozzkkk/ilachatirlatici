@@ -11,10 +11,10 @@ gerçek cihazda hangi ölçümlerin yapılacağını ve sonuçların nasıl yoru
 
 | Alan | Değer |
 |---|---|
-| Sürüm | `2026.12.25.63` (debug, sabit debug anahtarıyla imzalı) |
-| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.63/app-debug.apk |
+| Sürüm | `2026.12.25.64` (debug, sabit debug anahtarıyla imzalı — teşhis bölümü dahil) |
+| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.64/app-debug.apk |
 | Kurulum | APK'yı telefona indir → "Bilinmeyen kaynaklara izin ver" → kur. Aynı anahtarla imzalı olduğu için önceki sürümün **üzerine** kurulur. |
-| Doğrulama | CI `Build Android APK` derlemesi geçti (birim testleri + `assembleDebug` + widget paket denetimi) ve APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
+| Doğrulama | CI `Build Android APK` `52624393973` ✅ — 92 birim testi (0 başarısız) + `assembleDebug` + widget paket denetimi; `Validate` `52624404069` ✅. APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
 
 Samsung cihazda ölçüm yaparken bu derlemeyi kullan; teşhis yalnızca bu tür (debuggable) APK'da
 çalışır. Play Store/sürüm derlemesinde hiçbir ölçüm kodu devreye girmez.
