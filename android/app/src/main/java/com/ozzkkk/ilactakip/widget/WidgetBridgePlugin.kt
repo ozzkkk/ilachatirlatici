@@ -21,13 +21,21 @@ class WidgetBridgePlugin : Plugin() {
 
     @PluginMethod
     fun sync(call: PluginCall) {
-        val medicines = call.getArray("medicines") ?: JSONArray()
-        val todayItems = call.getArray("todayItems") ?: JSONArray()
+        // Gizlilik açıksa (eksikse de güvenli varsayılan) ilaç adları diske hiç yazılmaz;
+        // yalnızca sayılar saklanır.
+        val privacy = call.getBoolean("privacy") ?: true
+        val medicines = if (privacy) JSONArray() else (call.getArray("medicines") ?: JSONArray())
+        val todayItems = if (privacy) JSONArray() else (call.getArray("todayItems") ?: JSONArray())
+        val medicineCount = call.getInt("medicineCount") ?: medicines.length()
+        val todayCount = call.getInt("todayCount") ?: todayItems.length()
         val updatedAt = call.getLong("updatedAt") ?: System.currentTimeMillis()
 
         val snapshot = JSONObject().apply {
+            put("privacy", privacy)
             put("medicines", medicines)
             put("todayItems", todayItems)
+            put("medicineCount", medicineCount)
+            put("todayCount", todayCount)
             put("updatedAt", updatedAt)
         }
 
@@ -40,8 +48,9 @@ class WidgetBridgePlugin : Plugin() {
         notifyWidgets()
         call.resolve(JSObject().apply {
             put("saved", true)
-            put("medicineCount", medicines.length())
-            put("todayCount", todayItems.length())
+            put("privacy", privacy)
+            put("medicineCount", medicineCount)
+            put("todayCount", todayCount)
         })
     }
 

@@ -16,6 +16,7 @@ import org.json.JSONArray
  * Uygulama kapalıyken de WidgetDataStore'dan son senkronize edilen gerçek özeti okur.
  * Bugünkü ilaçlar ve kayıtlı ilaçlar iki ayrı bölümde birlikte gösterilir.
  * Henüz senkronize edilmiş veri yoksa sahte veri göstermez; boş durum mesajı yazar.
+ * Gizlilik (notificationPrivacy) açıkken ilaç adı ve stok hiçbir bölümde gösterilmez; yalnızca sayılar.
  */
 class MedicineWidgetProvider : AppWidgetProvider() {
 
@@ -49,35 +50,40 @@ class MedicineWidgetProvider : AppWidgetProvider() {
     ) {
         val views = RemoteViews(context.packageName, R.layout.widget_medicine_summary)
         val snapshot = WidgetDataStore.read(context)
-        val medicines = WidgetDataStore.medicines(snapshot)
-        val todayItems = WidgetDataStore.todayItems(snapshot)
+        val privacy = WidgetDataStore.isPrivate(snapshot)
+        val medicineCount = WidgetDataStore.medicineCount(snapshot)
+        val todayCount = WidgetDataStore.todayCount(snapshot)
 
-        if (snapshot == null || (medicines.length() == 0 && todayItems.length() == 0)) {
+        if (snapshot == null || (medicineCount == 0 && todayCount == 0)) {
             views.setTextViewText(R.id.widgetSubtitle, "Kayıtlı veri yok — uygulamayı açın")
             views.setViewVisibility(R.id.widgetTodayTitle, View.GONE)
             views.setViewVisibility(R.id.widgetTodayBody, View.GONE)
             views.setViewVisibility(R.id.widgetMedsTitle, View.GONE)
             views.setViewVisibility(R.id.widgetBody, View.GONE)
         } else {
-            val subtitle = "İlaç: ${medicines.length()} · Bugün: ${todayItems.length()}"
-            views.setTextViewText(R.id.widgetSubtitle, subtitle)
+            views.setTextViewText(R.id.widgetSubtitle, "İlaç: $medicineCount · Bugün: $todayCount")
 
-            // Bölüm 1: Bugünkü ilaçlar ve saatleri
-            if (todayItems.length() > 0) {
-                views.setViewVisibility(R.id.widgetTodayTitle, View.VISIBLE)
-                views.setViewVisibility(R.id.widgetTodayBody, View.VISIBLE)
-                views.setTextViewText(R.id.widgetTodayBody, formatLines(todayItems, includeStock = false))
-            } else {
-                views.setViewVisibility(R.id.widgetTodayTitle, View.VISIBLE)
-                views.setViewVisibility(R.id.widgetTodayBody, View.VISIBLE)
-                views.setTextViewText(R.id.widgetTodayBody, "Bugün planlı ilaç yok")
+            // Bölüm 1: Bugünkü ilaçlar (gizlilikte yalnızca sayı)
+            views.setViewVisibility(R.id.widgetTodayTitle, View.VISIBLE)
+            views.setViewVisibility(R.id.widgetTodayBody, View.VISIBLE)
+            val todayText = when {
+                privacy && todayCount > 0 -> "$todayCount ilaç planlandı · adlar gizli"
+                privacy -> "Bugün planlı ilaç yok"
+                todayCount > 0 -> formatLines(WidgetDataStore.todayItems(snapshot), includeStock = false)
+                else -> "Bugün planlı ilaç yok"
             }
+            views.setTextViewText(R.id.widgetTodayBody, todayText)
 
-            // Bölüm 2: Kayıtlı ilaçlar ve kalan miktarları
-            if (medicines.length() > 0) {
+            // Bölüm 2: Kayıtlı ilaçlar (gizlilikte yalnızca sayı, stok yok)
+            if (medicineCount > 0) {
                 views.setViewVisibility(R.id.widgetMedsTitle, View.VISIBLE)
                 views.setViewVisibility(R.id.widgetBody, View.VISIBLE)
-                views.setTextViewText(R.id.widgetBody, formatLines(medicines, includeStock = true))
+                val medsText = if (privacy) {
+                    "$medicineCount ilaç kayıtlı · adlar gizli"
+                } else {
+                    formatLines(WidgetDataStore.medicines(snapshot), includeStock = true)
+                }
+                views.setTextViewText(R.id.widgetBody, medsText)
             } else {
                 views.setViewVisibility(R.id.widgetMedsTitle, View.GONE)
                 views.setViewVisibility(R.id.widgetBody, View.GONE)
