@@ -3,30 +3,37 @@ package com.ozzkkk.ilactakip.widget
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.TimeZone
 
 /**
  * Ana ekran widget'ının uygulama kapalıyken de okuyabildiği kalıcı özet deposu.
- * WebView tarafındaki ilaç kayıtlarını değiştirmez; yalnızca son senkronize edilen
- * salt okunur özet görüntüsünü SharedPreferences'ta tutar.
+ * WebView tarafındaki kayıtları değiştirmez; yalnızca son senkronize edilen salt okunur
+ * özeti (gün blokları: sayılar ve bekleyen dozlar) SharedPreferences'ta tutar.
  *
- * Gizlilik: okuma ve yazmada her kayıt WidgetSnapshotPolicy ile normalize edilir. Gizlilik
- * açıksa ilaç adı/stok/kimlik içeren diziler kalıcı depodan silinir; eski (önceki sürüm)
- * kayıtlar da bu yolla temizlenip aynı anahtara geri yazılır.
+ * Gün seçimi: widget yalnızca cihaz saatine göre BUGÜNÜN gün anahtarına ait bloğu gösterir.
+ * Bugünün bloğu yoksa eski gün verisi gösterilmez.
+ *
+ * Gizlilik: her kayıt okunurken ve yazılırken normalize edilir. Gizlilik açıksa doz adları
+ * kalıcı depoda tutulmaz. Eski şemadaki kayıtlar silinir.
  */
 object WidgetDataStore {
     private const val PREFS = "ilac_widget_prefs"
     private const val KEY_SNAPSHOT = "snapshot"
+    private const val MAX_UPCOMING = 100
+
+    data class Upcoming(val atMs: Long, val time: String, val name: String)
 
     @Synchronized
     fun write(context: Context, snapshot: JSONObject): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return prefs.edit().putString(KEY_SNAPSHOT, sanitize(snapshot).toString()).commit()
+        val clean = sanitize(snapshot) ?: return false
+        return prefs.edit().putString(KEY_SNAPSHOT, clean.toString()).commit()
     }
 
     /**
-     * Son kaydı okur. Kayıt gizlilik kurallarına uymuyorsa (eski sürüm, eksik "privacy" veya
-     * açık gizlilikte kalan ilaç dizileri) temizlenmiş hali kalıcı depoya geri yazılır.
-     * Yazma başarısız olursa hassas kayıt silinir; bozuk JSON da silinir.
+     * Son kaydı okur. Kayıt güncel şemada değilse (eski sürüm) silinir ve null döner.
+     * Güncel ama normalize edilmesi gereken kayıt temizlenip aynı anahtara geri yazılır;
+     * yazma başarısızsa hassas kayıt tamamen silinir.
      */
     @Synchronized
     fun read(context: Context): JSONObject? {
@@ -38,13 +45,17 @@ object WidgetDataStore {
             prefs.edit().remove(KEY_SNAPSHOT).commit()
             return null
         }
-        val sanitized = sanitize(parsed)
-        val sanitizedRaw = sanitized.toString()
-        if (sanitizedRaw != raw) {
-            val saved = prefs.edit().putString(KEY_SNAPSHOT, sanitizedRaw).commit()
+        val clean = sanitize(parsed)
+        if (clean == null) {
+            prefs.edit().remove(KEY_SNAPSHOT).commit()
+            return null
+        }
+        val cleanRaw = clean.toString()
+        if (cleanRaw != raw) {
+            val saved = prefs.edit().putString(KEY_SNAPSHOT, cleanRaw).commit()
             if (!saved) prefs.edit().remove(KEY_SNAPSHOT).commit()
         }
-        return sanitized
+        return clean
     }
 
     @Synchronized
@@ -54,52 +65,85 @@ object WidgetDataStore {
     }
 
     /**
-     * Ham kaydı yalnızca izinli alanlarla yeniden kurar. Eski dizilerin sayısı, temizlemeden
-     * önce hesaplanıp özet sayılara aktarılır. Gizlilik açıksa diziler boş yazılır.
-     * Aynı girdiyle tekrar çağrılınca çıktı değişmez (idempotent).
+     * Ham kaydı yalnızca izinli alanlarla yeniden kurar. Güncel şema değilse null.
+     * Gizlilik açıksa doz adları çıkarılır. Gün blokları tekrarsız ve sınırlı tutulur.
+     * Aynı girdiyle tekrar çağrılınca çıktı değişmez.
      */
-    internal fun sanitize(snapshot: JSONObject): JSONObject {
-        val medicines = snapshot.optJSONArray("medicines") ?: JSONArray()
-        val todayItems = snapshot.optJSONArray("todayItems") ?: JSONArray()
-        val plan = WidgetSnapshotPolicy.normalize(
-            WidgetSnapshotPolicy.Input(
-                privacyKey = snapshot.opt("privacy") as? Boolean,
-                medicineCountKey = (snapshot.opt("medicineCount") as? Number)?.toInt(),
-                todayCountKey = (snapshot.opt("todayCount") as? Number)?.toInt(),
-                medicineListLength = medicines.length(),
-                todayListLength = todayItems.length()
-            )
-        )
+    internal fun sanitize(snapshot: JSONObject): JSONObject? {
+        val schema = (snapshot.opt("schema") as? Number)?.toInt()
+        if (!WidgetSnapshotPolicy.hasCurrentSchema(schema)) return null
+        val privacy = WidgetSnapshotPolicy.privacyOf(snapshot.opt("privacy") as? Boolean)
+        val daysIn = snapshot.optJSONArray("days") ?: JSONArray()
+        val daysOut = JSONArray()
+        val seen = mutableSetOf<String>()
+        for (index in 0 until daysIn.length()) {
+            if (daysOut.length() >= WidgetSnapshotPolicy.MAX_DAYS) break
+            val item = daysIn.optJSONObject(index) ?: continue
+            val day = item.optString("day", "")
+            if (!WidgetSnapshotPolicy.isValidDayKey(day) || !seen.add(day)) continue
+            daysOut.put(sanitizeDay(item, day, privacy))
+        }
         return JSONObject().apply {
-            put("privacy", plan.privacy)
-            put("medicineCount", plan.medicineCount)
-            put("todayCount", plan.todayCount)
+            put("schema", WidgetSnapshotPolicy.SCHEMA_VERSION)
+            put("privacy", privacy)
+            put("days", daysOut)
             put("updatedAt", snapshot.optLong("updatedAt", 0L))
-            put("medicines", if (plan.keepLists) medicines else JSONArray())
-            put("todayItems", if (plan.keepLists) todayItems else JSONArray())
         }
     }
 
-    fun medicines(snapshot: JSONObject?): JSONArray =
-        snapshot?.optJSONArray("medicines") ?: JSONArray()
-
-    fun todayItems(snapshot: JSONObject?): JSONArray =
-        snapshot?.optJSONArray("todayItems") ?: JSONArray()
-
-    /**
-     * Gizlilik (notificationPrivacy) açık mı? Anahtar yoksa (eski/bozuk veri) güvenli
-     * tarafta kalınır ve ilaç adları gösterilmez.
-     */
-    fun isPrivate(snapshot: JSONObject?): Boolean =
-        snapshot?.optBoolean("privacy", true) ?: true
-
-    fun medicineCount(snapshot: JSONObject?): Int {
-        if (snapshot == null) return 0
-        return if (snapshot.has("medicineCount")) snapshot.optInt("medicineCount", 0) else medicines(snapshot).length()
+    private fun sanitizeDay(item: JSONObject, day: String, privacy: Boolean): JSONObject {
+        val upcomingIn = item.optJSONArray("upcoming") ?: JSONArray()
+        val upcomingOut = JSONArray()
+        for (index in 0 until minOf(upcomingIn.length(), MAX_UPCOMING)) {
+            val entry = upcomingIn.optJSONObject(index) ?: continue
+            val atMs = (entry.opt("atMs") as? Number)?.toLong() ?: continue
+            val time = entry.optString("time", "").trim()
+            if (time.isEmpty()) continue
+            val name = if (privacy) "" else entry.optString("name", "").trim()
+            upcomingOut.put(JSONObject().apply {
+                put("atMs", atMs)
+                put("time", time)
+                put("name", name)
+            })
+        }
+        return JSONObject().apply {
+            put("day", day)
+            put("taken", WidgetSnapshotPolicy.count((item.opt("taken") as? Number)?.toInt()))
+            put("waiting", WidgetSnapshotPolicy.count((item.opt("waiting") as? Number)?.toInt()))
+            put("missed", WidgetSnapshotPolicy.count((item.opt("missed") as? Number)?.toInt()))
+            put("upcoming", upcomingOut)
+        }
     }
 
-    fun todayCount(snapshot: JSONObject?): Int {
-        if (snapshot == null) return 0
-        return if (snapshot.has("todayCount")) snapshot.optInt("todayCount", 0) else todayItems(snapshot).length()
+    /**
+     * Bugünün (cihaz saatine göre) gün bloğu. Bugüne ait blok yoksa null:
+     * eski günün verisi yeni günmüş gibi gösterilmez.
+     */
+    fun todayBlock(
+        snapshot: JSONObject?,
+        nowMs: Long,
+        zone: TimeZone = TimeZone.getDefault()
+    ): JSONObject? {
+        val days = snapshot?.optJSONArray("days") ?: return null
+        val keys = (0 until days.length()).map { days.optJSONObject(it)?.optString("day", "") ?: "" }
+        val index = WidgetSnapshotPolicy.dayIndex(keys, WidgetSnapshotPolicy.dayKeyOf(nowMs, zone))
+        return if (index >= 0) days.optJSONObject(index) else null
+    }
+
+    fun isPrivate(snapshot: JSONObject?): Boolean =
+        WidgetSnapshotPolicy.privacyOf(snapshot?.opt("privacy") as? Boolean)
+
+    fun taken(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("taken"))
+    fun waiting(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("waiting"))
+    fun missed(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("missed"))
+
+    fun upcoming(block: JSONObject?): List<Upcoming> {
+        val array = block?.optJSONArray("upcoming") ?: return emptyList()
+        val out = mutableListOf<Upcoming>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            out.add(Upcoming(item.optLong("atMs"), item.optString("time"), item.optString("name")))
+        }
+        return out
     }
 }

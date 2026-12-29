@@ -13,30 +13,23 @@ import org.json.JSONObject
 
 /**
  * WebView (app.js) ile Android ana ekran widget'ı arasındaki tek yönlü veri köprüsü.
- * Kayıtlar WidgetDataStore'a (SharedPreferences) eşzamanlı yazılır ve widget'a
- * APPWIDGET_UPDATE yayını gönderilir.
+ * Sayılar ve bugünkü bekleyen dozlar WidgetDataStore'a (SharedPreferences) yazılır ve
+ * widget'a APPWIDGET_UPDATE yayını gönderilir.
  */
 @CapacitorPlugin(name = "WidgetBridge")
 class WidgetBridgePlugin : Plugin() {
 
     @PluginMethod
     fun sync(call: PluginCall) {
-        // Gizlilik açıksa (eksikse de güvenli varsayılan) ilaç adları diske hiç yazılmaz;
-        // yalnızca sayılar saklanır.
-        val privacy = call.getBoolean("privacy") ?: true
-        val medicines = if (privacy) JSONArray() else (call.getArray("medicines") ?: JSONArray())
-        val todayItems = if (privacy) JSONArray() else (call.getArray("todayItems") ?: JSONArray())
-        val medicineCount = call.getInt("medicineCount") ?: medicines.length()
-        val todayCount = call.getInt("todayCount") ?: todayItems.length()
-        val updatedAt = call.getLong("updatedAt") ?: System.currentTimeMillis()
-
+        // Gizlilik ve şema kontrolü WidgetDataStore.sanitize içinde zorlanır (tek nokta):
+        // açıksa doz adları diske yazılmaz, eksik gizlilik anahtarı güvenli tarafta (açık) sayılır.
+        // Gün blokları (days): her biri kendi gün anahtarını taşır; seçim WidgetDataStore.todayBlock ile.
+        val days = call.getArray("days") ?: JSONArray()
         val snapshot = JSONObject().apply {
-            put("privacy", privacy)
-            put("medicines", medicines)
-            put("todayItems", todayItems)
-            put("medicineCount", medicineCount)
-            put("todayCount", todayCount)
-            put("updatedAt", updatedAt)
+            put("schema", WidgetSnapshotPolicy.SCHEMA_VERSION)
+            put("privacy", call.getBoolean("privacy") ?: true)
+            put("days", days)
+            put("updatedAt", call.getLong("updatedAt") ?: System.currentTimeMillis())
         }
 
         val ok = WidgetDataStore.write(context, snapshot)
@@ -48,9 +41,7 @@ class WidgetBridgePlugin : Plugin() {
         notifyWidgets()
         call.resolve(JSObject().apply {
             put("saved", true)
-            put("privacy", privacy)
-            put("medicineCount", medicineCount)
-            put("todayCount", todayCount)
+            put("waiting", WidgetDataStore.waiting(WidgetDataStore.todayBlock(WidgetDataStore.read(context), System.currentTimeMillis())))
         })
     }
 
