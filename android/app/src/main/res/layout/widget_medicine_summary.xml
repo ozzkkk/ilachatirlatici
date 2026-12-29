@@ -6,9 +6,11 @@
   - Buradaki varsayılan değerler NORMAL yükseklik bandıdır (WidgetSizePolicy); sağlayıcı boyuta
     göre yazı boyutlarını, kenar boşluğunu ve ilaç adı görünürlüğünü çalışma anında ezer.
   - Alındı / Bekliyor / Alınmadı kartları HER BOYUTTA TEK SATIRDA kalır (tasarım kararı: iki
-    sütunlu yerleşim yok). Dar genişlikte okunabilirlik, yatay alt sınırın
-    (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP = 186dp) üç kartın etiketlerini kesmeden sığdırmasıyla
-    korunur; widget o genişliğin altına indirilemez.
+    sütunlu yerleşim yok). Kart genişliği ve yatay alt sınır TEK yerden türetilir:
+    WidgetSizePolicy.MIN_CARD_WIDTH_DP (52dp = en uzun etiket "ALINMADI" 47.02dp @10sp + 2 × 1dp
+    iç boşluk + 2dp pay) ve MIN_RESIZE_WIDTH_DP (3 × 52 + 2 × 3 + 2 × 8 = 178dp). Widget bu
+    genişliğin altına indirilemez; etiket boyutu ayrıca kart genişliğine ve sistem yazı ölçeğine
+    göre sınırlanır, böylece metin hiçbir boyutta kırpılmaz.
   - "Sıradaki İlaç" kartı sabit (wrap_content) ve kompakt yüksekliktedir: saat ile ilaç adı aynı
     satırda durur. Böylece kart, widget yükseldikçe şişip yeşil alanı doldurmaz.
 

@@ -7,7 +7,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -29,6 +31,10 @@ import java.util.TimeZone
  * yükseklik bandına göre yazı boyutları ve kenar boşluğu değişir, kısa boyutta ilaç adı gizlenir.
  * Alındı / Bekliyor / Alınmadı kartları her boyutta tek satırda kalır; bunun okunabilirliği
  * yatay alt sınırla (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP) garanti edilir.
+ *
+ * Boyut kaynağı: Android 12+ için `OPTION_APPWIDGET_SIZES` (gerçek boyut listesi), altında
+ * `OPTION_APPWIDGET_MIN/MAX_*` ekstraları kullanılır; etiket yazı boyutu kart genişliğine ve
+ * sistem yazı ölçeğine göre sınırlanır, böylece hiçbir genişlikte metin kırpılmaz.
  */
 class MedicineWidgetProvider : AppWidgetProvider() {
 
@@ -59,7 +65,7 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int
     ) {
         val views = RemoteViews(context.packageName, R.layout.widget_medicine_summary)
-        val plan = planFor(appWidgetManager, appWidgetId)
+        val plan = planFor(context, appWidgetManager, appWidgetId)
         applyPlan(context, views, plan)
 
         val snapshot = WidgetDataStore.read(context)
@@ -152,19 +158,41 @@ class MedicineWidgetProvider : AppWidgetProvider() {
 
     /** Launcher'ın bildirdiği boyuttan uygulanacak planı üretir. */
     private fun planFor(
+        context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int
     ): WidgetSizePolicy.Plan {
         val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val width = WidgetSizePolicy.widthFrom(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val (width, height) = WidgetSizePolicy.sizeFromCandidates(
+            candidates = optionSizes(options),
+            minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+            minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+            maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
+            maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         )
-        val height = WidgetSizePolicy.heightFrom(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        )
-        return WidgetSizePolicy.plan(width, height)
+        // Etiketler sistem yazı ölçeği büyükse taşmasın diye boyut burada sınırlanır.
+        return WidgetSizePolicy.plan(width, height, context.resources.configuration.fontScale)
+    }
+
+    /**
+     * Android 12+ `OPTION_APPWIDGET_SIZES` listesi: launcher'ın bildirdiği olası boyutlar (dp).
+     * Android rehberi bu listeyi MIN/MAX ekstralarına tercih etmeyi önerir ("her durumda
+     * çalışmaz"). Liste yoksa (API 30 ve altı, ya da launcher göndermiyorsa) boş döner ve
+     * [WidgetSizePolicy.sizeFromCandidates] MIN/MAX alt sınırını kullanır.
+     * `targetCellWidth/targetCellHeight` burada KULLANILMAZ: onlar yalnızca launcher'ın
+     * yerleşim ipucudur, çalışma anındaki piksel boyutunu göstermez.
+     */
+    @Suppress("DEPRECATION")
+    private fun optionSizes(options: Bundle): List<Pair<Int, Int>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyList()
+        val sizes = options.getParcelableArrayList<SizeF>(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES
+        ) ?: return emptyList()
+        return sizes.mapNotNull { size ->
+            val width = size.width.toInt()
+            val height = size.height.toInt()
+            if (width > 0 && height > 0) width to height else null
+        }
     }
 
     /**
@@ -188,7 +216,11 @@ class MedicineWidgetProvider : AppWidgetProvider() {
             if (plan.showTitle) View.VISIBLE else View.GONE
         )
         views.setTextViewTextSize(R.id.widgetTitle, TypedValue.COMPLEX_UNIT_SP, plan.titleSp)
-        views.setTextViewTextSize(R.id.widgetNextLabel, TypedValue.COMPLEX_UNIT_SP, plan.labelSp)
+        views.setTextViewTextSize(
+            R.id.widgetNextLabel,
+            TypedValue.COMPLEX_UNIT_SP,
+            plan.nextLabelSp
+        )
         views.setTextViewTextSize(R.id.widgetNextTime, TypedValue.COMPLEX_UNIT_SP, plan.timeSp)
         views.setTextViewTextSize(
             R.id.widgetNextName,

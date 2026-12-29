@@ -53,11 +53,51 @@ object WidgetSizePolicy {
     const val CARD_INNER_PADDING_DP = 1
 
     /**
-     * Bir kartın etiket + sayısının kesilmeden okunabildiği en küçük genişlik.
-     * En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; üstüne 2 × 1dp iç boşluk ve pay
-     * → 52dp. Bu değer küçültülemez, aksi hâlde 10sp etiket kırpılır.
+     * Etiket metin genişliği: **tahmin değil, ölçüm**. Android widget'ları sistem yazı tipiyle
+     * çizilir; en uzun etiket "ALINMADI" Roboto Bold'da 4.7021 em yer kaplar (8 glifin hmtx
+     * advance toplamı / unitsPerEm 2048; Türkçe "İ" glifi dahil, fontTools ile ölçüldü). Buna göre
+     * 10sp → 47.02dp, 11sp → 51.72dp.
+     *
+     * "BEKLİYOR" 4.6152 em (46.15dp @10sp) ve "ALINDI" 3.1533 em (31.53dp @10sp) daha dardır;
+     * kart genişliğinin tek kısıtı "ALINMADI"dır. Sayılar da kısıt değildir (22sp'de iki hane
+     * 25.24dp). Bu yüzden yatay taban YALNIZCA bu ölçümden türetilir.
      */
-    const val MIN_CARD_WIDTH_DP = 52
+    const val LONGEST_LABEL_EM = 4.7021f
+
+    /** Etiketlerin tasarım (ve taban) yazı boyutu — #119 değeri; tabanın altına inilmez. */
+    const val MIN_LABEL_SP = 10f
+
+    /** Uzun (TALL) bantta etiketin büyüdüğü boyut: yalnızca kart yeterince genişse uygulanır. */
+    const val TALL_LABEL_SP = 11f
+
+    /** Aşırı sistem yazı ölçeğinde bile etiketin küçülebileceği en alt sınır (sp). */
+    const val MIN_LAYOUT_LABEL_SP = 8f
+
+    /** Ölçüm ve piksel yuvarlama payı: en dar genişlikte metin taşmasın diye ayrılan dp. */
+    const val CARD_TEXT_SAFETY_DP = 2
+
+    /** Verilen yazı boyutunda en uzun etiketin genişliği (dp, fontScale = 1). */
+    fun labelWidthDp(labelSp: Float): Float = LONGEST_LABEL_EM * labelSp
+
+    /**
+     * Bir kartın okunabilirlik tabanı — **tek doğruluk kaynağı**:
+     * ceil(en uzun etiket @10sp) + 2 × 1dp iç boşluk + 2dp pay = ceil(47.02) + 2 + 2 = **52dp**.
+     * [MIN_RESIZE_WIDTH_DP] ve `medicine_widget_info.xml` değerleri buradan türetilir; kodda
+     * elle yazılmış ikinci bir genişlik yoktur (testler XML ile bu değeri karşılaştırır).
+     */
+    val MIN_CARD_WIDTH_DP: Int =
+        kotlin.math.ceil(labelWidthDp(MIN_LABEL_SP).toDouble()).toInt() +
+            2 * CARD_INNER_PADDING_DP + CARD_TEXT_SAFETY_DP
+
+    /**
+     * Yatay alt sınır (üç kart tek satırda, kesilmeden):
+     * 3 × [MIN_CARD_WIDTH_DP] + 2 × [CARD_GAP_DP] + 2 × [PADDING_DP] = **178dp**.
+     * `medicine_widget_info.xml` içindeki `minResizeWidth` ile aynı olmalı (test doğrular).
+     * Android dokümanı: `minResizeWidth`, `minWidth`'dan büyükse yok sayılır — bu yüzden
+     * [DEFAULT_WIDTH_DP] ≥ bu değer olmak zorundadır.
+     */
+    val MIN_RESIZE_WIDTH_DP: Int = CARD_COLUMNS * MIN_CARD_WIDTH_DP +
+        (CARD_COLUMNS - 1) * CARD_GAP_DP + 2 * PADDING_DP
 
     /** Bu yüksekliğin altında yazılar küçülür, ilaç adı gizlenir (kartlar tek satırda kalır). */
     const val SHORT_MAX_HEIGHT_DP = 165
@@ -65,33 +105,38 @@ object WidgetSizePolicy {
     /** Bu yükseklikten sonra içerik büyütülür: boş yeşil alan yerine okunaklı içerik. */
     const val TALL_MIN_HEIGHT_DP = 250
 
-    /**
-     * Widget'ın **gerçek varsayılan boyutu 3 × 2 hücre** olmalı (Issue #123).
-     * Android 12+ launcher'lar `targetCellWidth/targetCellHeight` (3 × 2) değerlerini kullanır.
-     * Samsung One UI Home bu alanları çoğu zaman yok sayar ve hücre sayısını `minWidth`/
-     * `minHeight` değerlerinden **yukarı yuvarlayarak** hesaplar; One UI ızgarasında hücre
-     * genişliği ≈ 60–72dp, yüksekliği ≈ 120–150dp olduğundan:
-     *   - 210dp genişlik → ceil(210 / ~65dp) = **4 sütun** (widget gereğinden geniş görünüyordu),
-     *   - 180dp genişlik → ceil(180 / 60-72dp) = **3 sütun** ✓,
-     *   - 180dp yükseklik → ceil(180 / 120-150dp) = **2 satır** ✓.
-     * 180dp aynı zamanda platformun "n hücre → 70n − 30 dp" formülünün 3 sütun değeridir; yani
-     * hem One UI hem standart launcher'larda 3 sütun çıkar. Yükseklik 2 satırı koruyan 180dp'de.
-     * (Değerler üç kartın tek satırda okunabilir kalmasıyla da uyumludur; test edilir.)
-     */
-    const val DEFAULT_WIDTH_DP = 180
-    const val DEFAULT_HEIGHT_DP = 180
-
-    /** Hedef başlangıç boyutu (hücre): 3 sütun × 2 satır. */
+    /** Hedef başlangıç boyutu (hücre): 3 sütun × 2 satır — Android 12+ `targetCell*` değerleri. */
     const val TARGET_COLUMNS = 3
     const val TARGET_ROWS = 2
 
     /**
-     * Yatay alt sınır üç kartın tek satırda kesilmeden sığdığı genişliktir:
-     * 3 × 52dp (kart) + 2 × 3dp (ara boşluk) + 2 × 8dp (kenar) = 178dp.
-     * `medicine_widget_info.xml` içindeki `minResizeWidth` bununla aynı olmalı (test doğrular).
+     * Varsayılan (başlangıç) genişlik = **180dp**.
+     *
+     * Android rehberi (Provide flexible widget layouts): 3 sütunluk bir widget'ın tipik 5×4
+     * ızgarada kapladığı alan 203dp'dir (3 × 73 − 16) ve rehberin örnek XML'i 3 × 2 varsayılan
+     * boyut için `minWidth="180dp"` kullanır. Yani 180dp resmi olarak "3 hücre" değeridir.
+     * `targetCellWidth/targetCellHeight` tanımlıysa Android 12+ launcher'lar bunları
+     * `minWidth`/`minHeight` yerine kullanır (resmi doküman); `minWidth` ise Android 11 ve altı
+     * (veya `targetCell*` desteklemeyen launcher'lar) için geçerlidir. Bu yüzden iki değer de
+     * 3 × 2 hücreye karşılık gelir.
+     *
+     * Sınır: 178dp ≤ 180dp olmalıdır — Android `minResizeWidth`'ı `minWidth`'dan büyükse yok sayar.
      */
-    const val MIN_RESIZE_WIDTH_DP = CARD_COLUMNS * MIN_CARD_WIDTH_DP +
-        (CARD_COLUMNS - 1) * CARD_GAP_DP + 2 * PADDING_DP
+    val DEFAULT_WIDTH_DP: Int = 180
+
+    /** Varsayılan yükseklik: 2 satır (rehber tablosu: 2 × 118 − 16 = 220dp alan ≥ 180dp). */
+    const val DEFAULT_HEIGHT_DP = 180
+
+    init {
+        // Tek doğruluk kaynağı: XML'deki minWidth bu değerlerle tutarlı olmak zorunda.
+        check(DEFAULT_WIDTH_DP >= MIN_RESIZE_WIDTH_DP) {
+            "DEFAULT_WIDTH_DP ($DEFAULT_WIDTH_DP) < MIN_RESIZE_WIDTH_DP ($MIN_RESIZE_WIDTH_DP): " +
+                "Android minResizeWidth'ı yok sayardı."
+        }
+        check(MIN_CARD_WIDTH_DP >= labelWidthDp(MIN_LABEL_SP) + 2 * CARD_INNER_PADDING_DP) {
+            "MIN_CARD_WIDTH_DP en uzun etiketi (${LONGEST_LABEL_EM}em) kesiyor."
+        }
+    }
 
     /**
      * Dikey alt sınır: içeriğin kesilmeden sığdığı en küçük yükseklik.
@@ -105,11 +150,16 @@ object WidgetSizePolicy {
     /** Belirli bir boyut için uygulanacak somut görünüm değerleri. */
     data class Plan(
         val band: HeightBand,
+        /** Tek kartın hesaplanan genişliği (dp) — etiket boyutu buna göre sınırlanır. */
+        val cardWidthDp: Float,
         val horizontalPaddingDp: Int,
         val rootVerticalPaddingDp: Int,
         val nextCardPaddingDp: Int,
         val titleSp: Float,
+        /** Kart etiketi (ALINDI / BEKLİYOR / ALINMADI) — kart genişliğine sığan boyut. */
         val labelSp: Float,
+        /** "SIRADAKİ İLAÇ" etiketi: kart değil, tam genişlikteki satırda durur. */
+        val nextLabelSp: Float,
         val numberSp: Float,
         val timeSp: Float,
         val showTitle: Boolean,
@@ -124,6 +174,35 @@ object WidgetSizePolicy {
         minWidthDp > 0 -> minWidthDp
         maxWidthDp > 0 -> maxWidthDp
         else -> DEFAULT_WIDTH_DP
+    }
+
+    /**
+     * Android 12+ `OPTION_APPWIDGET_SIZES` (dp) listesinden kullanılacak boyut.
+     *
+     * Resmi rehber: `OPTION_APPWIDGET_MIN/MAX_WIDTH/HEIGHT` ekstraları "her durumda çalışmaz";
+     * Android 12+ için launcher'ın bildirdiği gerçek boyut listesi (`OPTION_APPWIDGET_SIZES`)
+     * önerilir. Liste varsa mevcut alt sınırlara en yakın **en az o kadar** aday seçilir; böylece
+     * plan gerçek boyuta göre hesaplanır. Liste yoksa (API 30 ve altı ya da launcher göndermiyorsa)
+     * MIN/MAX alt sınırına düşülür. Sonuç kendi yatay/dikey tabanımızın altına inemez.
+     */
+    fun sizeFromCandidates(
+        candidates: List<Pair<Int, Int>>,
+        minWidthDp: Int,
+        minHeightDp: Int,
+        maxWidthDp: Int,
+        maxHeightDp: Int
+    ): Pair<Int, Int> {
+        val target = widthFrom(minWidthDp, maxWidthDp) to heightFrom(minHeightDp, maxHeightDp)
+        val valid = candidates.filter { it.first > 0 && it.second > 0 }
+        if (valid.isEmpty()) return target
+        val atLeastTarget = valid
+            .filter { it.first >= target.first && it.second >= target.second }
+            .minByOrNull { it.first.toLong() * it.second }
+        val best = atLeastTarget ?: valid.minByOrNull {
+            kotlin.math.abs(it.first - target.first) + kotlin.math.abs(it.second - target.second)
+        } ?: return target
+        return maxOf(best.first, MIN_RESIZE_WIDTH_DP) to
+            maxOf(best.second, MIN_RESIZE_HEIGHT_DP)
     }
 
     /** Widget yüksekliği: taşma olmaması için alt sınır (`MIN_HEIGHT`) esas alınır. */
@@ -157,18 +236,41 @@ object WidgetSizePolicy {
         }
     }
 
-    /** Boyuta göre uygulanacak plan. Boyut bilinmiyorsa (0) güvenli varsayılan kullanılır. */
-    fun plan(widthDp: Int, heightDp: Int): Plan {
+    /**
+     * Kart etiketinin, kart genişliğine ve kullanıcının sistem yazı ölçeğine (fontScale) sığan en
+     * büyük yazı boyutu. **Metin hiçbir genişlikte kırpılmaz**: sığmıyorsa yazı küçülür, taşmaz.
+     *
+     * En dar genişlikte (178dp → kart 52dp) 10sp sığar (47.02 + 2 ≤ 52); 11sp sığmadığı için uzun
+     * (TALL) banttaki etiket ancak kart ≥ 53.7dp (widget ≥ 183dp) iken büyür. Sistem yazı ölçeği
+     * büyütüldüğünde de yazı taşmak yerine bir kademe küçülür.
+     */
+    fun labelSpFor(cardWidthDp: Float, desiredSp: Float, fontScale: Float = 1f): Float {
+        val available = cardWidthDp - 2f * CARD_INNER_PADDING_DP
+        val scale = if (fontScale > 0f) fontScale else 1f
+        var sp = kotlin.math.floor(desiredSp.toDouble()).toFloat()
+        while (sp > MIN_LAYOUT_LABEL_SP && labelWidthDp(sp) * scale > available) sp -= 1f
+        return sp
+    }
+
+    /**
+     * Boyuta göre uygulanacak plan. Boyut bilinmiyorsa (0) güvenli varsayılan kullanılır.
+     * [fontScale]: sistem yazı ölçeği; etiketler kırpılmasın diye boyut buna göre sınırlanır.
+     */
+    fun plan(widthDp: Int, heightDp: Int, fontScale: Float = 1f): Plan {
+        val width = if (widthDp > 0) widthDp else DEFAULT_WIDTH_DP
         val height = if (heightDp > 0) heightDp else DEFAULT_HEIGHT_DP
+        val cardWidth = cardWidthDp(width)
         return when (bandFor(height)) {
             HeightBand.SHORT -> Plan(
                 band = HeightBand.SHORT,
+                cardWidthDp = cardWidth,
                 horizontalPaddingDp = HORIZONTAL_PADDING_DP,
                 rootVerticalPaddingDp = 5,
                 nextCardPaddingDp = 4,
                 titleSp = 12f,
                 // Kart etiketleri ve sayıları #119'daki okunaklı değerlerinde kalır.
-                labelSp = 10f,
+                labelSp = labelSpFor(cardWidth, MIN_LABEL_SP, fontScale),
+                nextLabelSp = MIN_LABEL_SP,
                 numberSp = 22f,
                 timeSp = 20f,
                 showTitle = true,
@@ -176,11 +278,13 @@ object WidgetSizePolicy {
             )
             HeightBand.NORMAL -> Plan(
                 band = HeightBand.NORMAL,
+                cardWidthDp = cardWidth,
                 horizontalPaddingDp = HORIZONTAL_PADDING_DP,
                 rootVerticalPaddingDp = 6,
                 nextCardPaddingDp = 4,
                 titleSp = 13f,
-                labelSp = 10f,
+                labelSp = labelSpFor(cardWidth, MIN_LABEL_SP, fontScale),
+                nextLabelSp = MIN_LABEL_SP,
                 numberSp = 22f,
                 timeSp = 24f,
                 showTitle = true,
@@ -188,11 +292,14 @@ object WidgetSizePolicy {
             )
             HeightBand.TALL -> Plan(
                 band = HeightBand.TALL,
+                cardWidthDp = cardWidth,
                 horizontalPaddingDp = HORIZONTAL_PADDING_DP,
                 rootVerticalPaddingDp = MAX_ROOT_VERTICAL_PADDING_DP,
                 nextCardPaddingDp = MAX_NEXT_CARD_PADDING_DP,
                 titleSp = 14f,
-                labelSp = 11f,
+                // 11sp yalnızca kart genişliği yetiyorsa: dar genişlikte 10sp'ye iner, kırpılmaz.
+                labelSp = labelSpFor(cardWidth, TALL_LABEL_SP, fontScale),
+                nextLabelSp = TALL_LABEL_SP,
                 numberSp = 26f,
                 timeSp = 30f,
                 showTitle = true,

@@ -56,15 +56,33 @@ class WidgetSizePolicyTest {
     }
 
     @Test
-    fun readabilityFloorCoversLongestLabelAtTenSp() {
-        // En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; karta 2 × 1dp iç boşluk
-        // ve pay eklendiğinde 52dp taban yeterli olmalı.
-        val labelWidthDp = 8 * 0.6 * 10
+    fun longestLabelIsAlinmadiAtMeasuredWidth() {
+        // Tahmin değil ölçüm: Roboto Bold hmtx advance toplamı (fontTools, upem 2048).
+        //   ALINMADI 4.7021 em → 10sp'de 47.02dp (en uzun), 11sp'de 51.72dp
+        //   BEKLİYOR 4.6152 em → 10sp'de 46.15dp
+        //   ALINDI   3.1533 em → 10sp'de 31.53dp
+        assertNear(4.7021f, WidgetSizePolicy.LONGEST_LABEL_EM, 0.001f)
+        assertNear(47.02f, WidgetSizePolicy.labelWidthDp(10f), 0.05f)
+        assertNear(51.72f, WidgetSizePolicy.labelWidthDp(11f), 0.05f)
+        assertTrue(
+            "ALINMADI kart genişliğinin tek kısıtı olmalı",
+            WidgetSizePolicy.LONGEST_LABEL_EM > 4.6152f && WidgetSizePolicy.LONGEST_LABEL_EM > 3.1533f
+        )
+    }
+
+    @Test
+    fun readabilityFloorDerivesFromMeasurement() {
+        // Tek kaynak: ceil(47.02) + 2 × 1dp iç boşluk + 2dp pay = 52dp.
+        val expected = kotlin.math.ceil(WidgetSizePolicy.labelWidthDp(WidgetSizePolicy.MIN_LABEL_SP))
+            .toInt() + 2 * WidgetSizePolicy.CARD_INNER_PADDING_DP +
+            WidgetSizePolicy.CARD_TEXT_SAFETY_DP
+        assertEquals(52, WidgetSizePolicy.MIN_CARD_WIDTH_DP)
+        assertEquals(expected, WidgetSizePolicy.MIN_CARD_WIDTH_DP)
         val available = WidgetSizePolicy.MIN_CARD_WIDTH_DP -
             2 * WidgetSizePolicy.CARD_INNER_PADDING_DP
         assertTrue(
-            "kart içi genişlik ${available}dp, etiket ${labelWidthDp}dp",
-            available >= labelWidthDp
+            "en dar kartta en uzun etikete yer: ${available}dp ≥ ${WidgetSizePolicy.labelWidthDp(10f)}dp",
+            available >= WidgetSizePolicy.labelWidthDp(WidgetSizePolicy.MIN_LABEL_SP)
         )
     }
 
@@ -133,8 +151,14 @@ class WidgetSizePolicyTest {
         assertTrue("varsayılan genişlikte kart ${card}dp", card >= WidgetSizePolicy.MIN_CARD_WIDTH_DP)
         val available = card - 2 * WidgetSizePolicy.CARD_INNER_PADDING_DP
         assertTrue(
-            "varsayılan genişlikte en uzun etiket (48dp) için yer: ${available}dp",
-            available >= 8 * 0.6 * 10
+            "varsayılan genişlikte en uzun etiket (${WidgetSizePolicy.labelWidthDp(10f)}dp) " +
+                "için yer: ${available}dp",
+            available >= WidgetSizePolicy.labelWidthDp(WidgetSizePolicy.MIN_LABEL_SP)
+        )
+        // 11sp (uzun bant) varsayılan 180dp genişlikte sığmaz → etiket sınırlanır (kırpılmaz).
+        assertTrue(
+            "180dp genişlikte 11sp sığmaz, bu yüzden sınırlama gerekir",
+            available < WidgetSizePolicy.labelWidthDp(WidgetSizePolicy.TALL_LABEL_SP)
         )
     }
 
@@ -199,13 +223,98 @@ class WidgetSizePolicyTest {
 
     @Test
     fun tallBandEnlargesContentInsteadOfLeavingEmptySpace() {
-        val tall = WidgetSizePolicy.plan(180, 320)
-        val normal = WidgetSizePolicy.plan(180, 180)
+        // Geniş + uzun: etiket 11sp'ye çıkar (yer var).
+        val tall = WidgetSizePolicy.plan(260, 320)
+        val normal = WidgetSizePolicy.plan(260, 180)
         assertEquals(WidgetSizePolicy.HeightBand.TALL, tall.band)
         assertTrue("uzun bantta saat büyür", tall.timeSp > normal.timeSp)
         assertTrue("uzun bantta sayılar büyür", tall.numberSp > normal.numberSp)
-        assertTrue("uzun bantta etiket büyür", tall.labelSp > normal.labelSp)
+        assertTrue("genişken uzun bantta etiket büyür", tall.labelSp > normal.labelSp)
+        assertEquals(WidgetSizePolicy.TALL_LABEL_SP, tall.labelSp)
         assertTrue(tall.showName && tall.showTitle)
+    }
+
+    @Test
+    fun tallBandKeepsLabelsReadableWhenWidthIsNarrow() {
+        // Dar + uzun: 11sp karta sığmaz → etiket 10sp'de kalır, kırpılmaz (52dp < 53.7dp gerekli).
+        val narrowTall = WidgetSizePolicy.plan(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 320)
+        assertEquals(WidgetSizePolicy.HeightBand.TALL, narrowTall.band)
+        assertEquals(WidgetSizePolicy.MIN_LABEL_SP, narrowTall.labelSp)
+        assertTrue(
+            "dar uzun bantta etiket sığmalı",
+            WidgetSizePolicy.labelWidthDp(narrowTall.labelSp) + 2 * WidgetSizePolicy.CARD_INNER_PADDING_DP <=
+                narrowTall.cardWidthDp + 0.001f
+        )
+    }
+
+    @Test
+    fun shortNormalAndTallBandsAllKeepIssue119CardSizes() {
+        val widths = listOf(
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP,
+            WidgetSizePolicy.DEFAULT_WIDTH_DP,
+            260,
+            400
+        )
+        val bands = mapOf(
+            WidgetSizePolicy.HeightBand.SHORT to 150,
+            WidgetSizePolicy.HeightBand.NORMAL to 180,
+            WidgetSizePolicy.HeightBand.TALL to 320
+        )
+        for ((band, height) in bands) {
+            for (width in widths) {
+                val plan = WidgetSizePolicy.plan(width, height)
+                assertEquals("genişlik ${width}dp yükseklik ${height}dp bant", band, plan.band)
+                assertTrue(
+                    "sayı boyutu #119 değerinde kalmalı (${width}×${height})",
+                    plan.numberSp == 22f || plan.numberSp == 26f
+                )
+                assertTrue(
+                    "etiket en az 10sp (${width}×${height})",
+                    plan.labelSp >= WidgetSizePolicy.MIN_LABEL_SP
+                )
+                assertEquals(
+                    "etiket kart genişliğine sığmalı (${width}×${height})",
+                    WidgetSizePolicy.cardWidthDp(width),
+                    plan.cardWidthDp
+                )
+            }
+        }
+    }
+
+    @Test
+    fun labelNeverClippedAtAnyReachableWidthOrFontScale() {
+        // Kırpılma yasağı: ulaşılabilir her genişlik × her bant × yaygın yazı ölçekleri.
+        val heights = listOf(150, 180, 320)
+        for (fontScale in listOf(1.0f, 1.15f, 1.3f, 0.85f)) {
+            for (width in WidgetSizePolicy.MIN_RESIZE_WIDTH_DP..600) {
+                for (height in heights) {
+                    val plan = WidgetSizePolicy.plan(width, height, fontScale)
+                    val need = WidgetSizePolicy.labelWidthDp(plan.labelSp) * fontScale +
+                        2 * WidgetSizePolicy.CARD_INNER_PADDING_DP
+                    assertTrue(
+                        "${width}×${height} fontScale=$fontScale: etiket ${need}dp, kart ${plan.cardWidthDp}dp",
+                        need <= plan.cardWidthDp + 0.001f
+                    )
+                    assertTrue(
+                        "${width}×${height} fontScale=$fontScale: etiket alt sınırın altına inmemeli",
+                        plan.labelSp >= WidgetSizePolicy.MIN_LAYOUT_LABEL_SP
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun largeFontScaleShrinksLabelsInsteadOfClipping() {
+        val scale = 1.3f
+        val plan = WidgetSizePolicy.plan(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 180, scale)
+        assertTrue(
+            "büyük yazı ölçeğinde etiket küçülmeli (${plan.labelSp}sp)",
+            plan.labelSp < WidgetSizePolicy.MIN_LABEL_SP
+        )
+        assertTrue(plan.labelSp >= WidgetSizePolicy.MIN_LAYOUT_LABEL_SP)
+        // Geniş widget'ta aynı ölçekte 10sp rahat sığar.
+        assertEquals(10f, WidgetSizePolicy.plan(360, 180, scale).labelSp)
     }
 
     // --- İçerik sığma garantisi (kesilme/taşma yok) ---
@@ -326,6 +435,52 @@ class WidgetSizePolicyTest {
     }
 
     @Test
+    fun sizesCandidatesPickTheCurrentSizeOnAndroid12() {
+        // OPTION_APPWIDGET_SIZES: launcher'ın gerçek boyut listesi. Mevcut alt sınırlara (178×150)
+        // en yakın "en az o kadar" aday seçilir → 203×220 (3 × 2 hücrenin tipik alanı).
+        val picked = WidgetSizePolicy.sizeFromCandidates(
+            candidates = listOf(130 to 110, 203 to 220, 276 to 220),
+            minWidthDp = 178,
+            minHeightDp = 150,
+            maxWidthDp = 276,
+            maxHeightDp = 220
+        )
+        assertEquals(203 to 220, picked)
+        assertEquals(WidgetSizePolicy.HeightBand.NORMAL, WidgetSizePolicy.plan(picked.first, picked.second).band)
+    }
+
+    @Test
+    fun sizesCandidatesFallBackToMinMaxWhenAbsent() {
+        // API 30 ve altı (ya da liste göndermeyen launcher): MIN/MAX alt sınırı kullanılır.
+        assertEquals(
+            178 to 150,
+            WidgetSizePolicy.sizeFromCandidates(emptyList(), 178, 150, 300, 400)
+        )
+        assertEquals(
+            WidgetSizePolicy.DEFAULT_WIDTH_DP to WidgetSizePolicy.DEFAULT_HEIGHT_DP,
+            WidgetSizePolicy.sizeFromCandidates(emptyList(), 0, 0, 0, 0)
+        )
+    }
+
+    @Test
+    fun sizesCandidatesNeverGoBelowPolicyFloor() {
+        // Launcher abartılı küçük boyut bildirse bile politika tabanının altına inilmez.
+        val picked = WidgetSizePolicy.sizeFromCandidates(
+            candidates = listOf(50 to 40),
+            minWidthDp = 0,
+            minHeightDp = 0,
+            maxWidthDp = 0,
+            maxHeightDp = 0
+        )
+        assertEquals(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP to WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP, picked)
+        // Geçersiz (0 veya negatif) adaylar yok sayılır.
+        assertEquals(
+            WidgetSizePolicy.DEFAULT_WIDTH_DP to WidgetSizePolicy.DEFAULT_HEIGHT_DP,
+            WidgetSizePolicy.sizeFromCandidates(listOf(0 to 0, -5 to 100), 0, 0, 0, 0)
+        )
+    }
+
+    @Test
     fun lowerBoundIsPreferredSoContentNeverOverflows() {
         // OPTION_APPWIDGET_MIN_* alt sınırdır: taşma olmaması için önce o kullanılır.
         assertEquals(178, WidgetSizePolicy.widthFrom(178, 300))
@@ -333,5 +488,13 @@ class WidgetSizePolicyTest {
         // Alt sınır bildirilmezse üst sınır, o da yoksa güvenli varsayılan.
         assertEquals(300, WidgetSizePolicy.widthFrom(0, 300))
         assertEquals(320, WidgetSizePolicy.heightFrom(0, 320))
+    }
+
+    /** Kayan nokta karşılaştırması (JUnit'in delta'lı assertEquals'ine bağımlı olmadan). */
+    private fun assertNear(expected: Float, actual: Float, delta: Float) {
+        assertTrue(
+            "beklenen ${expected} ± ${delta}, gerçek ${actual}",
+            kotlin.math.abs(expected - actual) <= delta
+        )
     }
 }

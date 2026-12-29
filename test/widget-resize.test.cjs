@@ -28,10 +28,33 @@ const infoAttrs = {};
 for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2];
 const dp = value => (value === undefined ? null : parseFloat(String(value).replace("dp", "")));
 
-// Kotlin sabitleri (XML ve düzen ile aynı olmalı).
-const ktConst = name => {
-  const m = policy.match(new RegExp("const val " + name + " = (-?\\d+)"));
+// Kotlin sabitleri (XML ve düzen ile aynı olmalı). Formülden türetilenler aynı formülle
+// hesaplanır: tek doğruluk kaynağı WidgetSizePolicy'dir, ikinci bir sayı yazılmaz.
+const ktNumber = name => {
+  const m = policy.match(
+    new RegExp("(?:const )?val " + name + "\\s*(?::\\s*\\w+)?\\s*=\\s*(-?\\d+(?:\\.\\d+)?)f?")
+  );
   return m ? Number(m[1]) : null;
+};
+const ktConst = name => {
+  const direct = ktNumber(name);
+  if (direct !== null) return direct;
+  if (name === "MIN_CARD_WIDTH_DP") {
+    return (
+      Math.ceil(ktNumber("LONGEST_LABEL_EM") * ktNumber("MIN_LABEL_SP")) +
+      2 * ktNumber("CARD_INNER_PADDING_DP") +
+      ktNumber("CARD_TEXT_SAFETY_DP")
+    );
+  }
+  if (name === "MIN_RESIZE_WIDTH_DP") {
+    const columnsInner = ktNumber("CARD_COLUMNS");
+    return (
+      columnsInner * ktConst("MIN_CARD_WIDTH_DP") +
+      (columnsInner - 1) * ktNumber("CARD_GAP_DP") +
+      2 * ktNumber("PADDING_DP")
+    );
+  }
+  return null;
 };
 
 // Bir öğe kimliğinin bulunduğu başlangıç etiketindeki öznitelikler.
@@ -170,13 +193,13 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   const normalBand = policy.slice(policy.indexOf("HeightBand.NORMAL -> Plan("), policy.indexOf("HeightBand.TALL -> Plan("));
   check("politika NORMAL bandı düzenle aynı değerleri taşır", [
     /titleSp = 13f/.test(normalBand),
-    /labelSp = 10f/.test(normalBand),
+    /labelSp = labelSpFor\(cardWidth, MIN_LABEL_SP, fontScale\)/.test(normalBand),
     /timeSp = 24f/.test(normalBand),
     /numberSp = 22f/.test(normalBand)
   ], [true, true, true, true]);
   const shortBand = policy.slice(policy.indexOf("HeightBand.SHORT -> Plan("), policy.indexOf("HeightBand.NORMAL -> Plan("));
   check("kısa bantta da kart etiket/sayı boyutları korunur", [
-    /labelSp = 10f/.test(shortBand),
+    /labelSp = labelSpFor\(cardWidth, MIN_LABEL_SP, fontScale\)/.test(shortBand),
     /numberSp = 22f/.test(shortBand),
     /showName = false/.test(shortBand)
   ], [true, true, true]);
@@ -203,8 +226,8 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   const optionsChanged = provider.slice(provider.indexOf("override fun onAppWidgetOptionsChanged"));
   check("onAppWidgetOptionsChanged içeriği yeniden uygular", /updateWidget\(/.test(optionsChanged.slice(0, 400)), true);
   check("sağlayıcı boyut planını kullanır", [
-    /WidgetSizePolicy\.widthFrom\(/.test(provider),
-    /WidgetSizePolicy\.heightFrom\(/.test(provider),
+    /WidgetSizePolicy\.sizeFromCandidates\(/.test(provider),
+    /WidgetSizePolicy\.plan\(width, height, context\.resources\.configuration\.fontScale\)/.test(provider),
     /WidgetSizePolicy\.plan\(/.test(provider)
   ], [true, true, true]);
   check("sağlayıcı yazı boyutlarını ve kenar boşluğunu günceller", [

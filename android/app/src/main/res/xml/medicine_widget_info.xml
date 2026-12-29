@@ -1,31 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Widget boyutlandırma tanımı (Issue #120).
+  Widget boyutlandırma tanımı (Issue #120, #122, #123).
 
-  Kök neden: minResizeWidth/minResizeHeight tanımlı değildi. Android bu iki alan yoksa
-  minWidth/minHeight değerlerini MUTLAK alt sınır kabul eder; widget başlangıç boyutunun
-  altına inemez. Samsung One UI Home ise yerleşimi kendi ızgarasında minWidth/minHeight ile
-  hesaplayıp targetCellWidth/targetCellHeight değerlerini çoğu zaman yok saydığı için köşe
-  tutamaçları görünse de boyut değişmiyordu.
+  Boyutlar TEK kaynaktan türetilir: WidgetSizePolicy (Kotlin). Buradaki sayılar o politikadaki
+  formülün sonucudur; testler (test/widget-size-source.test.cjs) iki tarafın aynı olduğunu
+  doğrular.
 
-  Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır (iki sütunlu yerleşim yok).
-  Bu yüzden yatay alt sınır, üç kartın 10sp etiketleri ve 22sp sayılarıyla kesilmeden sığdığı
-  gerçek genişliktir:
-      3 × 52dp (kart) + 2 × 3dp (ara boşluk) + 2 × 8dp (kenar) = 178dp
-  (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP aynı formülü taşır; test ikisini karşılaştırır.)
-  Varsayılan genişlik (180dp) bu tabanın hemen üstündedir; böylece 3 hücreye sığar ve üç kart
-  kesilmeden okunur. 180dp ayrıca platformun "3 hücre = 70×3 − 30 dp" formülüyle de birebir
-  örtüşür.
-  - minResizeWidth (178dp) < minWidth (180dp): yatayda daraltma payı korunur.
-  - minResizeHeight (150dp) < minHeight (180dp): dikeyde gerçekten daraltılabilir.
-  - maxResize* tanımlanmaz: kullanıcı istediği kadar büyütebilsin (içerik boyuta uyum sağlar).
-  - targetCell* Android 12+ launcher'lar için tercih edilen başlangıç boyutudur (3 × 2).
-    Samsung One UI Home bu alanları çoğu zaman yok sayıp hücre sayısını minWidth/minHeight'tan
-    YUKARI yuvarlayarak hesaplar; bu yüzden gerçek varsayılan boyut minWidth/minHeight ile de
-    3 × 2 çıkacak şekilde seçildi (Issue #123):
-      180dp / 60-72dp hücre   → 3 sütun
-      180dp / ~120-150dp hücre → 2 satır
-    Eski 210dp genişlik, ~65dp hücrelerde yukarı yuvarlanıp 4 sütun yer kaplıyordu.
+  Kart genişliği ölçüme dayanır: en uzun etiket "ALINMADI" Roboto Bold'da 4.7021 em, yani
+  10sp'de 47.02dp. Kart = 47.02 (yuvarlanmış 48) + 2 × 1dp iç boşluk + 2dp pay = 52dp.
+    yatay alt sınır = 3 × 52 + 2 × 3 (ara boşluk) + 2 × 8 (kenar) = 178dp  → minResizeWidth
+    varsayılan genişlik = 180dp                                        → minWidth
+  180dp Android rehberindeki "3 sütun" değeridir (tipik 5×4 ızgarada 3 × 73 − 16 = 203dp alan;
+  rehberin 3 × 2 örnek XML'i de minWidth="180dp" kullanır).
+
+  Android'in resmi davranışı (AppWidgetProviderInfo / "Provide flexible widget layouts"):
+  - minWidth/minHeight: widget'ın varsayılan (başlangıç) boyutu.
+  - targetCellWidth/targetCellHeight (API 31+): tanımlıysa launcher bunları minWidth/minHeight
+    YERİNE kullanır → 3 × 2. Desteklemeyen launcher/Android 11 ve altında minWidth/minHeight
+    geçerlidir; bu yüzden ikisi de 3 × 2 hücreye karşılık gelecek şekilde seçildi.
+  - minResizeWidth/minResizeHeight: kullanıcının inebileceği alt sınır; değer minWidth/
+    minHeight'dan BÜYÜKSE yok sayılır → 178 < 180 ve 150 < 180 (geçerli).
+  - maxResize* tanımlanmaz: büyüme sınırsız, içerik boyuta uyar.
+  - One UI Home gibi launcher'lar hücre sayısını minWidth/minHeight'dan yukarı yuvarlayarak
+    hesaplayabilir; 210dp genişlik bu yüzden ~65dp hücrelerde 4 sütun kaplıyordu (#123).
+
+  Etiketlerin kırpılmaması yalnızca genişliğe değil, sistem yazı ölçeğine de bağlıdır:
+  sağlayıcı etiket boyutunu kart genişliğine ve fontScale'e göre sınırlar (WidgetSizePolicy.
+  labelSpFor). Gerçek launcher davranışı cihazda doğrulanmalıdır.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_medicine_summary"
