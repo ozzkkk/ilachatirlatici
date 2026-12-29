@@ -121,7 +121,12 @@ const hasSecret = payload => SECRET_NAMES.some(name => JSON.stringify(payload).i
   check("köprü gizlilikte ad listelerini boşaltır", /if \(privacy\) JSONArray\(\) else/.test(bridge) && /call\.getBoolean\("privacy"\) \?: true/.test(bridge), true);
   check("köprü gizlilik anahtarını ve sayıları saklar", /put\("privacy", privacy\)/.test(bridge) && /put\("medicineCount"/.test(bridge), true);
   check("depo eksik gizlilik anahtarında güvenli varsayılan (gizli) kullanır", /optBoolean\("privacy", true\)/.test(store), true);
-  check("sağlayıcı gizlilikte yalnızca sayı ve 'adlar gizli' metni gösterir", /adlar gizli/.test(provider) && /if \(privacy\)/.test(provider), true);
+  check("sağlayıcı gizlilikte ad/stok yerine genel metin gösterir", /Ad ve stok bilgileri gizli/.test(provider) && /Planlı ilaç adları gizli/.test(provider) && /if \(privacy\)/.test(provider), true);
+  check("sayılar yalnızca bölüm başlıklarında (üst satır tekrarı yok)", /"Bugün \(\$\{?todayCount\}?\)"/.test(provider) || provider.includes('"Bugün ($todayCount)"'), true);
+  check("uzun listelerde kalan kayıt sayısı gösterilir", /\+\$\{total - showCount\} daha/.test(provider), true);
+  const widgetLayout = fs.readFileSync(path.join(__dirname, "..", "android/app/src/main/res/layout/widget_medicine_summary.xml"), "utf8");
+  check("düzen içeriği dikey ortalar (alt boşluk azaltıldı)", /android:gravity="center_vertical"/.test(widgetLayout), true);
+  check("üst sayı satırı varsayılan olarak gizli", /widgetSubtitle[\s\S]*?android:visibility="gone"/.test(widgetLayout), true);
   check("widget kaynaklarında log çağrısı yok (ad sızıntısı yok)", [bridge, store, provider].some(src => /\bLog\.|println\(/.test(src)), false);
   // Eski kayıt temizliği: okuma sırasında kalıcı depoya geri yazılır, hassas dizi kalmaz
   const policy = read("WidgetSnapshotPolicy.kt");

@@ -30,16 +30,23 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    /**
+     * Satırları biçimlendirir. Liste sığmıyorsa son satır kalan kayıt sayısını gösterir
+     * ("+N daha"); böylece kesilen kayıtların olduğu anlaşılır.
+     */
     private fun formatLines(array: JSONArray, includeStock: Boolean, maxLines: Int = 3): String {
         val lines = mutableListOf<String>()
-        val limit = minOf(array.length(), maxLines)
-        for (index in 0 until limit) {
+        val total = array.length()
+        val overflow = total > maxLines
+        val showCount = if (overflow) maxLines - 1 else minOf(total, maxLines)
+        for (index in 0 until showCount) {
             val item = array.optJSONObject(index) ?: continue
             val name = item.optString("name", "").trim()
             if (name.isEmpty()) continue
             val stock = item.optString("stockLabel", "").trim()
             lines.add(if (includeStock && stock.isNotEmpty()) "• $name ($stock)" else "• $name")
         }
+        if (overflow) lines.add("+${total - showCount} daha")
         return lines.joinToString("\n")
     }
 
@@ -55,31 +62,36 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         val todayCount = WidgetDataStore.todayCount(snapshot)
 
         if (snapshot == null || (medicineCount == 0 && todayCount == 0)) {
+            // Boş durum: tek satır açıklama; bölümler gizli.
+            views.setViewVisibility(R.id.widgetSubtitle, View.VISIBLE)
             views.setTextViewText(R.id.widgetSubtitle, "Kayıtlı veri yok — uygulamayı açın")
             views.setViewVisibility(R.id.widgetTodayTitle, View.GONE)
             views.setViewVisibility(R.id.widgetTodayBody, View.GONE)
             views.setViewVisibility(R.id.widgetMedsTitle, View.GONE)
             views.setViewVisibility(R.id.widgetBody, View.GONE)
         } else {
-            views.setTextViewText(R.id.widgetSubtitle, "İlaç: $medicineCount · Bugün: $todayCount")
+            // Sayılar yalnızca bölüm başlıklarında yer alır (üst satır gizlenir, tekrar yok).
+            views.setViewVisibility(R.id.widgetSubtitle, View.GONE)
 
-            // Bölüm 1: Bugünkü ilaçlar (gizlilikte yalnızca sayı)
+            // Bölüm 1: Bugünkü ilaçlar. Gizlilikte ad yerine genel ifade.
             views.setViewVisibility(R.id.widgetTodayTitle, View.VISIBLE)
+            views.setTextViewText(R.id.widgetTodayTitle, "Bugün ($todayCount)")
             views.setViewVisibility(R.id.widgetTodayBody, View.VISIBLE)
             val todayText = when {
-                privacy && todayCount > 0 -> "$todayCount ilaç planlandı · adlar gizli"
+                privacy && todayCount > 0 -> "Planlı ilaç adları gizli"
                 privacy -> "Bugün planlı ilaç yok"
                 todayCount > 0 -> formatLines(WidgetDataStore.todayItems(snapshot), includeStock = false)
                 else -> "Bugün planlı ilaç yok"
             }
             views.setTextViewText(R.id.widgetTodayBody, todayText)
 
-            // Bölüm 2: Kayıtlı ilaçlar (gizlilikte yalnızca sayı, stok yok)
+            // Bölüm 2: Kayıtlı ilaçlar. Gizlilikte ad ve stok gösterilmez.
             if (medicineCount > 0) {
                 views.setViewVisibility(R.id.widgetMedsTitle, View.VISIBLE)
+                views.setTextViewText(R.id.widgetMedsTitle, "Kayıtlı İlaçlar ($medicineCount)")
                 views.setViewVisibility(R.id.widgetBody, View.VISIBLE)
                 val medsText = if (privacy) {
-                    "$medicineCount ilaç kayıtlı · adlar gizli"
+                    "Ad ve stok bilgileri gizli"
                 } else {
                     formatLines(WidgetDataStore.medicines(snapshot), includeStock = true)
                 }
