@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ana ekran widget düzeni (Bugün özeti).
+
+  Issue #120: widget artık gerçekten yeniden boyutlandırılabildiği için içerik de boyuta uymalı.
+  - Buradaki varsayılan değerler NORMAL yükseklik bandıdır (WidgetSizePolicy); sağlayıcı boyuta
+    göre yazı boyutlarını, kenar boşluğunu ve hangi kart grubunun görüneceğini çalışma anında ezer.
+  - Genişlik yeterliyse (@+id/widgetCards) üç kart tek satırda, dar genişlikte (@+id/widgetCardsGrid)
+    iki sütunlu ızgara görünür (2 + 1). Aynı sayılar iki grupta ayrı kimliklerle tutulur; RemoteViews
+    çalışma anında view taşıyamadığı için alternatif gruplar hazır durur, biri gizlenir.
+  - "Sıradaki İlaç" kartı sabit (wrap_content) ve kompakt yüksekliktedir: saat ile ilaç adı aynı
+    satırda durur. Böylece kart, widget yükseldikçe şişip yeşil alanı doldurmaz.
+  - Üç kartın etiketleri ve sayıları her boyutta görünür kalır; kart genişliği en az
+    WidgetSizePolicy.MIN_CARD_WIDTH_DP (60dp) olacak şekilde sütun sayısı seçilir.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
@@ -6,12 +20,13 @@
     android:background="#176b52"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <TextView
         android:id="@+id/widgetTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:maxLines="1"
         android:text="İlaç Takip · Bugün"
         android:textColor="#FFFFFF"
         android:textSize="13sp"
@@ -35,22 +50,22 @@
         android:background="@drawable/widget_next_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
+        android:paddingStart="8dp"
         android:paddingTop="6dp"
-        android:paddingEnd="10dp"
+        android:paddingEnd="8dp"
         android:paddingBottom="6dp">
 
         <ImageView
             android:id="@+id/widgetClock"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:contentDescription="Saat"
             android:src="@drawable/ic_widget_clock" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -58,34 +73,43 @@
                 android:id="@+id/widgetNextLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="SIRADAKİ İLAÇ"
-                android:textColor="#CFE9DF"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:maxLines="1" />
-
-            <TextView
-                android:id="@+id/widgetNextTime"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:text="--:--"
-                android:textColor="#FFFFFF"
-                android:textSize="26sp"
+                android:text="SIRADAKİ İLAÇ"
+                android:textColor="#F0FAF6"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/widgetNextName"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text=""
-                android:textColor="#E6F4EE"
-                android:textSize="12sp" />
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widgetNextTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="--:--"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widgetNextName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Geniş widget: üç kart tek satırda (eşit genişlik) -->
     <LinearLayout
         android:id="@+id/widgetCards"
         android:layout_width="match_parent"
@@ -100,25 +124,27 @@
             android:background="@drawable/widget_card_taken"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             <TextView
                 android:id="@+id/widgetTakenCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="0"
                 android:textColor="#176b52"
-                android:textSize="18sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/widgetTakenLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="ALINDI"
                 android:textColor="#176b52"
-                android:textSize="8sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -130,25 +156,27 @@
             android:background="@drawable/widget_card_wait"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             <TextView
                 android:id="@+id/widgetWaitingCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="0"
-                android:textColor="#C9860F"
-                android:textSize="18sp"
+                android:textColor="#8A5A00"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/widgetWaitingLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="BEKLİYOR"
-                android:textColor="#C9860F"
-                android:textSize="8sp"
+                android:textColor="#8A5A00"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -160,26 +188,152 @@
             android:background="@drawable/widget_card_miss"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             <TextView
                 android:id="@+id/widgetMissedCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="0"
-                android:textColor="#C2426A"
-                android:textSize="18sp"
+                android:textColor="#A8325B"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/widgetMissedLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="ALINMADI"
-                android:textColor="#C2426A"
-                android:textSize="8sp"
+                android:textColor="#A8325B"
+                android:textSize="10sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Dar widget: iki sütunlu ızgara (2 + 1). Varsayılan gizli; sağlayıcı genişliğe göre açar. -->
+    <LinearLayout
+        android:id="@+id/widgetCardsGrid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/widget_card_taken"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:id="@+id/widgetGridTakenCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="0"
+                    android:textColor="#176b52"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widgetGridTakenLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="ALINDI"
+                    android:textColor="#176b52"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_card_wait"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:id="@+id/widgetGridWaitingCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="0"
+                    android:textColor="#8A5A00"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widgetGridWaitingLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="BEKLİYOR"
+                    android:textColor="#8A5A00"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/widget_card_miss"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:id="@+id/widgetGridMissedCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="0"
+                    android:textColor="#A8325B"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widgetGridMissedLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="ALINMADI"
+                    android:textColor="#A8325B"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- İkinci sütunu boş bırakır: üçüncü kart diğerleriyle aynı genişlikte kalır. -->
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1" />
         </LinearLayout>
     </LinearLayout>
 
