@@ -118,6 +118,39 @@ jobs:
           grep -E "^(e|w): |error: " gradle-build.log | head -12 | while IFS= read -r line; do
             echo "::error::${line//::/_}"
           done
+      - name: Ana ekran widget paket doğrulaması
+        # Samsung/One UI widget listesi, APK'da widget receiver, provider XML'i, layout ve
+        # sınıf yoksa widget'ı hiç göstermez. Bu adım eksik paketlemeyi derlemede yakalar.
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT2" ] || [ ! -x "$AAPT2" ]; then
+            echo "::error::aapt2 bulunamadı; widget doğrulaması yapılamadı."
+            exit 1
+          fi
+          MANIFEST=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK")
+          RESOURCES=$("$AAPT2" dump resources "$APK")
+          fail=0
+          check() {
+            if printf '%s' "$2" | grep -q -- "$3"; then
+              echo "OK   $1"
+            else
+              echo "::error::Widget paketlemesi eksik: $1"
+              fail=1
+            fi
+          }
+          check "manifest: MedicineWidgetProvider receiver" "$MANIFEST" "MedicineWidgetProvider"
+          check "manifest: APPWIDGET_UPDATE intent-filter" "$MANIFEST" "android.appwidget.action.APPWIDGET_UPDATE"
+          check "manifest: android.appwidget.provider meta-data" "$MANIFEST" "android.appwidget.provider"
+          check "kaynak: xml/medicine_widget_info" "$RESOURCES" "xml/medicine_widget_info"
+          check "kaynak: layout/widget_medicine_summary" "$RESOURCES" "layout/widget_medicine_summary"
+          if unzip -p "$APK" 'classes*.dex' | grep -aq 'com/ozzkkk/ilactakip/widget/MedicineWidgetProvider'; then
+            echo "OK   dex: MedicineWidgetProvider sınıfı"
+          else
+            echo "::error::Widget paketlemesi eksik: dex içinde MedicineWidgetProvider yok"
+            fail=1
+          fi
+          exit $fail
       - name: İmza parmak izi (sürümler arasında aynı olmalı)
         run: |
           APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)

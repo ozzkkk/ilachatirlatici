@@ -134,6 +134,7 @@ const hasSecret = payload => SECRET_NAMES.some(name => JSON.stringify(payload).i
   check("JVM birim testleri eski kayıt ve gizlilik durumlarını kapsar", /privacyKey = null|null, null, 4, 1/.test(policyTest) && /privacyFalseKeepsNormalDataAndLists/.test(policyTest) && /privacyTrueWithLeakedListsKeepsExistingCountSummary/.test(policyTest), true);
   const ci = fs.readFileSync(path.join(__dirname, "..", ".github/workflows/android.yml"), "utf8");
   check("CI Android birim testlerini çalıştırır", /testDebugUnitTest/.test(ci), true);
+  check("CI APK'da widget receiver/provider/layout/dex paketlemesini doğrular", /dump xmltree --file AndroidManifest\.xml[\s\S]*MedicineWidgetProvider/.test(ci) && /xml\/medicine_widget_info/.test(ci), true);
 
   const failed = results.filter(ok => !ok).length;
   if (failed) {
