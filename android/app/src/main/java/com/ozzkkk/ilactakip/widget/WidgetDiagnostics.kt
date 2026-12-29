@@ -145,22 +145,25 @@ internal object WidgetDiagnostics {
         )
         root.layout(0, 0, widthPx, heightPx)
 
-        val nextCard = root.findViewById<View>(R.id.widgetNextCard)
-        val cards = root.findViewById<View>(R.id.widgetCards)
-        val count = root.findViewById<View>(R.id.widgetTakenCount)
-        val label = root.findViewById<View>(R.id.widgetTakenLabel)
+        // Açık `View?` türü: `findViewById` platform türü döndürür, `null` kontrolleri anlamlı olsun.
+        val nextCard: View? = root.findViewById<View>(R.id.widgetNextCard)
+        val cards: View? = root.findViewById<View>(R.id.widgetCards)
+        val count: View? = root.findViewById<View>(R.id.widgetTakenCount)
+        val label: View? = root.findViewById<View>(R.id.widgetTakenLabel)
 
         val rootPadPx = plan.rootVerticalPaddingDp * density
         val rowGapPx = WidgetSizePolicy.ROW_GAP_DP * density
         val cardPadPx = WidgetSizePolicy.CARD_VERTICAL_PADDING_DP * density
 
-        val cardBoxPx = when {
+        // Açık `Float` türü şart: `Int`/`Float` dalları karışınca Kotlin ortak türü çözemiyor.
+        val cardBoxPx: Float = when {
             count != null && label != null && count.height + label.height > 0 ->
-                count.height + label.height + 2 * cardPadPx
+                count.height.toFloat() + label.height.toFloat() + 2 * cardPadPx
             cards != null -> cards.height.toFloat()
             else -> 0f
         }
-        val nextCardPx = if (nextCard != null && nextCard.visibility == View.VISIBLE) nextCard.height else 0f
+        val nextCardPx: Float =
+            if (nextCard != null && nextCard.visibility == View.VISIBLE) nextCard.height.toFloat() else 0f
         val contentPx = if (!hasData) {
             // Boş durum: yalnızca mesaj görünür; içerik çerçeveyi doldurur.
             root.height.toFloat()
