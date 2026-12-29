@@ -87,6 +87,9 @@ class MedicineWidgetProvider : AppWidgetProvider() {
      * kendi ölçtüğü boyuta **en yakın** varyantı seçer. Böylece içerik, geri çağrı gelmese veya
      * seçenekler gecikse bile gösterilen boyuta göre yerleşir. Eski cihazlarda tek RemoteViews
      * kullanılır (davranış aynı).
+     *
+     * Issue #121: gönderimden sonra [recordDiagnostics] çağrılır; teşhis yalnız debug
+     * derlemesinde çalışır ve yukarıdaki akışı değiştirmez.
      */
     private fun updateWidget(
         context: Context,
@@ -130,6 +133,44 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         }
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
+
+        recordDiagnostics(context, appWidgetId, options, resolvedOptions, current, snapshot, nowMs)
+    }
+
+    /**
+     * Teşhis kaydı (Issue #121) — **yalnız hata ayıklanabilir derlemede** çalışır.
+     *
+     * Yukarıdaki görünüm üretimini ve gönderilen `RemoteViews`'i DEĞİŞTİRMEZ: ölçüm için
+     * mevcut boyuta ait ayrı bir kopya üretir, onu konak görünümde ölçer ve sonucu
+     * `widget-diagnostics/` klasörüne yazar. Sürüm derlemesinde `isEnabled` false döndüğü
+     * için hiçbir ek iş yapılmaz. Ölçüm protokolü: `docs/widget-diagnostics.md`.
+     */
+    private fun recordDiagnostics(
+        context: Context,
+        appWidgetId: Int,
+        options: Bundle?,
+        resolvedOptions: Bundle,
+        current: Pair<Int, Int>,
+        snapshot: JSONObject?,
+        nowMs: Long
+    ) {
+        if (!WidgetDiagnostics.isEnabled(context)) return
+
+        val fontScale = context.resources.configuration.fontScale
+        val plan = WidgetSizePolicy.plan(current.first, current.second, fontScale)
+        // Varyantlı (`RemoteViews(Map<SizeF, …>)`) nesne doğrudan ölçülemez; ölçüm kopyası üretilir.
+        val measured = buildViews(context, plan, snapshot, nowMs)
+
+        WidgetDiagnostics.record(
+            context = context,
+            appWidgetId = appWidgetId,
+            trigger = if (options != null) "optionsChanged" else "onUpdate",
+            options = resolvedOptions,
+            currentSizeDp = current,
+            plan = plan,
+            views = measured,
+            hasData = WidgetDataStore.todayBlock(snapshot, nowMs) != null
+        )
     }
 
     /**
