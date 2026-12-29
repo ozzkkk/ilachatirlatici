@@ -123,6 +123,17 @@ const hasSecret = payload => SECRET_NAMES.some(name => JSON.stringify(payload).i
   check("depo eksik gizlilik anahtarında güvenli varsayılan (gizli) kullanır", /optBoolean\("privacy", true\)/.test(store), true);
   check("sağlayıcı gizlilikte yalnızca sayı ve 'adlar gizli' metni gösterir", /adlar gizli/.test(provider) && /if \(privacy\)/.test(provider), true);
   check("widget kaynaklarında log çağrısı yok (ad sızıntısı yok)", [bridge, store, provider].some(src => /\bLog\.|println\(/.test(src)), false);
+  // Eski kayıt temizliği: okuma sırasında kalıcı depoya geri yazılır, hassas dizi kalmaz
+  const policy = read("WidgetSnapshotPolicy.kt");
+  const policyTest = fs.readFileSync(path.join(__dirname, "..", "android/app/src/test/java/com/ozzkkk/ilactakip/widget/WidgetSnapshotPolicyTest.kt"), "utf8");
+  check("eski kayıt: privacy anahtarı yoksa gizlilik açık kabul edilir", /privacy = input\.privacyKey \?: true/.test(policy), true);
+  check("okuma temizlenmiş kaydı kalıcı depoya geri yazar", /putString\(KEY_SNAPSHOT, sanitizedRaw\)/.test(store), true);
+  check("yazma başarısızsa hassas kayıt silinir", /if \(!saved\) prefs\.edit\(\)\.remove\(KEY_SNAPSHOT\)/.test(store), true);
+  check("bozuk JSON kalıcı depodan silinir", /catch \(_: Exception\) \{\s*prefs\.edit\(\)\.remove\(KEY_SNAPSHOT\)/.test(store), true);
+  check("gizlilikte diziler sanitize ile boşaltılır", /put\("medicines", if \(plan\.keepLists\) medicines else JSONArray\(\)\)/.test(store), true);
+  check("JVM birim testleri eski kayıt ve gizlilik durumlarını kapsar", /privacyKey = null|null, null, 4, 1/.test(policyTest) && /privacyFalseKeepsNormalDataAndLists/.test(policyTest) && /privacyTrueWithLeakedListsKeepsExistingCountSummary/.test(policyTest), true);
+  const ci = fs.readFileSync(path.join(__dirname, "..", ".github/workflows/android.yml"), "utf8");
+  check("CI Android birim testlerini çalıştırır", /testDebugUnitTest/.test(ci), true);
 
   const failed = results.filter(ok => !ok).length;
   if (failed) {

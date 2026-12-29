@@ -75,6 +75,9 @@ jobs:
           '
       - name: Sync web assets into the Android project
         run: npm run sync
+      - name: Android birim testleri
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon --console=plain --stacktrace
       - name: Assemble debug APK
         working-directory: android
         env:
