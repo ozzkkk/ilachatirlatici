@@ -4,7 +4,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#176b52"
-    android:gravity="center_vertical"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -24,8 +23,7 @@
         android:layout_marginTop="2dp"
         android:text="Kayıtlı veri yok — uygulamayı açın"
         android:textColor="#E6F4EE"
-        android:textSize="11sp"
-        android:visibility="gone" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widgetTodayTitle"
