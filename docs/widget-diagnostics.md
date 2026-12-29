@@ -11,10 +11,10 @@ gerçek cihazda hangi ölçümlerin yapılacağını ve sonuçların nasıl yoru
 
 | Alan | Değer |
 |---|---|
-| Sürüm | `2026.12.25.64` (debug, sabit debug anahtarıyla imzalı — teşhis bölümü dahil) |
-| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.64/app-debug.apk |
+| Sürüm | `2026.12.25.65` (debug, sabit debug anahtarıyla imzalı — teşhis bölümü + yerleşim düzeltmesi) |
+| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.65/app-debug.apk |
 | Kurulum | APK'yı telefona indir → "Bilinmeyen kaynaklara izin ver" → kur. Aynı anahtarla imzalı olduğu için önceki sürümün **üzerine** kurulur. |
-| Doğrulama | CI `Build Android APK` `52624393973` ✅ — 92 birim testi (0 başarısız) + `assembleDebug` + widget paket denetimi; `Validate` `52624404069` ✅. APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
+| Doğrulama | CI `Build Android APK` `52629913653` ✅ — 92 birim testi (0 başarısız) + `assembleDebug` + widget paket denetimi; `Validate` `52629923011` ✅. APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
 
 Samsung cihazda ölçüm yaparken bu derlemeyi kullan; teşhis yalnızca bu tür (debuggable) APK'da
 çalışır. Play Store/sürüm derlemesinde hiçbir ölçüm kodu devreye girmez.
@@ -135,6 +135,21 @@ görünüm kontrolü.
 
 **Kaynak** sütunu her satırda zorunlu: `cihaz` / `emülatör` / `teorik`. Ölçülmeyen hücre boş kalır —
 tahmini değer yazılmaz.
+
+## 4.1 Yerleşim: satırlar arasındaki boşluk (Tur 54)
+
+`widgetCards` satırındaki `android:layout_weight="1"` kaldırıldı. Ağırlıklı satır, artan dikey alanın
+yarısını **iki satırın arasına** koyuyordu (180 × 220dp'de ≈ 45dp). Artık:
+
+| Öğe | Durum |
+|---|---|
+| "Sıradaki İlaç" alanı | Konumu değişmedi (üstte, kökte dikey ortalama yok) |
+| Üç durum kartı | Üst alanın **ROW_GAP_DP = 5dp** altında, tek satır, eşit genişlik |
+| Artan dikey alan | Tek blok olarak **en altta** |
+| Değişmeyenler | `minHeight 220`, `minResizeHeight 150`, tüm politika sabitleri, renkler, puntolar (22sp/10sp), kart `wrap_content` (#125) |
+
+Teşhis raporunda bu değişiklik `kartSatiriDp` alanını etkiler: satır artık esneyip kartları
+ortalamıyor, **doğal yüksekliğini** gösteriyor. `olculenIcerikDp` formülü aynıdır.
 
 ## 5. Sonuçları yorumlama
 
