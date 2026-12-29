@@ -143,10 +143,10 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     provider.includes("widgetCardsGrid")
   ], [false, false]);
   check("her boyutta tek satır: sağlayıcı kart satırının görünürlüğünü boyuta göre değiştirmez", /arrangement|GRID2|ROW3/.test(policy + provider), false);
-  // Kart satırı artan dikey alanı emer (Issue #122): satır + 3 kart ağırlıklı.
+  // Tur 54 (#121): kart satırının ağırlığı kaldırıldı — artan alan iki satırın ARASINA girmesin.
   const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
-  check("kart satırı ve üç kart ağırlıklı (3 kart eşit genişlik)", countOf(cardsBlock, 'android:layout_weight="1"'), 4);
-  check("kart satırı kendisi de ağırlıklı (fazla yüksekliği boşluk yerine kartlar alır)", attrsById("widgetCards").layout_weight, "1");
+  check("üç kart eşit ağırlıkta (tek satır, eşit genişlik)", countOf(cardsBlock, 'android:layout_weight="1"'), 3);
+  check("kart satırı ağırlıksız (artan alan alta tek blok iner)", attrsById("widgetCards").layout_weight === undefined, true);
   check("her kartın yatay iç boşluğu 1dp", [
     countOf(layout, 'android:paddingStart="1dp"'),
     countOf(layout, 'android:paddingEnd="1dp"')

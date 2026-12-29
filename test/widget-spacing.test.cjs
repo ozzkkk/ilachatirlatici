@@ -65,11 +65,17 @@ for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2
   check("politikada kök dikey boşluk NORMAL bantta XML ile aynı",
     /rootVerticalPaddingDp = 6/.test(policy) && dp(root.paddingTop) === 6, true);
 
-  // 3) Artan dikey alan boşluk değil, kartlara gider
-  check("kart satırı fazla yüksekliği emer (wrap_content + weight 1)", [
+  // 3) Tur 54 (#121): kart satırı artık ağırlıklı DEĞİL. Ağırlıklı satır, artan alanın yarısını
+  // iki satır ARASINA koyuyordu (One UI'da ~45dp). Artan alan alta tek blok olarak iner.
+  check("kart satırı ağırlıksız (artan alan alta tek blok iner)", [
     cards.layout_height,
-    cards.layout_weight
-  ], ["wrap_content", "1"]);
+    cards.layout_weight === undefined
+  ], ["wrap_content", true]);
+  check("görünür satırlarda dikey ağırlık yok", [
+    nextCard.layout_weight === undefined,
+    cards.layout_weight === undefined,
+    /android:id="@\+id\/widgetSubtitle"[\s\S]*?android:layout_weight="1"/.test(layout)
+  ], [true, true, true]);
   const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
   // Issue #125: kartlar satırın yüksekliğini DOLDURMAZ; kutu yüksekliği içerik kadardır.
   check("kartlarda match_parent yükseklik yok", countOf(cardsBlock, 'android:layout_height="match_parent"'), 0);

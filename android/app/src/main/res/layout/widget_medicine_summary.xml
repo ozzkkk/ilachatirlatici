@@ -21,8 +21,10 @@
   3 × 52 + 2 × 3 (ara boşluk) + 2 × 8 (kenar) = 178dp (minResizeWidth).
 
   Dikey davranış:
-  - Kart satırı `layout_weight="1"`: artan dikey alan alta ölü boşluk olarak yığılmaz, satır içinde
-    dengelenir (Issue #122).
+  - Kart satırı AĞIRLIKSIZ (`wrap_content`): üç kart üst bölümün hemen altında, ROW_GAP_DP (5dp)
+    boşlukla başlar. Ağırlık kaldırıldı (Tur 54): ağırlıklı satır artan alanın yarısını iki satır
+    ARASINA koyuyordu (180×220dp'de ~45dp boşluk) — geri bildirim #121.
+  - Artan dikey alan tek blok olarak en altta kalır; kökte dikey ortalama yoktur (#122).
   - Kartlar `wrap_content`: kutu yüksekliği = sayı + etiket + 2 × CARD_VERTICAL_PADDING_DP; widget
     büyüdükçe yeşil kutular UZAMAZ (Issue #125).
   - Satır aralığı ROW_GAP_DP (5dp); kök dikey boşluk 6dp (yatay 8dp korunur).
@@ -110,7 +112,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:layout_weight="1"
         android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal">

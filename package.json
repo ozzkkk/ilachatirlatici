@@ -1,6 +1,6 @@
 {
   "name": "ilac-takip",
-  "version": "2026.12.25.64",
+  "version": "2026.12.25.65",
   "private": true,
   "description": "İlaç Takip PWA + Capacitor Android kabuğu",
   "scripts": {

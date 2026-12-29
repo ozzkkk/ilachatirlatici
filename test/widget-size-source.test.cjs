@@ -352,7 +352,8 @@ function attrsById(xml, id) {
 const rootAttrs = attrsById(layoutXml, "widgetRoot");
 const cardsAttrs = attrsById(layoutXml, "widgetCards");
 check("kök yüksekliği match_parent (konak yüksekliğini alır)", rootAttrs.layout_height, "match_parent");
-check("kart satırı ağırlıkla artan yüksekliği emer", cardsAttrs.layout_weight, "1");
+// Tur 54 (#121): kart satırının ağırlığı kaldırıldı; artan alan satırlar arasına girmiyor.
+check("kart satırı ağırlıksız (artan alan alta tek blok iner)", cardsAttrs.layout_weight === undefined, true);
 check("kart satırında sabit dp yükseklik yok", /^\d+dp$/.test(cardsAttrs.layout_height), false);
 check(
   "kartlar satır yüksekliğini doldurmaz (match_parent yok, Issue #125)",
