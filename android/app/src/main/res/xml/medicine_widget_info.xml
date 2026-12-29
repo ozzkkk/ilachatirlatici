@@ -6,20 +6,25 @@
   minWidth/minHeight değerlerini MUTLAK alt sınır kabul eder; widget başlangıç boyutunun
   altına inemez. Samsung One UI Home ise yerleşimi kendi ızgarasında minWidth/minHeight ile
   hesaplayıp targetCellWidth/targetCellHeight değerlerini çoğu zaman yok saydığı için köşe
-  tutamaçları görünse de boyut değişmiyordu. Bu yüzden:
-  - minResizeWidth (150dp) < minWidth (180dp): yatayda gerçekten daraltılabilir.
-  - minResizeHeight (150dp) < minHeight (210dp): dikeyde gerçekten daraltılabilir.
-  - Değerler WidgetSizePolicy.MIN_RESIZE_* ve içeriğin kesilmeden sığdığı en küçük boyuttur.
+  tutamaçları görünse de boyut değişmiyordu.
+
+  Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır (iki sütunlu yerleşim yok).
+  Bu yüzden yatay alt sınır, üç kartın 10sp etiketleri ve 22sp sayılarıyla kesilmeden sığdığı
+  gerçek genişliktir:
+      3 × 54dp (kart) + 2 × 4dp (ara boşluk) + 2 × 8dp (kenar) = 186dp
+  (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP aynı formülü taşır; test ikisini karşılaştırır.)
+  - minResizeWidth (186dp) < minWidth (210dp): yatayda gerçekten daraltılabilir.
+  - minResizeHeight (150dp) < minHeight (180dp): dikeyde gerçekten daraltılabilir.
   - maxResize* tanımlanmaz: kullanıcı istediği kadar büyütebilsin (içerik boyuta uyum sağlar).
   - targetCell* Android 12+ launcher'lar için tercih edilen başlangıç boyutudur (3 × 2);
-    desteklenmezse minWidth/minHeight (180 × 210dp) kullanılır. Eski 3 × 3 başlangıç,
+    desteklenmezse minWidth/minHeight (210 × 180dp) kullanılır. Eski 3 × 3 başlangıç,
     "Sıradaki İlaç" alanının gereksiz yüksek görünmesine yol açıyordu.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_medicine_summary"
-    android:minWidth="180dp"
-    android:minHeight="210dp"
-    android:minResizeWidth="150dp"
+    android:minWidth="210dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="186dp"
     android:minResizeHeight="150dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"

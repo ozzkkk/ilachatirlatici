@@ -1,9 +1,9 @@
 // Widget yeniden boyutlandırma kuralları (Issue #120) — statik kontroller, cihaz gerekmez.
 // - provider XML'i gerçek boyutlandırma sınırları tanımlar (minResize* olmadan küçültme imkânsız).
 // - minResize* değerleri minWidth/minHeight'dan küçük (Android büyük olanı yok sayar).
-// - Dar genişlikte iki sütunlu ızgara, geniş genişlikte tek satır üç kart hazır durur.
+// - Alındı / Bekliyor / Alınmadı kartları HER BOYUTTA TEK SATIRDA kalır; iki sütunlu yerleşim yok.
+// - Yatay alt sınır, üç kartın 10sp etiketleriyle kesilmeden sığdığı gerçek genişliktir.
 // - "Sıradaki İlaç" kartı sabit (wrap_content) yükseklikte: widget büyüyünce şişmez.
-// - Sağlayıcı boyut değişiminde WidgetSizePolicy planını uygular (yazı, boşluk, yerleşim).
 // Gerçek taşma/kırpılma davranışı cihazda ayrıca doğrulanır (bkz. PR açıklaması).
 const fs = require("fs");
 const path = require("path");
@@ -23,12 +23,12 @@ const provider = read("android/app/src/main/java/com/ozzkkk/ilactakip/widget/Med
 const policy = read("android/app/src/main/java/com/ozzkkk/ilactakip/widget/WidgetSizePolicy.kt");
 const pkg = JSON.parse(read("package.json"));
 
-// <appwidget-provider> öznitelikleri: ad → "180dp" gibi ham değer.
+// <appwidget-provider> öznitelikleri: ad → "210dp" gibi ham değer.
 const infoAttrs = {};
 for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2];
 const dp = value => (value === undefined ? null : parseFloat(String(value).replace("dp", "")));
 
-// Kotlin sabitleri (XML ile aynı olmalı).
+// Kotlin sabitleri (XML ve düzen ile aynı olmalı).
 const ktConst = name => {
   const m = policy.match(new RegExp("const val " + name + " = (-?\\d+)"));
   return m ? Number(m[1]) : null;
@@ -46,14 +46,23 @@ function attrsById(id) {
 }
 const countOf = (haystack, needle) => haystack.split(needle).length - 1;
 
-// Genişlik tahmini: ortalama karakter genişliği ≈ 0.6 × punto (bold etiketler için üst sınır).
+// Genişlik tahmini: ortalama karakter genişliği ≈ 0.6 × punto (bold büyük harfler için üst sınır).
 const textWidthDp = (chars, sp) => chars * 0.6 * sp;
 
 (function main() {
   // 1) Boyutlandırma tanımı — asıl kök neden
+  const columns = ktConst("CARD_COLUMNS");
+  const minCard = ktConst("MIN_CARD_WIDTH_DP");
+  const gap = ktConst("CARD_GAP_DP");
+  const pad = ktConst("PADDING_DP");
+  const innerPad = ktConst("CARD_INNER_PADDING_DP");
+  const floorWidth = columns * minCard + (columns - 1) * gap + 2 * pad;
+
+  check("kartlar üç sütun, tek satır (CARD_COLUMNS)", columns, 3);
   check("resizeMode yatay + dikey", infoAttrs.resizeMode, "horizontal|vertical");
-  check("minResizeWidth tanımlı", dp(infoAttrs.minResizeWidth), 150);
-  check("minResizeHeight tanımlı", dp(infoAttrs.minResizeHeight), 150);
+  check("minResizeWidth tanımlı ve gerçek taban (3 kart tek satır)", dp(infoAttrs.minResizeWidth), floorWidth);
+  check("minResizeWidth = 3×54 + 2×4 + 2×8", floorWidth, 186);
+  check("minResizeHeight tanımlı", dp(infoAttrs.minResizeHeight), ktConst("MIN_RESIZE_HEIGHT_DP"));
   check(
     "minResizeWidth, minWidth'dan küçük (yoksa Android yok sayar)",
     dp(infoAttrs.minResizeWidth) < dp(infoAttrs.minWidth),
@@ -64,10 +73,6 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     dp(infoAttrs.minResizeHeight) < dp(infoAttrs.minHeight),
     true
   );
-  check("minResize* değerleri politika sabitleriyle aynı", [
-    dp(infoAttrs.minResizeWidth) === ktConst("MIN_RESIZE_WIDTH_DP"),
-    dp(infoAttrs.minResizeHeight) === ktConst("MIN_RESIZE_HEIGHT_DP")
-  ], [true, true]);
   check("varsayılan boyut politika varsayılanıyla aynı", [
     dp(infoAttrs.minWidth) === ktConst("DEFAULT_WIDTH_DP"),
     dp(infoAttrs.minHeight) === ktConst("DEFAULT_HEIGHT_DP")
@@ -86,12 +91,73 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     infoAttrs.updatePeriodMillis
   ], ["@layout/widget_medicine_summary", "home_screen", "1800000"]);
 
-  // 2) Düzen: iki yerleşim grubu ve kompakt sıradaki kart
-  check("geniş yerleşim grubu var (widgetCards)", attrsById("widgetCards").orientation, "horizontal");
-  check("dar yerleşim grubu var ve varsayılan gizli (widgetCardsGrid)", [
-    attrsById("widgetCardsGrid").orientation,
-    attrsById("widgetCardsGrid").visibility
-  ], ["vertical", "gone"]);
+  // 2) Düzen: tek satır, üç eşit kart — iki sütunlu yerleşim yok
+  const cards = attrsById("widgetCards");
+  check("kartlar tek yatay satırda", [cards.orientation, cards.layout_width], ["horizontal", "match_parent"]);
+  check("iki sütunlu ızgara tamamen kaldırıldı", [
+    layout.includes("widgetCardsGrid"),
+    provider.includes("widgetCardsGrid")
+  ], [false, false]);
+  check("her boyutta tek satır: sağlayıcı kart satırının görünürlüğünü boyuta göre değiştirmez", /arrangement|GRID2|ROW3/.test(policy + provider), false);
+  const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
+  check("üç kart eşit genişlikte (kart satırında 3 × layout_weight=1)", countOf(cardsBlock, 'android:layout_weight="1"'), 3);
+  check("her kartın yatay iç boşluğu 2dp", [
+    countOf(layout, 'android:paddingStart="2dp"'),
+    countOf(layout, 'android:paddingEnd="2dp"')
+  ], [3, 3]);
+  check("kart içi boşluk politikayla aynı", innerPad, 2);
+
+  // 3) Etiketler ve sayılar her boyutta görünür/okunabilir
+  check("üç etiket de var", ["ALINDI", "BEKLİYOR", "ALINMADI"].map(t => countOf(layout, 'android:text="' + t + '"')), [1, 1, 1]);
+  check("üç sayı kimliği de var", ["widgetTakenCount", "widgetWaitingCount", "widgetMissedCount"].map(id => countOf(layout, 'android:id="@+id/' + id + '"')), [1, 1, 1]);
+  check("etiket ve sayı metinleri tek satır (maxLines=1)", [
+    attrsById("widgetTakenLabel").maxLines,
+    attrsById("widgetMissedLabel").maxLines,
+    attrsById("widgetMissedCount").maxLines
+  ], ["1", "1", "1"]);
+  check("etiketler tek satırda kesilmeden sığar (en dar boyut)", [
+    (dp(infoAttrs.minResizeWidth) - 2 * pad - (columns - 1) * gap) / columns - 2 * innerPad >= textWidthDp(8, 10)
+  ], [true]);
+  check("kart genişliği okunabilirlik tabanının altına inmez", [
+    (dp(infoAttrs.minResizeWidth) - 2 * pad - (columns - 1) * gap) / columns >= minCard
+  ], [true]);
+  check("varsayılan genişlikte kart daha geniş", [
+    (dp(infoAttrs.minWidth) - 2 * pad - (columns - 1) * gap) / columns >= minCard
+  ], [true]);
+
+  // 4) #119 görsel değerleri korunur
+  check("düzen varsayılan yazı boyutları NORMAL bant", {
+    title: attrsById("widgetTitle").textSize,
+    label: attrsById("widgetNextLabel").textSize,
+    time: attrsById("widgetNextTime").textSize,
+    takenCount: attrsById("widgetTakenCount").textSize,
+    takenLabel: attrsById("widgetTakenLabel").textSize
+  }, { title: "13sp", label: "10sp", time: "24sp", takenCount: "22sp", takenLabel: "10sp" });
+  check("kenar boşluğu 8dp ve dikey ortalama korunur", [
+    attrsById("widgetRoot").padding,
+    attrsById("widgetRoot").gravity
+  ], ["8dp", "center_vertical"]);
+  check("kontrast renkleri korunur", {
+    nextLabel: attrsById("widgetNextLabel").textColor,
+    taken: attrsById("widgetTakenCount").textColor,
+    waiting: attrsById("widgetWaitingCount").textColor,
+    missed: attrsById("widgetMissedCount").textColor
+  }, { nextLabel: "#F0FAF6", taken: "#176b52", waiting: "#8A5A00", missed: "#A8325B" });
+  const normalBand = policy.slice(policy.indexOf("HeightBand.NORMAL -> Plan("), policy.indexOf("HeightBand.TALL -> Plan("));
+  check("politika NORMAL bandı düzenle aynı değerleri taşır", [
+    /titleSp = 13f/.test(normalBand),
+    /labelSp = 10f/.test(normalBand),
+    /timeSp = 24f/.test(normalBand),
+    /numberSp = 22f/.test(normalBand)
+  ], [true, true, true, true]);
+  const shortBand = policy.slice(policy.indexOf("HeightBand.SHORT -> Plan("), policy.indexOf("HeightBand.NORMAL -> Plan("));
+  check("kısa bantta da kart etiket/sayı boyutları korunur", [
+    /labelSp = 10f/.test(shortBand),
+    /numberSp = 22f/.test(shortBand),
+    /showName = false/.test(shortBand)
+  ], [true, true, true]);
+
+  // 5) Sıradaki İlaç alanı kompakt kalır
   const nextCard = attrsById("widgetNextCard");
   check("sıradaki kart sabit yükseklikte (wrap_content, weight yok)", [
     nextCard.layout_height,
@@ -101,39 +167,15 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     dp(nextCard.paddingTop) <= 6,
     dp(nextCard.paddingBottom) <= 6
   ], [true, true]);
-  // Saat ve ilaç adı aynı satırda: kart yüksekliğini iki satıra çıkarmaz.
   const timeIdx = layout.indexOf('android:id="@+id/widgetNextTime"');
   const nameIdx = layout.indexOf('android:id="@+id/widgetNextName"');
-  const between = layout.slice(timeIdx, nameIdx);
   check("saat ile ilaç adı aynı yatay satırda", [
     timeIdx > 0,
     nameIdx > timeIdx,
-    !/<LinearLayout[^>]*android:orientation="vertical"/.test(between)
+    !/<LinearLayout[^>]*android:orientation="vertical"/.test(layout.slice(timeIdx, nameIdx))
   ], [true, true, true]);
-  check("üç etiket iki grupta da var (6 kez)", ["ALINDI", "BEKLİYOR", "ALINMADI"].map(t => countOf(layout, 'android:text="' + t + '"')), [2, 2, 2]);
-  check("kart sayıları iki grupta da var (6 kez)", ["widgetTakenCount", "widgetWaitingCount", "widgetMissedCount", "widgetGridTakenCount", "widgetGridWaitingCount", "widgetGridMissedCount"].map(id => countOf(layout, 'android:id="@+id/' + id + '"')), [1, 1, 1, 1, 1, 1]);
-  check("kenar boşluğu ve dikey ortalama korunur", [
-    attrsById("widgetRoot").padding,
-    attrsById("widgetRoot").gravity
-  ], ["8dp", "center_vertical"]);
 
-  // 3) Düzen varsayılanları NORMAL bantla aynı (politika çalışma anında ezer)
-  check("düzen varsayılan yazı boyutları NORMAL bant", {
-    title: attrsById("widgetTitle").textSize,
-    label: attrsById("widgetNextLabel").textSize,
-    time: attrsById("widgetNextTime").textSize,
-    takenCount: attrsById("widgetTakenCount").textSize,
-    takenLabel: attrsById("widgetTakenLabel").textSize
-  }, { title: "13sp", label: "10sp", time: "24sp", takenCount: "22sp", takenLabel: "10sp" });
-  const normalBand = policy.slice(policy.indexOf("HeightBand.NORMAL -> Plan("), policy.indexOf("HeightBand.TALL -> Plan("));
-  check("politika NORMAL bandı düzenle aynı değerleri taşır", [
-    /titleSp = 13f/.test(normalBand),
-    /labelSp = 10f/.test(normalBand),
-    /timeSp = 24f/.test(normalBand),
-    /numberSp = 22f/.test(normalBand)
-  ], [true, true, true, true]);
-
-  // 4) Sağlayıcı: boyut değişimi gerçekten uyarlanır
+  // 6) Sağlayıcı: boyut değişimi gerçekten uyarlanır
   const optionsChanged = provider.slice(provider.indexOf("override fun onAppWidgetOptionsChanged"));
   check("onAppWidgetOptionsChanged içeriği yeniden uygular", /updateWidget\(/.test(optionsChanged.slice(0, 400)), true);
   check("sağlayıcı boyut planını kullanır", [
@@ -141,37 +183,23 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     /WidgetSizePolicy\.heightFrom\(/.test(provider),
     /WidgetSizePolicy\.plan\(/.test(provider)
   ], [true, true, true]);
-  check("sağlayıcı iki yerleşimi de değiştirir", [
-    /setViewVisibility\(R\.id\.widgetCards,/.test(provider),
-    /setViewVisibility\(R\.id\.widgetCardsGrid,/.test(provider)
-  ], [true, true]);
   check("sağlayıcı yazı boyutlarını ve kenar boşluğunu günceller", [
     /setTextViewTextSize\(R\.id\.widgetNextTime/.test(provider),
     /setViewPadding\(R\.id\.widgetRoot/.test(provider)
   ], [true, true]);
+  check("sağlayıcı üç kartın sayısını yazar", [
+    /R\.id\.widgetTakenCount/.test(provider),
+    /R\.id\.widgetWaitingCount/.test(provider),
+    /R\.id\.widgetMissedCount/.test(provider)
+  ], [true, true, true]);
 
-  // 5) Kimlik uyumu: sağlayıcının kullandığı her id düzende var, düzendeki kart id'leri kullanılıyor
+  // 7) Kimlik uyumu
   const providerIds = [...provider.matchAll(/R\.id\.(\w+)/g)].map(m => m[1]);
   const layoutIds = [...layout.matchAll(/@\+id\/(\w+)/g)].map(m => m[1]);
   check("sağlayıcının kullandığı tüm view kimlikleri düzende var", [...new Set(providerIds)].filter(id => !layoutIds.includes(id)), []);
   check("düzendeki tüm kart kimlikleri sağlayıcıda kullanılıyor", layoutIds.filter(id => /Count|Label/.test(id)).filter(id => !providerIds.includes(id)), []);
 
-  // 6) Okunabilirlik: en uzun etiket, ulaşılabilir en dar boyutta bile kesilmiyor
-  const minCard = ktConst("MIN_CARD_WIDTH_DP");
-  const pad = ktConst("PADDING_DP");
-  const gap = ktConst("CARD_GAP_DP");
-  const minWidth = ktConst("MIN_RESIZE_WIDTH_DP");
-  const labelWidth = textWidthDp(8, 10); // "ALINMADI", 10sp bold
-  check("sütun eşiği en dar boyutta iki sütuna düşer", [
-    (minWidth - 2 * pad - gap) / 2 >= minCard,
-    (minWidth - 2 * pad - 2 * gap) / 3 < minCard
-  ], [true, true]);
-  check("en dar boyutta iki sütunlu kart, en uzun etiketi alır", [
-    (minWidth - 2 * pad - gap) / 2 >= labelWidth
-  ], [true]);
-  check("kart okunabilirlik tabanı en uzun etiketi kapsar", minCard >= labelWidth, true);
-
-  // 7) Test npm test zincirine dahil
+  // 8) Test npm test zincirine dahil
   check("test npm test zincirinde", pkg.scripts.test.includes("test/widget-resize.test.cjs"), true);
 
   const failed = results.filter(ok => !ok).length;

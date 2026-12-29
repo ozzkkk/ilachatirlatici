@@ -16,60 +16,62 @@ package com.ozzkkk.ilactakip.widget
  * 2. `onAppWidgetOptionsChanged()` yalnızca widget'ı yeniden çiziyor, boyuta göre hiçbir şeyi
  *    değiştirmiyordu; içerik sabit boyutluydu ve daralan alana sığmıyordu.
  *
- * Bu sınıf ikinci maddenin kurallarını taşır: hangi genişlikte kaç sütun, hangi yükseklikte hangi
- * yazı boyutları, başlık ve ilaç adı gösterilsin mi, kenar boşluğu kaç dp. Düzen dosyasındaki
- * varsayılan değerler NORMAL bantla aynıdır; sağlayıcı bunları boyuta göre çalışma anında ezer.
+ * Tasarım kararı: **Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır.** Bu yüzden
+ * yatay alt sınır, üç kartın etiketleri ve sayıları kesilmeden sığdığı gerçek genişlikten
+ * hesaplanır ([MIN_RESIZE_WIDTH_DP]) ve widget bu genişliğin altına indirilemez — sütun sayısı
+ * boyuta göre değişmez, alternatif (iki sütunlu) yerleşim yoktur.
  */
 object WidgetSizePolicy {
 
-    /**
-     * Bir sayı kartının (sayı + etiket) kesilmeden okunabildiği en küçük genişlik.
-     * En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; 22sp sayı ve 4dp iç boşlukla
-     * birlikte 60dp güvenli taban bırakır.
-     */
-    const val MIN_CARD_WIDTH_DP = 60
+    /** Kartlar her zaman tek satırda: Alındı · Bekliyor · Alınmadı. */
+    const val CARD_COLUMNS = 3
 
     /** Kartlar arası boşluk (düzendeki 4dp kenar boşluklarıyla aynı). */
     const val CARD_GAP_DP = 4
 
-    /** Kenar boşluğu (düzendeki 8dp padding ile aynı). */
+    /** Widget kenar boşluğu (düzendeki 8dp padding ile aynı). */
     const val PADDING_DP = 8
 
-    const val COLUMNS_WIDE = 3
-    const val COLUMNS_NARROW = 2
+    /** Kartın kendi yatay iç boşluğu (düzendeki 2dp paddingStart/End ile aynı). */
+    const val CARD_INNER_PADDING_DP = 2
 
     /**
-     * Bu yüksekliğin altında başlık ve ilaç adı gizlenir, yazılar küçülür.
-     * Değer, NORMAL bandın en yüksek yerleşimi (iki sütunlu ızgara ≈ 200dp) ile uyumludur:
-     * kısa bant devraldığında içerik her zaman sığar.
+     * Bir kartın etiket + sayısının kesilmeden okunabildiği en küçük genişlik.
+     * En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; üstüne 2 × 2dp iç boşluk ve 2dp
+     * pay → 54dp. Bu değer küçültülemez, aksi hâlde 10sp etiket kırpılır.
      */
-    const val SHORT_MAX_HEIGHT_DP = 200
+    const val MIN_CARD_WIDTH_DP = 54
+
+    /** Bu yüksekliğin altında yazılar küçülür, ilaç adı gizlenir (kartlar tek satırda kalır). */
+    const val SHORT_MAX_HEIGHT_DP = 165
 
     /** Bu yükseklikten sonra içerik büyütülür: boş yeşil alan yerine okunaklı içerik. */
     const val TALL_MIN_HEIGHT_DP = 250
 
     /** Launcher boyut bildirmezse kullanılan varsayılan (3 hücre geniş, 3 hücre yüksek). */
-    const val DEFAULT_WIDTH_DP = 180
-    const val DEFAULT_HEIGHT_DP = 210
+    const val DEFAULT_WIDTH_DP = 210
+    const val DEFAULT_HEIGHT_DP = 180
 
     /**
-     * `medicine_widget_info.xml` ile birebir aynı olmalı (test bunu doğrular).
-     * Alt sınır, içeriğin kesilmeden sığabildiği en küçük boyuttur; altına inilirse metin taşar.
+     * Yatay alt sınır üç kartın tek satırda kesilmeden sığdığı genişliktir:
+     * 3 × 54dp (kart) + 2 × 4dp (ara boşluk) + 2 × 8dp (kenar) = 186dp.
+     * `medicine_widget_info.xml` içindeki `minResizeWidth` bununla aynı olmalı (test doğrular).
      */
-    const val MIN_RESIZE_WIDTH_DP = 150
-    const val MIN_RESIZE_HEIGHT_DP = 150
+    const val MIN_RESIZE_WIDTH_DP = CARD_COLUMNS * MIN_CARD_WIDTH_DP +
+        (CARD_COLUMNS - 1) * CARD_GAP_DP + 2 * PADDING_DP
 
-    /** Kart yerleşimi: tek satırda üç kart ya da iki sütunlu ızgara (2 + 1). */
-    enum class Arrangement { ROW3, GRID2 }
+    /**
+     * Dikey alt sınır: içeriğin kesilmeden sığdığı en küçük yükseklik.
+     * `medicine_widget_info.xml` içindeki `minResizeHeight` bununla aynı olmalı (test doğrular).
+     */
+    const val MIN_RESIZE_HEIGHT_DP = 150
 
     /** Yükseklik bandı: içerik yoğunluğunu belirler. */
     enum class HeightBand { SHORT, NORMAL, TALL }
 
     /** Belirli bir boyut için uygulanacak somut görünüm değerleri. */
     data class Plan(
-        val arrangement: Arrangement,
         val band: HeightBand,
-        val columns: Int,
         val paddingDp: Int,
         val titleSp: Float,
         val labelSp: Float,
@@ -96,21 +98,12 @@ object WidgetSizePolicy {
         else -> DEFAULT_HEIGHT_DP
     }
 
-    /** Üç kartın her biri en az [MIN_CARD_WIDTH_DP] olabiliyorsa üç sütun, yoksa iki sütun. */
-    fun columnsFor(widthDp: Int): Int {
+    /** Tek kartın genişliği (dp). Kartlar her zaman tek satırda ve eşit genişliktedir. */
+    fun cardWidthDp(widthDp: Int): Float {
         val width = if (widthDp > 0) widthDp else DEFAULT_WIDTH_DP
-        return if (cardWidthDp(width, COLUMNS_WIDE) >= MIN_CARD_WIDTH_DP) COLUMNS_WIDE else COLUMNS_NARROW
+        val gaps = CARD_GAP_DP * (CARD_COLUMNS - 1)
+        return (width - 2f * PADDING_DP - gaps) / CARD_COLUMNS
     }
-
-    /** Sütun sayısına göre tek kartın genişliği (dp). */
-    fun cardWidthDp(widthDp: Int, columns: Int): Float {
-        val count = columns.coerceAtLeast(1)
-        val gaps = CARD_GAP_DP * (count - 1)
-        return (widthDp - 2f * PADDING_DP - gaps) / count
-    }
-
-    fun arrangementFor(widthDp: Int): Arrangement =
-        if (columnsFor(widthDp) == COLUMNS_NARROW) Arrangement.GRID2 else Arrangement.ROW3
 
     fun bandFor(heightDp: Int): HeightBand {
         val height = if (heightDp > 0) heightDp else DEFAULT_HEIGHT_DP
@@ -123,28 +116,21 @@ object WidgetSizePolicy {
 
     /** Boyuta göre uygulanacak plan. Boyut bilinmiyorsa (0) güvenli varsayılan kullanılır. */
     fun plan(widthDp: Int, heightDp: Int): Plan {
-        val width = if (widthDp > 0) widthDp else DEFAULT_WIDTH_DP
         val height = if (heightDp > 0) heightDp else DEFAULT_HEIGHT_DP
-        val columns = columnsFor(width)
-        val band = bandFor(height)
-        val arrangement = if (columns == COLUMNS_NARROW) Arrangement.GRID2 else Arrangement.ROW3
-        return when (band) {
+        return when (bandFor(height)) {
             HeightBand.SHORT -> Plan(
-                arrangement = arrangement,
-                band = band,
-                columns = columns,
+                band = HeightBand.SHORT,
                 paddingDp = 6,
-                titleSp = 11f,
-                labelSp = 9f,
-                numberSp = 18f,
+                titleSp = 12f,
+                // Kart etiketleri ve sayıları #119'daki okunaklı değerlerinde kalır.
+                labelSp = 10f,
+                numberSp = 22f,
                 timeSp = 20f,
-                showTitle = false,
+                showTitle = true,
                 showName = false
             )
             HeightBand.NORMAL -> Plan(
-                arrangement = arrangement,
-                band = band,
-                columns = columns,
+                band = HeightBand.NORMAL,
                 paddingDp = PADDING_DP,
                 titleSp = 13f,
                 labelSp = 10f,
@@ -154,9 +140,7 @@ object WidgetSizePolicy {
                 showName = true
             )
             HeightBand.TALL -> Plan(
-                arrangement = arrangement,
-                band = band,
-                columns = columns,
+                band = HeightBand.TALL,
                 paddingDp = 10,
                 titleSp = 14f,
                 labelSp = 11f,
@@ -169,12 +153,12 @@ object WidgetSizePolicy {
     }
 
     /**
-     * İçeriğin kesilmeden sığması için gereken en küçük yükseklik (dp) — iki sütunlu ızgara
-     * en yüksek yerleşimdir. `minResizeHeight` bu değerin altına inmemeli.
+     * İçeriğin kesilmeden sığması için gereken en küçük yükseklik (dp).
+     * `minResizeHeight` bu değerlerin en büyüğünden küçük olmamalı; test bunu doğrular.
      */
-    fun requiredHeightDp(arrangement: Arrangement, band: HeightBand): Int = when (band) {
-        HeightBand.SHORT -> if (arrangement == Arrangement.GRID2) 150 else 110
-        HeightBand.NORMAL -> if (arrangement == Arrangement.GRID2) 200 else 150
-        HeightBand.TALL -> if (arrangement == Arrangement.GRID2) 235 else 180
+    fun requiredHeightDp(band: HeightBand): Int = when (band) {
+        HeightBand.SHORT -> 140
+        HeightBand.NORMAL -> 150
+        HeightBand.TALL -> 180
     }
 }

@@ -8,70 +8,77 @@ import org.junit.Test
 /**
  * Widget boyutlandırma kuralları (Issue #120).
  * Amaç: yatay/dikey boyutlandırma gerçekten çalışsın, içerik yeni alana uysun, hiçbir boyutta
- * metin kesilmesin/taşmasın ve üç kart (Alındı / Bekliyor / Alınmadı) okunabilir kalsın.
+ * metin kesilmesin/taşmasın. Tasarım kararı gereği Alındı / Bekliyor / Alınmadı kartları
+ * **her boyutta tek satırda** kalır — iki sütunlu yerleşim yoktur.
  */
 class WidgetSizePolicyTest {
 
-    // --- Genişlik: sütun sayısı ve kart okunabilirliği ---
+    // --- Yatay: tek satır, üç kart ---
 
     @Test
-    fun narrowWidthSwitchesToTwoColumns() {
-        // 3 hücrelik varsayılan genişlik (180dp): üç kart tek satırda 52dp'ye düşer → iki sütun.
-        assertEquals(WidgetSizePolicy.COLUMNS_NARROW, WidgetSizePolicy.columnsFor(180))
-        assertEquals(
-            WidgetSizePolicy.Arrangement.GRID2,
-            WidgetSizePolicy.arrangementFor(180)
-        )
-    }
-
-    @Test
-    fun wideWidthKeepsThreeCardsInOneRow() {
-        // 240dp: (240 - 16 - 8) / 3 = 72dp ≥ 60dp okunabilirlik tabanı → tek satır.
-        assertEquals(WidgetSizePolicy.COLUMNS_WIDE, WidgetSizePolicy.columnsFor(240))
-        assertEquals(
-            WidgetSizePolicy.Arrangement.ROW3,
-            WidgetSizePolicy.arrangementFor(240)
-        )
+    fun cardsAlwaysStayInASingleRow() {
+        // Sütun sayısı boyuta göre değişmez; her zaman üç kart tek satırda.
+        assertEquals(3, WidgetSizePolicy.CARD_COLUMNS)
+        for (width in WidgetSizePolicy.MIN_RESIZE_WIDTH_DP..600) {
+            assertTrue(
+                "genişlik ${width}dp üç kart için yer bırakmalı",
+                WidgetSizePolicy.cardWidthDp(width) > 0f
+            )
+        }
     }
 
     @Test
     fun cardWidthNeverDropsBelowReadabilityFloor() {
-        // Kullanıcının ulaşabildiği tüm genişliklerde kart en az MIN_CARD_WIDTH_DP olmalı.
+        // Ulaşılabilir tüm genişliklerde kart en az MIN_CARD_WIDTH_DP olmalı.
         for (width in WidgetSizePolicy.MIN_RESIZE_WIDTH_DP..600) {
-            val columns = WidgetSizePolicy.columnsFor(width)
-            val cardWidth = WidgetSizePolicy.cardWidthDp(width, columns)
+            val cardWidth = WidgetSizePolicy.cardWidthDp(width)
             assertTrue(
-                "genişlik ${width}dp, sütun $columns, kart ${cardWidth}dp",
+                "genişlik ${width}dp, kart ${cardWidth}dp okunabilirlik tabanının altında",
                 cardWidth >= WidgetSizePolicy.MIN_CARD_WIDTH_DP
             )
         }
     }
 
     @Test
-    fun threeColumnsAreOnlyChosenWhenTheyRemainReadable() {
-        for (width in 1..600) {
-            val columns = WidgetSizePolicy.columnsFor(width)
-            if (columns == WidgetSizePolicy.COLUMNS_WIDE) {
-                assertTrue(
-                    "genişlik ${width}dp üç sütuna izin vermemeli",
-                    WidgetSizePolicy.cardWidthDp(width, columns) >= WidgetSizePolicy.MIN_CARD_WIDTH_DP
-                )
-            }
-        }
-    }
-
-    @Test
-    fun minimumResizeWidthFitsTwoCards() {
-        // İki sütun + kenar boşlukları + ara boşluk alt sınırın içine sığmalı.
-        val needed = 2 * WidgetSizePolicy.MIN_CARD_WIDTH_DP +
-            2 * WidgetSizePolicy.PADDING_DP + WidgetSizePolicy.CARD_GAP_DP
+    fun minimumResizeWidthIsExactlyThreeReadableCards() {
+        // Yatay alt sınır, üç kartın tek satırda kesilmeden sığdığı gerçek genişlik olmalı:
+        // 3 × kart + 2 × ara boşluk + 2 × kenar boşluğu.
+        val needed = WidgetSizePolicy.CARD_COLUMNS * WidgetSizePolicy.MIN_CARD_WIDTH_DP +
+            (WidgetSizePolicy.CARD_COLUMNS - 1) * WidgetSizePolicy.CARD_GAP_DP +
+            2 * WidgetSizePolicy.PADDING_DP
+        assertEquals(186, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)
+        assertEquals(needed, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)
         assertTrue(
-            "minResizeWidth ${WidgetSizePolicy.MIN_RESIZE_WIDTH_DP}dp < gerekli ${needed}dp",
-            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP >= needed
+            "alt sınırda kart tam olarak ${WidgetSizePolicy.MIN_CARD_WIDTH_DP}dp olmalı",
+            WidgetSizePolicy.cardWidthDp(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP) ==
+                WidgetSizePolicy.MIN_CARD_WIDTH_DP.toFloat()
         )
     }
 
-    // --- Yükseklik: bantlar ---
+    @Test
+    fun readabilityFloorCoversLongestLabelAtTenSp() {
+        // En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; karta 2 × 2dp iç boşluk
+        // ve 2dp pay eklendiğinde 54dp taban yeterli olmalı.
+        val labelWidthDp = 8 * 0.6 * 10
+        val available = WidgetSizePolicy.MIN_CARD_WIDTH_DP -
+            2 * WidgetSizePolicy.CARD_INNER_PADDING_DP
+        assertTrue(
+            "kart içi genişlik ${available}dp, etiket ${labelWidthDp}dp",
+            available >= labelWidthDp
+        )
+    }
+
+    @Test
+    fun resizeFloorStaysBelowDefaultSize() {
+        // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).
+        // Varsayılan boyut: 210 × 180dp (medicine_widget_info.xml).
+        assertEquals(210, WidgetSizePolicy.DEFAULT_WIDTH_DP)
+        assertEquals(180, WidgetSizePolicy.DEFAULT_HEIGHT_DP)
+        assertTrue(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP < WidgetSizePolicy.DEFAULT_WIDTH_DP)
+        assertTrue(WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP < WidgetSizePolicy.DEFAULT_HEIGHT_DP)
+    }
+
+    // --- Dikey: bantlar ---
 
     @Test
     fun heightBandsFollowThresholds() {
@@ -95,22 +102,32 @@ class WidgetSizePolicyTest {
     }
 
     @Test
-    fun shortBandHidesTitleAndNameAndShrinksText() {
-        val short = WidgetSizePolicy.plan(180, 150)
+    fun cardLabelsAndNumbersKeepIssue119SizesAtSmallHeights() {
+        // Kısa boyutta da kartlar tek satırda ve #119'un okunaklı boyutlarıyla kalır.
+        val short = WidgetSizePolicy.plan(190, 150)
         assertEquals(WidgetSizePolicy.HeightBand.SHORT, short.band)
-        assertFalse("kısa boyutta başlık gizlenir", short.showTitle)
+        assertEquals(10f, short.labelSp)
+        assertEquals(22f, short.numberSp)
+    }
+
+    @Test
+    fun shortBandHidesMedicineNameAndShrinksNextDoseOnly() {
+        val short = WidgetSizePolicy.plan(210, 150)
+        val normal = WidgetSizePolicy.plan(210, 180)
+        assertEquals(WidgetSizePolicy.HeightBand.SHORT, short.band)
+        assertEquals(WidgetSizePolicy.HeightBand.NORMAL, normal.band)
         assertFalse("kısa boyutta ilaç adı gizlenir", short.showName)
-        val normal = WidgetSizePolicy.plan(180, 210)
-        assertTrue("kısa bant yazıları normalden küçük olmalı", short.numberSp < normal.numberSp)
-        assertTrue("kısa bant saati normalden küçük olmalı", short.timeSp < normal.timeSp)
-        assertTrue("kısa bant etiketi normalden küçük olmalı", short.labelSp < normal.labelSp)
-        assertTrue("kısa bant kenar boşluğu daha dar olmalı", short.paddingDp < normal.paddingDp)
+        assertTrue("kısa boyutta başlık kalır", short.showTitle)
+        assertTrue("kısa bant saat metni küçülür", short.timeSp < normal.timeSp)
+        assertTrue("kısa bant kenar boşluğu daha dar", short.paddingDp < normal.paddingDp)
+        assertEquals("kart etiketleri aynı kalır", normal.labelSp, short.labelSp)
+        assertEquals("kart sayıları aynı kalır", normal.numberSp, short.numberSp)
     }
 
     @Test
     fun tallBandEnlargesContentInsteadOfLeavingEmptySpace() {
-        val tall = WidgetSizePolicy.plan(180, 320)
-        val normal = WidgetSizePolicy.plan(180, 210)
+        val tall = WidgetSizePolicy.plan(210, 320)
+        val normal = WidgetSizePolicy.plan(210, 180)
         assertEquals(WidgetSizePolicy.HeightBand.TALL, tall.band)
         assertTrue("uzun bantta saat büyür", tall.timeSp > normal.timeSp)
         assertTrue("uzun bantta sayılar büyür", tall.numberSp > normal.numberSp)
@@ -126,12 +143,10 @@ class WidgetSizePolicyTest {
             WidgetSizePolicy.MIN_RESIZE_WIDTH_DP,
             WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP
         )
-        assertEquals(WidgetSizePolicy.Arrangement.GRID2, plan.arrangement)
         assertEquals(WidgetSizePolicy.HeightBand.SHORT, plan.band)
         assertTrue(
             "en küçük boyutta içerik sığmalı",
-            WidgetSizePolicy.requiredHeightDp(plan.arrangement, plan.band) <=
-                WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP
+            WidgetSizePolicy.requiredHeightDp(plan.band) <= WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP
         )
     }
 
@@ -141,7 +156,7 @@ class WidgetSizePolicyTest {
         for (width in WidgetSizePolicy.MIN_RESIZE_WIDTH_DP..600 step 10) {
             for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 10) {
                 val plan = WidgetSizePolicy.plan(width, height)
-                val needed = WidgetSizePolicy.requiredHeightDp(plan.arrangement, plan.band)
+                val needed = WidgetSizePolicy.requiredHeightDp(plan.band)
                 assertTrue(
                     "genişlik ${width}dp yükseklik ${height}dp: gereken ${needed}dp",
                     needed <= height
@@ -156,11 +171,14 @@ class WidgetSizePolicyTest {
             WidgetSizePolicy.DEFAULT_WIDTH_DP,
             WidgetSizePolicy.DEFAULT_HEIGHT_DP
         )
-        assertEquals(WidgetSizePolicy.Arrangement.GRID2, plan.arrangement)
         assertEquals(WidgetSizePolicy.HeightBand.NORMAL, plan.band)
         assertTrue(
-            WidgetSizePolicy.requiredHeightDp(plan.arrangement, plan.band) <=
-                WidgetSizePolicy.DEFAULT_HEIGHT_DP
+            WidgetSizePolicy.requiredHeightDp(plan.band) <= WidgetSizePolicy.DEFAULT_HEIGHT_DP
+        )
+        assertTrue(
+            "varsayılan genişlikte kartlar okunabilir",
+            WidgetSizePolicy.cardWidthDp(WidgetSizePolicy.DEFAULT_WIDTH_DP) >=
+                WidgetSizePolicy.MIN_CARD_WIDTH_DP
         )
     }
 
@@ -172,28 +190,16 @@ class WidgetSizePolicyTest {
         assertEquals(WidgetSizePolicy.DEFAULT_HEIGHT_DP, WidgetSizePolicy.heightFrom(0, 0))
         val plan = WidgetSizePolicy.plan(0, 0)
         assertTrue(plan.showName && plan.showTitle)
-        assertEquals(WidgetSizePolicy.Arrangement.GRID2, plan.arrangement)
+        assertEquals(WidgetSizePolicy.HeightBand.NORMAL, plan.band)
     }
 
     @Test
     fun lowerBoundIsPreferredSoContentNeverOverflows() {
         // OPTION_APPWIDGET_MIN_* alt sınırdır: taşma olmaması için önce o kullanılır.
-        assertEquals(180, WidgetSizePolicy.widthFrom(180, 300))
+        assertEquals(186, WidgetSizePolicy.widthFrom(186, 300))
         assertEquals(210, WidgetSizePolicy.heightFrom(210, 320))
         // Alt sınır bildirilmezse üst sınır, o da yoksa güvenli varsayılan.
         assertEquals(300, WidgetSizePolicy.widthFrom(0, 300))
         assertEquals(320, WidgetSizePolicy.heightFrom(0, 320))
-        assertEquals(WidgetSizePolicy.DEFAULT_WIDTH_DP, WidgetSizePolicy.widthFrom(0, 0))
-        assertEquals(WidgetSizePolicy.DEFAULT_HEIGHT_DP, WidgetSizePolicy.heightFrom(0, 0))
-    }
-
-    @Test
-    fun resizeFloorIsSmallerThanDefaultSize() {
-        // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).
-        // Varsayılan boyut: 180 × 210dp (medicine_widget_info.xml).
-        assertEquals(150, WidgetSizePolicy.MIN_RESIZE_WIDTH_DP)
-        assertEquals(150, WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP)
-        assertTrue(WidgetSizePolicy.MIN_RESIZE_WIDTH_DP < WidgetSizePolicy.DEFAULT_WIDTH_DP)
-        assertTrue(WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP < WidgetSizePolicy.DEFAULT_HEIGHT_DP)
     }
 }

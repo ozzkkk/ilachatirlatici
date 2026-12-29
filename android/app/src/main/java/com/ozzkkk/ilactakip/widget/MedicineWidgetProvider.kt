@@ -26,8 +26,9 @@ import java.util.TimeZone
  * boyutlanmıyordu. İki neden vardı: provider XML'inde minResizeWidth/minResizeHeight yoktu
  * (Android bu durumda minWidth/minHeight'ı mutlak alt sınır sayar) ve bu sınıf boyut değişiminde
  * yalnızca veriyi yeniden yazıyordu. Artık [onAppWidgetOptionsChanged] gerçekten uyarlar:
- * genişlik yetersizse üç kart tek satıra sığmadığı için iki sütunlu ızgaraya geçilir, yükseklik
- * bandına göre yazı boyutları ve kenar boşluğu değişir, kısa boyutta ilaç adı/başlık gizlenir.
+ * yükseklik bandına göre yazı boyutları ve kenar boşluğu değişir, kısa boyutta ilaç adı gizlenir.
+ * Alındı / Bekliyor / Alınmadı kartları her boyutta tek satırda kalır; bunun okunabilirliği
+ * yatay alt sınırla (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP) garanti edilir.
  */
 class MedicineWidgetProvider : AppWidgetProvider() {
 
@@ -48,7 +49,7 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        // Boyut değişti: sütun sayısı, yazı boyutları ve kenar boşluğu yeni alana göre uygulanır.
+        // Boyut değişti: yazı boyutları ve kenar boşluğu yeni alana göre uygulanır.
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -81,11 +82,10 @@ class MedicineWidgetProvider : AppWidgetProvider() {
             )
             views.setViewVisibility(R.id.widgetNextCard, View.GONE)
             views.setViewVisibility(R.id.widgetCards, View.GONE)
-            views.setViewVisibility(R.id.widgetCardsGrid, View.GONE)
         } else {
             views.setViewVisibility(R.id.widgetSubtitle, View.GONE)
             views.setViewVisibility(R.id.widgetNextCard, View.VISIBLE)
-            showArrangement(views, plan.arrangement)
+            views.setViewVisibility(R.id.widgetCards, View.VISIBLE)
 
             val privacy = WidgetDataStore.isPrivate(snapshot)
             val taken = WidgetDataStore.taken(block)
@@ -131,10 +131,9 @@ class MedicineWidgetProvider : AppWidgetProvider() {
                 )
             }
 
-            // Sayılar her iki kart grubunda da güncellenir; yalnızca seçilen grup görünür.
-            setCount(views, R.id.widgetTakenCount, R.id.widgetGridTakenCount, taken)
-            setCount(views, R.id.widgetWaitingCount, R.id.widgetGridWaitingCount, waiting)
-            setCount(views, R.id.widgetMissedCount, R.id.widgetGridMissedCount, missed)
+            views.setTextViewText(R.id.widgetTakenCount, taken.toString())
+            views.setTextViewText(R.id.widgetWaitingCount, waiting.toString())
+            views.setTextViewText(R.id.widgetMissedCount, missed.toString())
         }
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
@@ -168,7 +167,7 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         return WidgetSizePolicy.plan(width, height)
     }
 
-    /** Boyuta göre yazı boyutları, kenar boşluğu, başlık görünürlüğü ve kart yerleşimi. */
+    /** Boyuta göre yazı boyutları, kenar boşluğu ve başlık/ilaç adı görünürlüğü. */
     private fun applyPlan(
         context: Context,
         views: RemoteViews,
@@ -195,20 +194,6 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         for (id in CARD_LABEL_IDS) {
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, plan.labelSp)
         }
-        showArrangement(views, plan.arrangement)
-    }
-
-    /** Üç kart tek satırda mı (geniş) yoksa iki sütunlu ızgarada mı (dar) gösterilsin. */
-    private fun showArrangement(views: RemoteViews, arrangement: WidgetSizePolicy.Arrangement) {
-        val row = arrangement == WidgetSizePolicy.Arrangement.ROW3
-        views.setViewVisibility(R.id.widgetCards, if (row) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widgetCardsGrid, if (row) View.GONE else View.VISIBLE)
-    }
-
-    /** Aynı sayıyı tek satır ve ızgara grubuna birlikte yazar. */
-    private fun setCount(views: RemoteViews, rowId: Int, gridId: Int, value: Int) {
-        views.setTextViewText(rowId, value.toString())
-        views.setTextViewText(gridId, value.toString())
     }
 
     /**
@@ -246,24 +231,18 @@ class MedicineWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val REFRESH_REQUEST_CODE = 4117
 
-        /** Tek satır ve iki sütunlu ızgara gruplarındaki sayı metinleri. */
+        /** Kart sayıları (Alındı / Bekliyor / Alınmadı). */
         private val CARD_COUNT_IDS = intArrayOf(
             R.id.widgetTakenCount,
             R.id.widgetWaitingCount,
-            R.id.widgetMissedCount,
-            R.id.widgetGridTakenCount,
-            R.id.widgetGridWaitingCount,
-            R.id.widgetGridMissedCount
+            R.id.widgetMissedCount
         )
 
-        /** Kart etiketleri (ALINDI / BEKLİYOR / ALINMADI), her iki grupta. */
+        /** Kart etiketleri (ALINDI / BEKLİYOR / ALINMADI). */
         private val CARD_LABEL_IDS = intArrayOf(
             R.id.widgetTakenLabel,
             R.id.widgetWaitingLabel,
-            R.id.widgetMissedLabel,
-            R.id.widgetGridTakenLabel,
-            R.id.widgetGridWaitingLabel,
-            R.id.widgetGridMissedLabel
+            R.id.widgetMissedLabel
         )
     }
 }
