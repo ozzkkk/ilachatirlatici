@@ -366,8 +366,11 @@ function syncWidgetData() {
         : "";
       return { id: String(m.id || ""), name: String(m.name || "").trim(), stockLabel };
     });
+    const todayStart = startOfDay(new Date());
+    const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
     const todayItems = reminders
       .filter(r => r && r.enabled && r.kind === "medicine" && r.medicineId)
+      .filter(r => occurrencesBetween(r, todayStart, todayEnd).length > 0)
       .map(r => {
         const med = active.find(m => m.id === r.medicineId);
         if (!med) return null;
@@ -376,9 +379,12 @@ function syncWidgetData() {
           ? (Number.isInteger(stockNum) ? String(stockNum) : String(stockNum).replace(".", ",")) +
             " " + (DOSE_UNITS.includes(med.doseUnit) ? med.doseUnit : DEFAULT_DOSE_UNIT)
           : "";
+        const timeLabelText = r.repeat === "hourly"
+          ? "Saatlik :" + String((r.time || "09:00").split(":")[1] || "00").padStart(2, "0")
+          : String(r.time || "");
         return {
           id: String(r.id || ""),
-          name: String(med.name || "").trim() + (r.time ? " · " + r.time : ""),
+          name: String(med.name || "").trim() + (timeLabelText ? " · " + timeLabelText : ""),
           time: String(r.time || ""),
           stockLabel
         };
@@ -4949,7 +4955,7 @@ window.addEventListener("storage", event => {
   if (!Array.isArray(stored)) return;
   medicines = stored.filter(m => m && typeof m === "object").map(normalizeMedicine);
   selectedIds.clear();
-  render(); checkMedicineAlerts();
+  render(); checkMedicineAlerts(); syncWidgetData();
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
 applyTextScale();
