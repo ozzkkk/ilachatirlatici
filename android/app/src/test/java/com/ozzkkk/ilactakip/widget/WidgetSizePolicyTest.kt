@@ -119,7 +119,10 @@ class WidgetSizePolicyTest {
         assertFalse("kısa boyutta ilaç adı gizlenir", short.showName)
         assertTrue("kısa boyutta başlık kalır", short.showTitle)
         assertTrue("kısa bant saat metni küçülür", short.timeSp < normal.timeSp)
-        assertTrue("kısa bant kenar boşluğu daha dar", short.paddingDp < normal.paddingDp)
+        assertTrue(
+            "kısa bant dikey boşluğu daha dar",
+            short.rootVerticalPaddingDp < normal.rootVerticalPaddingDp
+        )
         assertEquals("kart etiketleri aynı kalır", normal.labelSp, short.labelSp)
         assertEquals("kart sayıları aynı kalır", normal.numberSp, short.numberSp)
     }
@@ -163,6 +166,65 @@ class WidgetSizePolicyTest {
                 )
             }
         }
+    }
+
+    // --- Üst/alt ölü boşluk (Issue #122) ---
+
+    @Test
+    fun verticalPaddingStaysSmallAtEveryHeight() {
+        // Üst/alt yeşil boşluk kökün dikey kenar boşluğundan gelir: her boyutta küçük ve
+        // yatay boşluktan büyük olmamalı (fazlası boşluk değil, kartlara gider).
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 5) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            assertTrue(
+                "yükseklik ${height}dp: dikey boşluk ${plan.rootVerticalPaddingDp}dp",
+                plan.rootVerticalPaddingDp <= WidgetSizePolicy.MAX_ROOT_VERTICAL_PADDING_DP
+            )
+            assertTrue(
+                "yükseklik ${height}dp: dikey boşluk yataydan büyük olmamalı",
+                plan.rootVerticalPaddingDp <= plan.horizontalPaddingDp
+            )
+        }
+    }
+
+    @Test
+    fun horizontalPaddingStaysConstantSoDesignDoesNotShift() {
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 5) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            assertEquals(WidgetSizePolicy.PADDING_DP, plan.horizontalPaddingDp)
+        }
+    }
+
+    @Test
+    fun nextDoseCardNeverGrowsIntoDeadSpace() {
+        // "Sıradaki İlaç" alanı gereksiz yüksekliğe çıkmamalı: dikey iç boşluk sınırlı.
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 5) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            assertTrue(
+                "yükseklik ${height}dp: sıradaki kart boşluğu ${plan.nextCardPaddingDp}dp",
+                plan.nextCardPaddingDp <= WidgetSizePolicy.MAX_NEXT_CARD_PADDING_DP
+            )
+        }
+    }
+
+    @Test
+    fun contentFitsAsSoonAsItsBandStarts() {
+        // Bant başladığı anda içerik sığmalı; aksi hâlde kırpılma olur.
+        assertTrue(
+            "kısa bant içeriği en küçük boyuta sığmalı",
+            WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.SHORT) <=
+                WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP
+        )
+        assertTrue(
+            "normal bant içeriği kendi eşiğine sığmalı",
+            WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.NORMAL) <=
+                WidgetSizePolicy.SHORT_MAX_HEIGHT_DP
+        )
+        assertTrue(
+            "uzun bant içeriği kendi eşiğine sığmalı",
+            WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.TALL) <=
+                WidgetSizePolicy.TALL_MIN_HEIGHT_DP
+        )
     }
 
     @Test

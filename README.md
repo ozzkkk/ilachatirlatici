@@ -210,7 +210,7 @@ Otomatik testler (jsdom) gerçek Android cihaz davranışını kapsamaz. Her tes
 10. **Tam ekran/pencere izni kapalıyken** davranış (yalnız ses + bildirim; kart kırmızı uyarır).
 11. **Pil tasarrufu açıkken** davranış (alarm gecikebilir; kart "Pil kısıtlaması yok" satırını gösterir).
 12. **Saat dilimi değişikliğinden** sonra (mesaj çıkar, alarmlar yeni saate göre yeniden planlanır; test: bölgeyi değiştirip uygulamayı açın).
-13. **Widget yeniden boyutlandırma** (Samsung One UI dahil): ana ekranda widget'ı köşe tutamaçlarından hem **daraltın** hem **genişletin** — Alındı / Bekliyor / Alınmadı kartları **her boyutta tek satırda** kalır, etiket ve sayılar kesilmez (yatay alt sınır 186dp); "Sıradaki İlaç" alanı gereksiz yeşil boşluk bırakmaz (test: `test/widget-resize.test.cjs`, `WidgetSizePolicyTest.kt`).
+13. **Widget yeniden boyutlandırma** (Samsung One UI dahil): ana ekranda widget'ı köşe tutamaçlarından hem **daraltın** hem **genişletin** — Alındı / Bekliyor / Alınmadı kartları **her boyutta tek satırda** kalır, etiket ve sayılar kesilmez (yatay alt sınır 186dp); üstte/altta ölü yeşil boşluk kalmaz (artan dikey alanı kartlar emer, kök dikey boşluğu ≤ 6dp) ve "Sıradaki İlaç" alanı gereksiz yükselmez (test: `test/widget-resize.test.cjs`, `test/widget-spacing.test.cjs`, `WidgetSizePolicyTest.kt`).
 
 Sorun görürseniz Ayarlar → "Uygulama kapalıyken çalması için" kartındaki satırları (planlanan alarm sayısı, sıradaki alarm, son senkronizasyon, son senkron hatası) raporla birlikte iletin.
 

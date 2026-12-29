@@ -99,8 +99,10 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     provider.includes("widgetCardsGrid")
   ], [false, false]);
   check("her boyutta tek satır: sağlayıcı kart satırının görünürlüğünü boyuta göre değiştirmez", /arrangement|GRID2|ROW3/.test(policy + provider), false);
+  // Kart satırı artan dikey alanı emer (Issue #122): satır + 3 kart ağırlıklı.
   const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
-  check("üç kart eşit genişlikte (kart satırında 3 × layout_weight=1)", countOf(cardsBlock, 'android:layout_weight="1"'), 3);
+  check("kart satırı ve üç kart ağırlıklı (3 kart eşit genişlik)", countOf(cardsBlock, 'android:layout_weight="1"'), 4);
+  check("kart satırı kendisi de ağırlıklı (fazla yüksekliği boşluk yerine kartlar alır)", attrsById("widgetCards").layout_weight, "1");
   check("her kartın yatay iç boşluğu 2dp", [
     countOf(layout, 'android:paddingStart="2dp"'),
     countOf(layout, 'android:paddingEnd="2dp"')
@@ -133,10 +135,11 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     takenCount: attrsById("widgetTakenCount").textSize,
     takenLabel: attrsById("widgetTakenLabel").textSize
   }, { title: "13sp", label: "10sp", time: "24sp", takenCount: "22sp", takenLabel: "10sp" });
-  check("kenar boşluğu 8dp ve dikey ortalama korunur", [
-    attrsById("widgetRoot").padding,
-    attrsById("widgetRoot").gravity
-  ], ["8dp", "center_vertical"]);
+  check("yatay kenar boşluğu 8dp korunur (dikey boşluk #122'de küçültüldü)", [
+    attrsById("widgetRoot").paddingStart,
+    attrsById("widgetRoot").paddingEnd
+  ], ["8dp", "8dp"]);
+  check("kök düzeni artık dikeyde ortalamaz (#122 ölü boşluk)", attrsById("widgetRoot").gravity === undefined, true);
   check("kontrast renkleri korunur", {
     nextLabel: attrsById("widgetNextLabel").textColor,
     taken: attrsById("widgetTakenCount").textColor,

@@ -16,6 +16,14 @@ package com.ozzkkk.ilactakip.widget
  * 2. `onAppWidgetOptionsChanged()` yalnızca widget'ı yeniden çiziyor, boyuta göre hiçbir şeyi
  *    değiştirmiyordu; içerik sabit boyutluydu ve daralan alana sığmıyordu.
  *
+ * Boşluk dengesi (Issue #122): widget'ın üstünde/altında ölü yeşil alan kalıyordu; nedeni kök
+ * düzenin `gravity="center_vertical"` ile içeriği dikeyde ortalamasıydı — launcher içerikten
+ * yüksek bir alan verdiğinde artan yükseklik iki yana eşit "boşluk" olarak dağıtılıyordu. Düzen
+ * artık ortalamaz: **artan dikey alanı kartlar emer** (kart satırı `layout_weight=1`, kartlar
+ * `match_parent`), böylece boşluk yerine kart tasarımı büyür ve içerik hiçbir boyutta kırpılmaz
+ * (ağırlık yalnızca FAZLA alanı böler; yer daraldığında kartlar içerik yüksekliğinde kalır).
+ * Kök ve "Sıradaki İlaç" kartı dikey boşlukları bu yüzden küçük ve sınırlıdır.
+ *
  * Tasarım kararı: **Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır.** Bu yüzden
  * yatay alt sınır, üç kartın etiketleri ve sayıları kesilmeden sığdığı gerçek genişlikten
  * hesaplanır ([MIN_RESIZE_WIDTH_DP]) ve widget bu genişliğin altına indirilemez — sütun sayısı
@@ -29,8 +37,17 @@ object WidgetSizePolicy {
     /** Kartlar arası boşluk (düzendeki 4dp kenar boşluklarıyla aynı). */
     const val CARD_GAP_DP = 4
 
-    /** Widget kenar boşluğu (düzendeki 8dp padding ile aynı). */
+    /** Widget yatay kenar boşluğu (düzendeki 8dp paddingStart/End ile aynı). */
     const val PADDING_DP = 8
+
+    /** Yatay kenar boşluğu: tasarım gereği her boyutta korunur. */
+    const val HORIZONTAL_PADDING_DP = PADDING_DP
+
+    /** Kökün dikey kenar boşluğu üst sınırı: fazlası boşluk değil, kartlara gider. */
+    const val MAX_ROOT_VERTICAL_PADDING_DP = 8
+
+    /** "Sıradaki İlaç" kartının dikey iç boşluğu üst sınırı: alan gereksiz yükselmez. */
+    const val MAX_NEXT_CARD_PADDING_DP = 5
 
     /** Kartın kendi yatay iç boşluğu (düzendeki 2dp paddingStart/End ile aynı). */
     const val CARD_INNER_PADDING_DP = 2
@@ -72,7 +89,9 @@ object WidgetSizePolicy {
     /** Belirli bir boyut için uygulanacak somut görünüm değerleri. */
     data class Plan(
         val band: HeightBand,
-        val paddingDp: Int,
+        val horizontalPaddingDp: Int,
+        val rootVerticalPaddingDp: Int,
+        val nextCardPaddingDp: Int,
         val titleSp: Float,
         val labelSp: Float,
         val numberSp: Float,
@@ -120,7 +139,9 @@ object WidgetSizePolicy {
         return when (bandFor(height)) {
             HeightBand.SHORT -> Plan(
                 band = HeightBand.SHORT,
-                paddingDp = 6,
+                horizontalPaddingDp = HORIZONTAL_PADDING_DP,
+                rootVerticalPaddingDp = 5,
+                nextCardPaddingDp = 4,
                 titleSp = 12f,
                 // Kart etiketleri ve sayıları #119'daki okunaklı değerlerinde kalır.
                 labelSp = 10f,
@@ -131,7 +152,9 @@ object WidgetSizePolicy {
             )
             HeightBand.NORMAL -> Plan(
                 band = HeightBand.NORMAL,
-                paddingDp = PADDING_DP,
+                horizontalPaddingDp = HORIZONTAL_PADDING_DP,
+                rootVerticalPaddingDp = 6,
+                nextCardPaddingDp = 4,
                 titleSp = 13f,
                 labelSp = 10f,
                 numberSp = 22f,
@@ -141,11 +164,13 @@ object WidgetSizePolicy {
             )
             HeightBand.TALL -> Plan(
                 band = HeightBand.TALL,
-                paddingDp = 10,
+                horizontalPaddingDp = HORIZONTAL_PADDING_DP,
+                rootVerticalPaddingDp = MAX_ROOT_VERTICAL_PADDING_DP,
+                nextCardPaddingDp = MAX_NEXT_CARD_PADDING_DP,
                 titleSp = 14f,
                 labelSp = 11f,
                 numberSp = 26f,
-                timeSp = 32f,
+                timeSp = 30f,
                 showTitle = true,
                 showName = true
             )
@@ -157,8 +182,8 @@ object WidgetSizePolicy {
      * `minResizeHeight` bu değerlerin en büyüğünden küçük olmamalı; test bunu doğrular.
      */
     fun requiredHeightDp(band: HeightBand): Int = when (band) {
-        HeightBand.SHORT -> 140
-        HeightBand.NORMAL -> 150
-        HeightBand.TALL -> 180
+        HeightBand.SHORT -> 130
+        HeightBand.NORMAL -> 140
+        HeightBand.TALL -> 165
     }
 }

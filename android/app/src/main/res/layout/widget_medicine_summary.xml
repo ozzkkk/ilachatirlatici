@@ -11,15 +11,24 @@
     korunur; widget o genişliğin altına indirilemez.
   - "Sıradaki İlaç" kartı sabit (wrap_content) ve kompakt yüksekliktedir: saat ile ilaç adı aynı
     satırda durur. Böylece kart, widget yükseldikçe şişip yeşil alanı doldurmaz.
+
+  Issue #122 (üst/alt boşluk): kök düzen artık `gravity="center_vertical"` ile İÇERİĞİ ORTALAMAZ —
+  ortalama, launcher içerikten yüksek bir alan verdiğinde artan yüksekliği iki yana ölü yeşil
+  boşluk olarak dağıtıyordu. Yerine kart satırı `layout_weight="1"` aldı ve kartlar
+  `match_parent`: artan dikey alan boşluk değil kart tasarımı olarak kullanılır. Ağırlıklar yalnız
+  FAZLA alanı böler; yer daraldığında kartlar içerik yüksekliğinde kalır, yani kırpılma olmaz.
+  Kök dikey boşluk 6dp (yatay 8dp korunur), "Sıradaki İlaç" kartının dikey iç boşluğu 4dp.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#176b52"
-    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:paddingStart="8dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
 
     <TextView
         android:id="@+id/widgetTitle"
@@ -45,14 +54,14 @@
         android:id="@+id/widgetNextCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:background="@drawable/widget_next_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
-        android:paddingTop="6dp"
+        android:paddingTop="4dp"
         android:paddingEnd="8dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="4dp">
 
         <ImageView
             android:id="@+id/widgetClock"
@@ -113,12 +122,14 @@
         android:id="@+id/widgetCards"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
         android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
             android:background="@drawable/widget_card_taken"
             android:gravity="center"
@@ -151,7 +162,7 @@
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_card_wait"
@@ -185,7 +196,7 @@
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_card_miss"

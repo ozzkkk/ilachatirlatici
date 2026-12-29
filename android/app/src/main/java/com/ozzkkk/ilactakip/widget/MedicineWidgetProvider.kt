@@ -167,15 +167,22 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         return WidgetSizePolicy.plan(width, height)
     }
 
-    /** Boyuta göre yazı boyutları, kenar boşluğu ve başlık/ilaç adı görünürlüğü. */
+    /**
+     * Boyuta göre yazı boyutları, kenar boşlukları ve başlık/ilaç adı görünürlüğü.
+     * Dikey boşluklar küçük ve sınırlıdır: artan yükseklik boşluk yerine kartlara gider
+     * (düzende kart satırı `layout_weight=1`), böylece üstte/altta ölü yeşil alan kalmaz.
+     */
     private fun applyPlan(
         context: Context,
         views: RemoteViews,
         plan: WidgetSizePolicy.Plan
     ) {
         val density = context.resources.displayMetrics.density
-        val padding = (plan.paddingDp * density + 0.5f).toInt()
-        views.setViewPadding(R.id.widgetRoot, padding, padding, padding, padding)
+        val padH = (plan.horizontalPaddingDp * density + 0.5f).toInt()
+        val padV = (plan.rootVerticalPaddingDp * density + 0.5f).toInt()
+        views.setViewPadding(R.id.widgetRoot, padH, padV, padH, padV)
+        val nextPadV = (plan.nextCardPaddingDp * density + 0.5f).toInt()
+        views.setViewPadding(R.id.widgetNextCard, padH, nextPadV, padH, nextPadV)
         views.setViewVisibility(
             R.id.widgetTitle,
             if (plan.showTitle) View.VISIBLE else View.GONE
