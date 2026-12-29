@@ -510,7 +510,7 @@ const SETTINGS_STORE = "ilac-takip-settings-v1";
   check("geri düğmeleri ‹ taşır", pageIds.map(id => p$(id).querySelector(".page-back").textContent),
     ["‹", "‹", "‹", "‹", "‹", "‹"]);
   check("tur 25 davranışı korunur (modal değil)",
-    [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"\]/.test(appJs),
+    [/openPageDialog\(/.test(appJs), /PAGE_DIALOG_IDS = \["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog", "widgetDiagDialog"\]/.test(appJs),
      /dialog\.show\(\);/.test(appJs)], [true, true, true]);
   check("üst çubuk sabit ve ad ortalı", [/\.topbar\{[^}]*position:fixed;top:0;left:0;right:0/.test(css),
     /body\{padding-top:var\(--topbar-h\)\}/.test(css) || /body\{[^}]*padding-top:var\(--topbar-h\)/.test(css),

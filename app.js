@@ -255,7 +255,7 @@ function notificationTargets(m) {
 }
 // Tek sürüm kaynağı: version.json (node tools/set-version.mjs <sürüm> ile güncellenir).
 // Bu değer hem service worker kayıt adresini hem de güncelleme bildirimini besler.
-const APP_BUILD = "2026.12.25.63";
+const APP_BUILD = "2026.12.25.64";
 const APP_BUILD_KEY = "ilac-takip-app-build-v1";
 const DAY_MS = 86400000;
 let notificationRegistration = null;
@@ -4547,7 +4547,7 @@ function focusableWithin(root) {
 // pencere değil; arşiv görünümüyle aynı mantıkta tam sayfa açılır. Üst çubuk
 // (☰ · 🏠 · ad) görünür ve kullanılabilir kalır: bu yüzden native <dialog>
 // modal olarak değil, show() ile (modal olmayan) açılır.
-const PAGE_DIALOG_IDS = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog"];
+const PAGE_DIALOG_IDS = ["settingsDialog", "reminderDialog", "contactDialog", "historyDialog", "snapshotDialog", "medicineDetailDialog", "widgetDiagDialog"];
 function pageDialogs() {
   return PAGE_DIALOG_IDS.map(id => $(id)).filter(dialog => Boolean(dialog));
 }
@@ -5008,4 +5008,248 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTopba
 window.setInterval(checkMedicineAlerts,60000);
 window.setInterval(()=>{consumeNativeAlarmActions().then(checkReminders);},REMINDER_CHECK_INTERVAL);
 window.setTimeout(checkReminders,1500);
+/* ---- Tur 53 (#121): Widget teşhis raporu (yalnız debug APK) ---------------
+   Teşhis dosyaları Android/data/com.ozzkkk.ilactakip/files/widget-diagnostics/
+   altında durur. Android 11+ bu klasörü dosya yöneticilerine kapattığı için
+   kullanıcı rapora erişemiyordu (adb yoksa hiçbir yol yok). Bu bölüm aynı
+   dosyaları uygulama içinde gösterir ve metin olarak paylaştırır.
+   DOKUNMADIKLARI: widget davranışı, boyut politikası (WidgetSizePolicy),
+   ilaç verileri, doz kayıtları. Yalnız üç teşhis dosyası okunur. */
+const DIAG_DEFAULT_NAME = "report.md";
+const DIAG_NAMES = ["report.md", "entries.jsonl", "dumpsys.txt"];
+const DIAG_PREVIEW_LINES = 300;
+const DIAG_EMPTY_MESSAGE = "Teşhis raporu henüz oluşmadı. Widget'ı ana ekrana ekleyip bir kez yeniden boyutlandır, sonra “Yenile”ye dokun.";
+const DIAG_DUMPSYS_EMPTY = "dumpsys.txt yok. Uygulama dumpsys komutunu kendisi çalıştıramaz (sistem izni gerekir); dosyayı bilgisayarda üretip “dumpsys.txt içe aktar” ile seç.";
+const DIAG_DUMPSYS_COMMAND = "adb shell dumpsys appwidget | grep -B2 -A 25 com.ozzkkk.ilactakip > dumpsys.txt";
+let diagFiles = [];
+let diagActiveName = DIAG_DEFAULT_NAME;
+const diagTextCache = new Map();
+
+// Köprü: android/.../widget/WidgetDiagnosticsPlugin.kt (yalnız debug derlemede yanıt verir).
+function widgetDiagBridge() {
+  const capacitor = window.Capacitor;
+  if (!capacitor || !capacitor.Plugins) return null;
+  if (typeof capacitor.isNativePlatform === "function" && !capacitor.isNativePlatform()) return null;
+  const bridge = capacitor.Plugins.WidgetDiagnostics;
+  return bridge && typeof bridge.status === "function" ? bridge : null;
+}
+function diagNote(text) {
+  const el = $("widgetDiagStatus");
+  if (el) el.textContent = text || "";
+}
+function diagSetEmpty(text) {
+  const el = $("widgetDiagEmpty");
+  if (!el) return;
+  el.textContent = text || "";
+  el.hidden = !text;
+}
+function diagSetPreview(text) {
+  const el = $("widgetDiagPreview");
+  if (el) el.textContent = text || "";
+}
+function diagSetMeta(text) {
+  const el = $("widgetDiagMeta");
+  if (el) el.textContent = text || "";
+}
+function diagBytes(bytes) {
+  const size = Number(bytes) || 0;
+  if (size >= 1048576) return (Math.round(size / 104857.6) / 10) + " MB";
+  if (size >= 1024) return (Math.round(size / 102.4) / 10) + " KB";
+  return size + " B";
+}
+function diagTime(ms) {
+  const value = Number(ms) || 0;
+  if (!value) return "—";
+  try { return new Date(value).toLocaleString("tr-TR"); } catch { return "—"; }
+}
+function diagInfo(name) {
+  return diagFiles.find(file => file && file.name === name) || null;
+}
+function diagSetTabs() {
+  const map = [["diagTabReport", "report.md"], ["diagTabEntries", "entries.jsonl"], ["diagTabDumpsys", "dumpsys.txt"]];
+  for (const [id, name] of map) {
+    const button = $(id);
+    if (button) button.setAttribute("aria-selected", name === diagActiveName ? "true" : "false");
+  }
+}
+function diagPreviewText(text) {
+  const lines = String(text || "").split("\n");
+  if (lines.length <= DIAG_PREVIEW_LINES) return lines.join("\n");
+  return lines.slice(0, DIAG_PREVIEW_LINES).join("\n") +
+    "\n… (toplam " + lines.length + " satır; ilk " + DIAG_PREVIEW_LINES + " satır gösteriliyor — paylaşırken tamamı gider)";
+}
+// Ayarlar ekranındaki bölüm yalnız debug derlemede görünür.
+async function refreshWidgetDiagEntry() {
+  const section = $("widgetDiagSection");
+  const state = $("widgetDiagState");
+  if (!section) return;
+  const bridge = widgetDiagBridge();
+  if (!bridge) { section.hidden = true; return; }
+  try {
+    const status = await bridge.status();
+    const enabled = Boolean(status && status.enabled);
+    section.hidden = !enabled;
+    if (!enabled) return;
+    if (state) {
+      const any = ((status && status.files) || []).some(file => file && file.exists);
+      state.textContent = any ? "Rapor hazır." : "Rapor henüz oluşmadı — widget'ı bir kez yeniden boyutlandırıp Yenile'ye dokun.";
+    }
+  } catch (error) {
+    section.hidden = true;
+    if (state) state.textContent = "";
+  }
+}
+async function loadWidgetDiag() {
+  diagTextCache.clear();
+  diagFiles = [];
+  const bridge = widgetDiagBridge();
+  if (!bridge) {
+    diagSetEmpty("Bu bölüm yalnız Android uygulamasında (test derlemesi) çalışır.");
+    diagSetPreview("");
+    diagSetMeta("");
+    diagNote("");
+    return;
+  }
+  try {
+    const status = await bridge.status();
+    diagFiles = (status && status.files) || [];
+  } catch (error) {
+    diagSetEmpty("Teşhis bilgisi okunamadı: " + (error && error.message ? error.message : "bilinmeyen hata"));
+    return;
+  }
+  const any = diagFiles.some(file => file && file.exists);
+  const summary = $("widgetDiagSummary");
+  if (summary) {
+    summary.textContent = any
+      ? "Dosyalar cihazda. Sayılar gerçek ölçümlerdir; “satır tahmini” sütunu hücre varsayımına dayanır."
+      : DIAG_EMPTY_MESSAGE;
+  }
+  await showDiagFile(diagActiveName);
+}
+async function showDiagFile(name) {
+  diagActiveName = DIAG_NAMES.includes(name) ? name : DIAG_DEFAULT_NAME;
+  diagSetTabs();
+  const info = diagInfo(diagActiveName);
+  if (!info || !info.exists) {
+    diagSetPreview("");
+    diagSetMeta("");
+    diagSetEmpty(diagActiveName === "dumpsys.txt" ? DIAG_DUMPSYS_EMPTY : DIAG_EMPTY_MESSAGE);
+    return;
+  }
+  diagSetEmpty("");
+  const bridge = widgetDiagBridge();
+  if (!bridge) return;
+  let payload = diagTextCache.get(diagActiveName);
+  if (!payload) {
+    diagSetPreview("Yükleniyor…");
+    try {
+      payload = await bridge.read({name: diagActiveName});
+      diagTextCache.set(diagActiveName, payload);
+    } catch (error) {
+      diagSetPreview("");
+      diagSetMeta("Dosya okunamadı: " + (error && error.message ? error.message : "bilinmeyen hata"));
+      return;
+    }
+  }
+  const text = String((payload && payload.text) || "");
+  const lines = text ? text.split("\n").length : 0;
+  diagSetMeta(diagActiveName + " · " + diagBytes(info.size) + " · " + diagTime(info.modified) + " · " + lines + " satır");
+  diagSetPreview(diagPreviewText(text));
+}
+async function shareWidgetDiag(names) {
+  const bridge = widgetDiagBridge();
+  if (!bridge || typeof bridge.shareText !== "function") {
+    diagNote("Paylaşım yalnız Android uygulamasında çalışır.");
+    return;
+  }
+  for (const name of names) {
+    const info = diagInfo(name);
+    if (!info || !info.exists || diagTextCache.has(name)) continue;
+    try { diagTextCache.set(name, await bridge.read({name})); } catch (error) { /* okunamayan dosya atlanır */ }
+  }
+  const sections = [];
+  for (const name of names) {
+    const payload = diagTextCache.get(name);
+    const body = payload && payload.text ? String(payload.text) : "";
+    if (body) sections.push("--- " + name + " ---\n" + body);
+  }
+  if (!sections.length) {
+    diagNote("Paylaşılacak dosya yok — rapor henüz oluşmadı.");
+    return;
+  }
+  const header = "İlaç Takip — widget teşhis raporu\nPaylaşım: " + new Date().toLocaleString("tr-TR") +
+    "\nBu metin ilaç adı, doz veya kişisel veri içermez.";
+  try {
+    const result = await bridge.shareText({
+      text: header + "\n\n" + sections.join("\n\n"),
+      subject: "İlaç Takip — widget teşhis raporu"
+    });
+    diagNote(result && result.shared
+      ? "Paylaşım menüsü açıldı." + (result.truncated ? " (Metin kısaltıldı.)" : "")
+      : "Paylaşım açılamadı.");
+  } catch (error) {
+    diagNote("Paylaşım açılamadı: " + (error && error.message ? error.message : "bilinmeyen hata"));
+  }
+}
+// Dosya metni: yeni WebView'da `file.text()`, eskilerde FileReader (Android 5+ uyumu).
+function readDiagFileText(file) {
+  if (file && typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Dosya okunamadı."));
+    reader.readAsText(file);
+  });
+}
+async function importDumpsysFile(file) {
+  if (!file) return;
+  const bridge = widgetDiagBridge();
+  if (!bridge || typeof bridge.importDumpsys !== "function") {
+    diagNote("İçe aktarma yalnız Android uygulamasında çalışır.");
+    return;
+  }
+  diagNote("dumpsys.txt okunuyor…");
+  try {
+    const text = await readDiagFileText(file);
+    const result = await bridge.importDumpsys({text});
+    diagActiveName = "dumpsys.txt";
+    await loadWidgetDiag();
+    diagNote("dumpsys.txt içe aktarıldı: " + (result ? result.keptLines : 0) + " satır" +
+      (result && result.filtered ? " (yalnız bu paketin blokları alındı)" : "") + ".");
+  } catch (error) {
+    diagNote("İçe aktarılamadı: " + (error && error.message ? error.message : "bilinmeyen hata"));
+  }
+}
+async function copyDiagCommand() {
+  try {
+    await navigator.clipboard.writeText(DIAG_DUMPSYS_COMMAND);
+    diagNote("Komut kopyalandı.");
+  } catch (error) {
+    diagNote("Komut: " + DIAG_DUMPSYS_COMMAND);
+  }
+}
+$("openSettings")?.addEventListener("click", () => { refreshWidgetDiagEntry(); });
+$("openWidgetDiag")?.addEventListener("click", () => {
+  diagNote("");
+  loadWidgetDiag();
+  openPageDialog($("widgetDiagDialog"));
+});
+$("closeWidgetDiag")?.addEventListener("click", () => {
+  $("widgetDiagDialog")?.close();
+  if ($("settingsDialog")) openPageDialog($("settingsDialog"));
+  refreshWidgetDiagEntry();
+});
+$("diagTabReport")?.addEventListener("click", () => { showDiagFile("report.md"); });
+$("diagTabEntries")?.addEventListener("click", () => { showDiagFile("entries.jsonl"); });
+$("diagTabDumpsys")?.addEventListener("click", () => { showDiagFile("dumpsys.txt"); });
+$("diagRefresh")?.addEventListener("click", () => { diagNote(""); loadWidgetDiag(); });
+$("diagShare")?.addEventListener("click", () => { shareWidgetDiag([diagActiveName]); });
+$("diagShareAll")?.addEventListener("click", () => { shareWidgetDiag(DIAG_NAMES); });
+$("diagCopyCommand")?.addEventListener("click", () => { copyDiagCommand(); });
+$("diagDumpsysFile")?.addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  importDumpsysFile(file);
+});
+
 })();

@@ -53,7 +53,8 @@ internal object WidgetDiagnostics {
     /** Logcat etiketi: `adb logcat -s WidgetDiag`. */
     const val TAG = "WidgetDiag"
 
-    private const val DIR_NAME = "widget-diagnostics"
+    /** Teşhis klasörü adı — köprü ([WidgetDiagnosticsPlugin]) de aynı klasörü kullanır. */
+    const val DIR_NAME = "widget-diagnostics"
     private const val ENTRIES_FILE = "entries.jsonl"
     private const val REPORT_FILE = "report.md"
 

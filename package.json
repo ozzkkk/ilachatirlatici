@@ -1,6 +1,6 @@
 {
   "name": "ilac-takip",
-  "version": "2026.12.25.63",
+  "version": "2026.12.25.64",
   "private": true,
   "description": "İlaç Takip PWA + Capacitor Android kabuğu",
   "scripts": {
@@ -11,7 +11,7 @@
     "android:build": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew assembleRelease bundleRelease",
     "icons": "python3 tools/make-icons.py",
-    "test": "node test/stock.test.cjs && node test/device.test.cjs && node test/native.test.cjs && node test/settings.test.cjs && node test/reminder.test.cjs && node test/alarm-native.test.cjs && node test/menu.test.cjs && node test/history.test.cjs && node test/theme.test.cjs && node test/structure.test.cjs && node test/store.test.cjs && node test/backup-file.test.cjs && node test/alarm-permission.test.cjs && node test/alarm-ring.test.cjs && node test/ui-fold.test.cjs && node test/today-stats.test.cjs && node test/snooze-take.test.cjs && node test/android-lockscreen-update.test.cjs && node test/medicine-menu.test.cjs && node test/alarm-reliability.test.cjs && node test/data-security.test.cjs && node test/filter-import.test.cjs && node test/notification-privacy.test.cjs && node test/structure-modules.test.cjs && node test/widget-sync.test.cjs && node test/widget-privacy.test.cjs && node test/widget-resize.test.cjs && node test/widget-spacing.test.cjs && node test/widget-size-source.test.cjs && node test/widget-diagnostics.test.cjs && node test/release-readiness.test.cjs"
+    "test": "node test/stock.test.cjs && node test/device.test.cjs && node test/native.test.cjs && node test/settings.test.cjs && node test/reminder.test.cjs && node test/alarm-native.test.cjs && node test/menu.test.cjs && node test/history.test.cjs && node test/theme.test.cjs && node test/structure.test.cjs && node test/store.test.cjs && node test/backup-file.test.cjs && node test/alarm-permission.test.cjs && node test/alarm-ring.test.cjs && node test/ui-fold.test.cjs && node test/today-stats.test.cjs && node test/snooze-take.test.cjs && node test/android-lockscreen-update.test.cjs && node test/medicine-menu.test.cjs && node test/alarm-reliability.test.cjs && node test/data-security.test.cjs && node test/filter-import.test.cjs && node test/notification-privacy.test.cjs && node test/structure-modules.test.cjs && node test/widget-sync.test.cjs && node test/widget-privacy.test.cjs && node test/widget-resize.test.cjs && node test/widget-spacing.test.cjs && node test/widget-size-source.test.cjs && node test/widget-diagnostics.test.cjs && node test/widget-diagnostics-ui.test.cjs && node test/widget-diagnostics-ui-behaviour.test.cjs && node test/release-readiness.test.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

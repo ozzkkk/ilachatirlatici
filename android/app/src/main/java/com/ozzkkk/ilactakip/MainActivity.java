@@ -12,6 +12,7 @@ import com.getcapacitor.BridgeActivity;
 
 import com.ozzkkk.ilactakip.alarm.AlarmPlugin;
 import com.ozzkkk.ilactakip.widget.WidgetBridgePlugin;
+import com.ozzkkk.ilactakip.widget.WidgetDiagnosticsPlugin;
 
 public class MainActivity extends BridgeActivity {
     // Durum çubuğu / navigasyon çubuğu yüksekliği (dp = CSS px) — web katmanına aktarılır.
@@ -28,6 +29,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SaveFilePlugin.class);
         // Ana ekran widget'ı için tek yönlü veri köprüsü.
         registerPlugin(WidgetBridgePlugin.class);
+        // Widget teşhis raporu (yalnız debug): Android/data gizli olduğu için raporu
+        // uygulama içinde gösterir ve metin olarak paylaştırır (Issue #121).
+        registerPlugin(WidgetDiagnosticsPlugin.class);
         super.onCreate(savedInstanceState);
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView != null) {

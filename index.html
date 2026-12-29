@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="İlaç listesi, reçete tarihleri ve stok bitiş takibi">
   <title>İlaç Takip</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.63">
+  <link rel="manifest" href="./manifest.webmanifest?v=2026.12.25.64">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <script>
@@ -22,15 +22,15 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=2026.12.25.63">
+  <link rel="stylesheet" href="./styles.css?v=2026.12.25.64">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="./common.js?v=2026.12.25.63" defer></script>
-  <script src="./settings.js?v=2026.12.25.63" defer></script>
-  <script src="./theme.js?v=2026.12.25.63" defer></script>
-  <script src="./lock.js?v=2026.12.25.63" defer></script>
-  <script src="./reminders.js?v=2026.12.25.63" defer></script>
-  <script src="./app.js?v=2026.12.25.63" defer></script>
+  <script src="./common.js?v=2026.12.25.64" defer></script>
+  <script src="./settings.js?v=2026.12.25.64" defer></script>
+  <script src="./theme.js?v=2026.12.25.64" defer></script>
+  <script src="./lock.js?v=2026.12.25.64" defer></script>
+  <script src="./reminders.js?v=2026.12.25.64" defer></script>
+  <script src="./app.js?v=2026.12.25.64" defer></script>
 </head>
 <body>
   <!-- Tur 28: ☰ ve 🏠 solda; logo + uygulama adı ortada (logo adın solunda, küçültüldü).
@@ -513,12 +513,50 @@
       </div>
       <p id="settingStockHint" class="hint">Doz saatinde: ilacın ilk hatırlatıcı saati kullanılır, hatırlatıcı yoksa yukarıdaki saat. Günlük doz günde bir kez, o saatte stoktan düşer.</p>
       <p id="settingsSummary" class="hint"></p>
+      <div id="widgetDiagSection" hidden>
+        <hr class="menu-separator" role="separator">
+        <p class="menu-section-title">Widget teşhis raporu</p>
+        <p class="hint">Yalnız test (debug) derlemesinde görünür. Widget'ın launcher'dan aldığı boyutları ve gerçekten ölçülen yerleşimi gösterir; ilaç adı, doz ve kişisel veri içermez.</p>
+        <div class="settings-grid">
+          <button id="openWidgetDiag" type="button" class="secondary">Widget teşhis raporunu aç</button>
+        </div>
+        <p id="widgetDiagState" class="hint"></p>
+      </div>
       <p class="hint">Tarayıcıda bildirim sesi/titreşimi işletim sistemi yönetir; APK'da bu ayarlar cihaz bildirimlerine uygulanır.</p>
     </div>
     <footer class="page-foot">
       <button id="testNotification" type="button" class="secondary">Test bildirimi</button>
       <button id="applySettings" type="button" class="primary">Kaydet</button>
     </footer>
+  </dialog>
+  <dialog id="widgetDiagDialog" class="page-dialog" aria-labelledby="widgetDiagTitle">
+    <header class="page-head">
+      <button id="closeWidgetDiag" type="button" class="page-back" aria-label="Geri — ayarlara dön" title="Geri">‹</button>
+      <h2 id="widgetDiagTitle">Widget teşhis raporu</h2>
+      <span class="page-ico" aria-hidden="true"><svg class="menu-ico-svg" focusable="false"><use href="#i-chart"/></svg></span>
+    </header>
+    <div class="page-body">
+      <p id="widgetDiagSummary" class="hint page-hint">Rapor cihazda otomatik oluşur: widget'ı ana ekrana ekledikten sonra bir kez yeniden boyutlandırmak yeni kayıt üretir. Bu ekran yalnız test (debug) derlemesinde çalışır.</p>
+      <div class="diag-tabs" role="tablist" aria-label="Teşhis dosyaları">
+        <button id="diagTabReport" type="button" class="diag-tab" role="tab" aria-selected="true" data-diag-name="report.md">report.md</button>
+        <button id="diagTabEntries" type="button" class="diag-tab" role="tab" aria-selected="false" data-diag-name="entries.jsonl">entries.jsonl</button>
+        <button id="diagTabDumpsys" type="button" class="diag-tab" role="tab" aria-selected="false" data-diag-name="dumpsys.txt">dumpsys.txt</button>
+      </div>
+      <p id="widgetDiagEmpty" class="hint" role="status" hidden></p>
+      <pre id="widgetDiagPreview" class="diag-pre" tabindex="0" aria-live="polite"></pre>
+      <p id="widgetDiagMeta" class="hint"></p>
+      <div class="diag-actions">
+        <button id="diagRefresh" type="button" class="secondary">Yenile</button>
+        <button id="diagShare" type="button" class="primary">Metin olarak paylaş</button>
+        <button id="diagShareAll" type="button" class="secondary">Üçünü birlikte paylaş</button>
+        <button id="diagCopyCommand" type="button" class="secondary">dumpsys komutunu kopyala</button>
+        <label class="secondary diag-import" for="diagDumpsysFile">dumpsys.txt içe aktar
+          <input id="diagDumpsysFile" type="file" accept=".txt,text/plain">
+        </label>
+      </div>
+      <p class="hint">Uygulama <code>dumpsys</code> komutunu kendisi çalıştıramaz (sistem izni gerekir). Bilgisayarda <code>adb shell dumpsys appwidget | grep -B2 -A 25 com.ozzkkk.ilactakip &gt; dumpsys.txt</code> çalıştırıp dosyayı yukarıdaki düğmeyle seç.</p>
+      <p id="widgetDiagStatus" class="hint" role="status"></p>
+    </div>
   </dialog>
   <dialog id="snapshotDialog" class="page-dialog" aria-labelledby="snapshotTitle">
     <header class="page-head">

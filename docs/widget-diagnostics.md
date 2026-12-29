@@ -19,6 +19,31 @@ gerçek cihazda hangi ölçümlerin yapılacağını ve sonuçların nasıl yoru
 Samsung cihazda ölçüm yaparken bu derlemeyi kullan; teşhis yalnızca bu tür (debuggable) APK'da
 çalışır. Play Store/sürüm derlemesinde hiçbir ölçüm kodu devreye girmez.
 
+## 0.1 Uygulama içinden erişim (Android/data gizli olduğu için)
+
+Android 11+ `Android/data/…` klasörünü dosya yöneticilerine kapatır; adb yoksa rapora erişim
+mümkün değildi. Bu yüzden **Widget teşhis raporu** bölümü uygulamaya eklendi:
+
+| Yol | Ne yapar |
+|---|---|
+| **Ayarlar → Widget teşhis raporu** | Bölüm yalnız hata ayıklanabilir (debug) APK'da görünür; sürüm APK'sında hiç çıkmaz |
+| Sekmeler: `report.md` · `entries.jsonl` · `dumpsys.txt` | Dosyayı uygulama içinde, monospace ön izlemede gösterir (ilk 300 satır; boyut, tarih ve satır sayısı başlıkta) |
+| **Metin olarak paylaş** | Android paylaşım menüsünü açar (WhatsApp, e-posta, ChatGPT…) — metin olarak; ilaç adı/dozu yok |
+| **Üçünü birlikte paylaş** | Üç dosyayı tek metinde birleştirir (≈60 000 karakter sınırı) |
+| **dumpsys.txt içe aktar** | Bilgisayarda üretilen dökümü telefondan seçip uygulamaya aktarır; yalnız bizim paketin blokları (±25 satır) saklanır, en fazla 200 KB |
+| **dumpsys komutunu kopyala** | `adb shell dumpsys appwidget | grep -B2 -A 25 com.ozzkkk.ilactakip > dumpsys.txt` |
+
+Önemli: uygulama `dumpsys` komutunu **kendisi çalıştıramaz** (sistem izni `android.permission.DUMP`
+gerekir). `dumpsys.txt` yalnızca kullanıcının sağladığı dosyadan gelir; program tarafından
+üretilmez.
+
+Rapor henüz oluşmadıysa bölüm bunu **açıkça** yazar ("Teşhis raporu henüz oluşmadı…") ve ne
+yapılacağını söyler: widget'ı ana ekrana ekle, bir kez yeniden boyutlandır, **Yenile**.
+
+Gizlilik: bu bölüm yalnız üç teşhis dosyasını okur (beyaz liste); ilaç listesi, doz kayıtları ve
+ayarlar **okunmaz**, paylaşılan metne eklenmez. `report.md`/`entries.jsonl` zaten yalnız
+boyut/ölçü/bant ve cihaz bilgisi içerir.
+
 ## 1. Teşhis derlemesi ne toplar, ne toplamaz
 
 | Toplanır | Kaynak |
@@ -44,7 +69,10 @@ derlemesinde hiçbir ek iş yapılmaz.
     report.md       # okunabilir tablo + cihaz bilgisi
 ```
 
-Hepsini tek komutla al:
+Telefonda dosya yöneticisi bu klasörü **göstermez** (Android 11+ kısıtı). Erişim yolları:
+
+1. **Uygulama içi:** Ayarlar → Widget teşhis raporu (görüntüle + metin olarak paylaş).
+2. **Bilgisayar:** aşağıdaki `adb pull`.
 
 ```bash
 adb pull /sdcard/Android/data/com.ozzkkk.ilactakip/files/widget-diagnostics/ ./olcum/
@@ -139,3 +167,7 @@ Karar kuralları:
   gizli veri toplamadığını, yalnız debug'da çalıştığını doğrular. **Cihaz davranışını kanıtlamaz.**
 - Hücre yükseklikleri hiçbir testte ölçüm olarak kullanılmaz; yalnız varsayım olarak ve öyle
   etiketlenerek raporlanır.
+- `test/widget-diagnostics-ui.test.cjs` (statik): erişim bölümünün varlığını, yalnız debug'da
+  göründüğünü, ilaç verisine dokunmadığını ve widget politikasının değişmediğini doğrular.
+- `WidgetDiagnosticsFilesTest` (JVM, 13 test): beyaz liste, ön izleme satır sınırı, `dumpsys`
+  filtresi, paylaşım metni sınırı. **Cihaz davranışını kanıtlamaz.**
