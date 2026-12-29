@@ -78,6 +78,14 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
   check("storage olayı WidgetBridge.sync tetikler", syncCalls.length > countBefore, true);
   check("storage olayı güncel stoku aktarır", syncCalls[syncCalls.length - 1].medicines[0].stockLabel, "26 kapsül");
 
+  // Widget yerleşimi: iki bölüm minimum boyutta sığmalı (3 satır yükseklik, yeniden boyutlandırılabilir)
+  const fs = require("fs");
+  const info = fs.readFileSync("android/app/src/main/res/xml/medicine_widget_info.xml", "utf8");
+  const layout = fs.readFileSync("android/app/src/main/res/layout/widget_medicine_summary.xml", "utf8");
+  check("widget minHeight 180dp ve targetCellHeight 3", /minHeight="180dp"/.test(info) && /targetCellHeight="3"/.test(info), true);
+  check("widget yeniden boyutlandırılabilir", /resizeMode="horizontal\|vertical"/.test(info), true);
+  check("her iki widget bölümü en fazla 3 satır", (layout.match(/android:maxLines="3"/g) || []).length, 2);
+
   const failed = results.filter(ok => !ok).length;
   if (failed) {
     console.log("\n" + failed + " kontrol başarısız");
