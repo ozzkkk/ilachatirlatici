@@ -34,8 +34,8 @@ object WidgetSizePolicy {
     /** Kartlar her zaman tek satırda: Alındı · Bekliyor · Alınmadı. */
     const val CARD_COLUMNS = 3
 
-    /** Kartlar arası boşluk (düzendeki 4dp kenar boşluklarıyla aynı). */
-    const val CARD_GAP_DP = 4
+    /** Kartlar arası boşluk (düzendeki 3dp layout_marginStart ile aynı). */
+    const val CARD_GAP_DP = 3
 
     /** Widget yatay kenar boşluğu (düzendeki 8dp paddingStart/End ile aynı). */
     const val PADDING_DP = 8
@@ -49,15 +49,15 @@ object WidgetSizePolicy {
     /** "Sıradaki İlaç" kartının dikey iç boşluğu üst sınırı: alan gereksiz yükselmez. */
     const val MAX_NEXT_CARD_PADDING_DP = 5
 
-    /** Kartın kendi yatay iç boşluğu (düzendeki 2dp paddingStart/End ile aynı). */
-    const val CARD_INNER_PADDING_DP = 2
+    /** Kartın kendi yatay iç boşluğu (düzendeki 1dp paddingStart/End ile aynı). */
+    const val CARD_INNER_PADDING_DP = 1
 
     /**
      * Bir kartın etiket + sayısının kesilmeden okunabildiği en küçük genişlik.
-     * En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; üstüne 2 × 2dp iç boşluk ve 2dp
-     * pay → 54dp. Bu değer küçültülemez, aksi hâlde 10sp etiket kırpılır.
+     * En uzun etiket "ALINMADI": 8 karakter × ~0.6 × 10sp ≈ 48dp; üstüne 2 × 1dp iç boşluk ve pay
+     * → 52dp. Bu değer küçültülemez, aksi hâlde 10sp etiket kırpılır.
      */
-    const val MIN_CARD_WIDTH_DP = 54
+    const val MIN_CARD_WIDTH_DP = 52
 
     /** Bu yüksekliğin altında yazılar küçülür, ilaç adı gizlenir (kartlar tek satırda kalır). */
     const val SHORT_MAX_HEIGHT_DP = 165
@@ -65,13 +65,29 @@ object WidgetSizePolicy {
     /** Bu yükseklikten sonra içerik büyütülür: boş yeşil alan yerine okunaklı içerik. */
     const val TALL_MIN_HEIGHT_DP = 250
 
-    /** Launcher boyut bildirmezse kullanılan varsayılan (3 hücre geniş, 3 hücre yüksek). */
-    const val DEFAULT_WIDTH_DP = 210
+    /**
+     * Widget'ın **gerçek varsayılan boyutu 3 × 2 hücre** olmalı (Issue #123).
+     * Android 12+ launcher'lar `targetCellWidth/targetCellHeight` (3 × 2) değerlerini kullanır.
+     * Samsung One UI Home bu alanları çoğu zaman yok sayar ve hücre sayısını `minWidth`/
+     * `minHeight` değerlerinden **yukarı yuvarlayarak** hesaplar; One UI ızgarasında hücre
+     * genişliği ≈ 60–72dp, yüksekliği ≈ 120–150dp olduğundan:
+     *   - 210dp genişlik → ceil(210 / ~65dp) = **4 sütun** (widget gereğinden geniş görünüyordu),
+     *   - 180dp genişlik → ceil(180 / 60-72dp) = **3 sütun** ✓,
+     *   - 180dp yükseklik → ceil(180 / 120-150dp) = **2 satır** ✓.
+     * 180dp aynı zamanda platformun "n hücre → 70n − 30 dp" formülünün 3 sütun değeridir; yani
+     * hem One UI hem standart launcher'larda 3 sütun çıkar. Yükseklik 2 satırı koruyan 180dp'de.
+     * (Değerler üç kartın tek satırda okunabilir kalmasıyla da uyumludur; test edilir.)
+     */
+    const val DEFAULT_WIDTH_DP = 180
     const val DEFAULT_HEIGHT_DP = 180
+
+    /** Hedef başlangıç boyutu (hücre): 3 sütun × 2 satır. */
+    const val TARGET_COLUMNS = 3
+    const val TARGET_ROWS = 2
 
     /**
      * Yatay alt sınır üç kartın tek satırda kesilmeden sığdığı genişliktir:
-     * 3 × 54dp (kart) + 2 × 4dp (ara boşluk) + 2 × 8dp (kenar) = 186dp.
+     * 3 × 52dp (kart) + 2 × 3dp (ara boşluk) + 2 × 8dp (kenar) = 178dp.
      * `medicine_widget_info.xml` içindeki `minResizeWidth` bununla aynı olmalı (test doğrular).
      */
     const val MIN_RESIZE_WIDTH_DP = CARD_COLUMNS * MIN_CARD_WIDTH_DP +
@@ -123,6 +139,14 @@ object WidgetSizePolicy {
         val gaps = CARD_GAP_DP * (CARD_COLUMNS - 1)
         return (width - 2f * PADDING_DP - gaps) / CARD_COLUMNS
     }
+
+    /**
+     * Bir boyutun launcher ızgarasında kaç hücreye yuvarlandığı. One UI (ve platform) boyutu
+     * bir üst hücreye yuvarlar; bu yardımcı "3 × 2" iddiasını JVM testleriyle doğrulamayı sağlar.
+     */
+    fun cellsFor(sizeDp: Int, cellSizeDp: Int): Int =
+        if (cellSizeDp <= 0 || sizeDp <= 0) 0
+        else kotlin.math.ceil(sizeDp.toDouble() / cellSizeDp).toInt()
 
     fun bandFor(heightDp: Int): HeightBand {
         val height = if (heightDp > 0) heightDp else DEFAULT_HEIGHT_DP

@@ -61,7 +61,7 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   check("kartlar üç sütun, tek satır (CARD_COLUMNS)", columns, 3);
   check("resizeMode yatay + dikey", infoAttrs.resizeMode, "horizontal|vertical");
   check("minResizeWidth tanımlı ve gerçek taban (3 kart tek satır)", dp(infoAttrs.minResizeWidth), floorWidth);
-  check("minResizeWidth = 3×54 + 2×4 + 2×8", floorWidth, 186);
+  check("minResizeWidth = 3×52 + 2×3 + 2×8", floorWidth, 178);
   check("minResizeHeight tanımlı", dp(infoAttrs.minResizeHeight), ktConst("MIN_RESIZE_HEIGHT_DP"));
   check(
     "minResizeWidth, minWidth'dan küçük (yoksa Android yok sayar)",
@@ -85,6 +85,27 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     infoAttrs.maxResizeWidth === undefined,
     infoAttrs.maxResizeHeight === undefined
   ], [true, true]);
+  // Issue #123: gerçek varsayılan boyut 3 × 2 hücre olmalı.
+  const cells = (size, cell) => Math.ceil(size / cell);
+  check("hedef hücre boyutu 3 × 2 (politika)", [
+    ktConst("TARGET_COLUMNS"),
+    ktConst("TARGET_ROWS")
+  ], [3, 2]);
+  check("minWidth 3 sütuna denk gelir (One UI hücresi 60-72dp)", [
+    [60, 62, 65, 68, 72].map(cell => cells(dp(infoAttrs.minWidth), cell))
+  ], [[3, 3, 3, 3, 3]]);
+  check("minHeight 2 satıra denk gelir (One UI satırı 120-150dp)", [
+    [120, 130, 135, 140, 150].map(cell => cells(dp(infoAttrs.minHeight), cell))
+  ], [[2, 2, 2, 2, 2]]);
+  check("eski 210dp genişlik 4 sütuna yuvarlanıyordu (kök neden)", cells(210, 65), 4);
+  check("minWidth politika varsayılanıyla aynı", dp(infoAttrs.minWidth), ktConst("DEFAULT_WIDTH_DP"));
+  check("minResizeWidth varsayılan genişlikten küçük (daraltma payı)", dp(infoAttrs.minResizeWidth) < dp(infoAttrs.minWidth), true);
+  check("düzen kart aralığı politikayla aynı", countOf(layout, 'android:layout_marginStart="' + gap + 'dp"'), 2);
+  check("düzen kart iç boşluğu politikayla aynı", [
+    countOf(layout, 'android:paddingStart="' + innerPad + 'dp"'),
+    countOf(layout, 'android:paddingEnd="' + innerPad + 'dp"')
+  ], [3, 3]);
+
   check("initialLayout ve widgetCategory korunur", [
     infoAttrs.initialLayout,
     infoAttrs.widgetCategory,
@@ -103,11 +124,11 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   const cardsBlock = layout.slice(layout.indexOf('android:id="@+id/widgetCards"'));
   check("kart satırı ve üç kart ağırlıklı (3 kart eşit genişlik)", countOf(cardsBlock, 'android:layout_weight="1"'), 4);
   check("kart satırı kendisi de ağırlıklı (fazla yüksekliği boşluk yerine kartlar alır)", attrsById("widgetCards").layout_weight, "1");
-  check("her kartın yatay iç boşluğu 2dp", [
-    countOf(layout, 'android:paddingStart="2dp"'),
-    countOf(layout, 'android:paddingEnd="2dp"')
+  check("her kartın yatay iç boşluğu 1dp", [
+    countOf(layout, 'android:paddingStart="1dp"'),
+    countOf(layout, 'android:paddingEnd="1dp"')
   ], [3, 3]);
-  check("kart içi boşluk politikayla aynı", innerPad, 2);
+  check("kart içi boşluk politikayla aynı", innerPad, 1);
 
   // 3) Etiketler ve sayılar her boyutta görünür/okunabilir
   check("üç etiket de var", ["ALINDI", "BEKLİYOR", "ALINMADI"].map(t => countOf(layout, 'android:text="' + t + '"')), [1, 1, 1]);

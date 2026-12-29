@@ -11,20 +11,27 @@
   Alındı / Bekliyor / Alınmadı kartları her boyutta TEK SATIRDA kalır (iki sütunlu yerleşim yok).
   Bu yüzden yatay alt sınır, üç kartın 10sp etiketleri ve 22sp sayılarıyla kesilmeden sığdığı
   gerçek genişliktir:
-      3 × 54dp (kart) + 2 × 4dp (ara boşluk) + 2 × 8dp (kenar) = 186dp
+      3 × 52dp (kart) + 2 × 3dp (ara boşluk) + 2 × 8dp (kenar) = 178dp
   (WidgetSizePolicy.MIN_RESIZE_WIDTH_DP aynı formülü taşır; test ikisini karşılaştırır.)
-  - minResizeWidth (186dp) < minWidth (210dp): yatayda gerçekten daraltılabilir.
+  Varsayılan genişlik (180dp) bu tabanın hemen üstündedir; böylece 3 hücreye sığar ve üç kart
+  kesilmeden okunur. 180dp ayrıca platformun "3 hücre = 70×3 − 30 dp" formülüyle de birebir
+  örtüşür.
+  - minResizeWidth (178dp) < minWidth (180dp): yatayda daraltma payı korunur.
   - minResizeHeight (150dp) < minHeight (180dp): dikeyde gerçekten daraltılabilir.
   - maxResize* tanımlanmaz: kullanıcı istediği kadar büyütebilsin (içerik boyuta uyum sağlar).
-  - targetCell* Android 12+ launcher'lar için tercih edilen başlangıç boyutudur (3 × 2);
-    desteklenmezse minWidth/minHeight (210 × 180dp) kullanılır. Eski 3 × 3 başlangıç,
-    "Sıradaki İlaç" alanının gereksiz yüksek görünmesine yol açıyordu.
+  - targetCell* Android 12+ launcher'lar için tercih edilen başlangıç boyutudur (3 × 2).
+    Samsung One UI Home bu alanları çoğu zaman yok sayıp hücre sayısını minWidth/minHeight'tan
+    YUKARI yuvarlayarak hesaplar; bu yüzden gerçek varsayılan boyut minWidth/minHeight ile de
+    3 × 2 çıkacak şekilde seçildi (Issue #123):
+      180dp / 60-72dp hücre   → 3 sütun
+      180dp / ~120-150dp hücre → 2 satır
+    Eski 210dp genişlik, ~65dp hücrelerde yukarı yuvarlanıp 4 sütun yer kaplıyordu.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_medicine_summary"
-    android:minWidth="210dp"
+    android:minWidth="180dp"
     android:minHeight="180dp"
-    android:minResizeWidth="186dp"
+    android:minResizeWidth="178dp"
     android:minResizeHeight="150dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
