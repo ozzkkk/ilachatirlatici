@@ -172,13 +172,17 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   ], [true]);
 
   // 4) #119 görsel değerleri korunur
-  check("düzen varsayılan yazı boyutları NORMAL bant", {
-    title: attrsById("widgetTitle").textSize,
+  check("düzen varsayılan yazı boyutları NORMAL bant (başlık satırı yok)", {
     label: attrsById("widgetNextLabel").textSize,
+    name: attrsById("widgetNextName").textSize,
     time: attrsById("widgetNextTime").textSize,
     takenCount: attrsById("widgetTakenCount").textSize,
     takenLabel: attrsById("widgetTakenLabel").textSize
-  }, { title: "13sp", label: "10sp", time: "24sp", takenCount: "22sp", takenLabel: "10sp" });
+  }, { label: "10sp", name: "12sp", time: "26sp", takenCount: "22sp", takenLabel: "10sp" });
+  check("gereksiz başlık satırı kaldırıldı (yalnız iki satır)", [
+    layout.includes("widgetTitle"),
+    layout.includes("widgetClock")
+  ], [false, false]);
   check("yatay kenar boşluğu 8dp korunur (dikey boşluk #122'de küçültüldü)", [
     attrsById("widgetRoot").paddingStart,
     attrsById("widgetRoot").paddingEnd
@@ -190,19 +194,21 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     waiting: attrsById("widgetWaitingCount").textColor,
     missed: attrsById("widgetMissedCount").textColor
   }, { nextLabel: "#F0FAF6", taken: "#176b52", waiting: "#8A5A00", missed: "#A8325B" });
-  const normalBand = policy.slice(policy.indexOf("HeightBand.NORMAL -> Plan("), policy.indexOf("HeightBand.TALL -> Plan("));
+  const normalBand = policy.slice(policy.indexOf("HeightBand.NORMAL -> {"), policy.indexOf("HeightBand.TALL -> {"));
   check("politika NORMAL bandı düzenle aynı değerleri taşır", [
-    /titleSp = 13f/.test(normalBand),
-    /labelSp = labelSpFor\(cardWidth, MIN_LABEL_SP, fontScale\)/.test(normalBand),
-    /timeSp = 24f/.test(normalBand),
+    /labelSpFor\(cardWidth, MIN_LABEL_SP, scale\)/.test(normalBand),
+    /nameSp = label \+ NAME_SP_ABOVE_LABEL/.test(normalBand),
+    /firstRowSpFor\(width, MIN_LABEL_SP, 26f, scale\)/.test(normalBand),
+    /timeSp = clock/.test(normalBand),
     /numberSp = 22f/.test(normalBand)
-  ], [true, true, true, true]);
-  const shortBand = policy.slice(policy.indexOf("HeightBand.SHORT -> Plan("), policy.indexOf("HeightBand.NORMAL -> Plan("));
-  check("kısa bantta da kart etiket/sayı boyutları korunur", [
-    /labelSp = labelSpFor\(cardWidth, MIN_LABEL_SP, fontScale\)/.test(shortBand),
+  ], [true, true, true, true, true]);
+  const shortBand = policy.slice(policy.indexOf("HeightBand.SHORT -> {"), policy.indexOf("HeightBand.NORMAL -> {"));
+  check("kısa bantta da kart etiket/sayı boyutları korunur, ad gizlenmez", [
+    /labelSpFor\(cardWidth, MIN_LABEL_SP, scale\)/.test(shortBand),
     /numberSp = 22f/.test(shortBand),
-    /showName = false/.test(shortBand)
-  ], [true, true, true]);
+    /nameSp = label \+ NAME_SP_ABOVE_LABEL/.test(shortBand),
+    /firstRowSpFor\(width, MIN_LABEL_SP, 24f, scale\)/.test(shortBand)
+  ], [true, true, true, true]);
 
   // 5) Sıradaki İlaç alanı kompakt kalır
   const nextCard = attrsById("widgetNextCard");
@@ -216,11 +222,12 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
   ], [true, true]);
   const timeIdx = layout.indexOf('android:id="@+id/widgetNextTime"');
   const nameIdx = layout.indexOf('android:id="@+id/widgetNextName"');
-  check("saat ile ilaç adı aynı yatay satırda", [
+  check("saat 1. satırın sağında, ilaç adı altında tam genişlikte", [
     timeIdx > 0,
     nameIdx > timeIdx,
-    !/<LinearLayout[^>]*android:orientation="vertical"/.test(layout.slice(timeIdx, nameIdx))
-  ], [true, true, true]);
+    attrsById("widgetNextName").layout_width,
+    attrsById("widgetNextName").maxLines
+  ], [true, true, "match_parent", "1"]);
 
   // 6) Sağlayıcı: boyut değişimi gerçekten uyarlanır
   const optionsChanged = provider.slice(provider.indexOf("override fun onAppWidgetOptionsChanged"));
@@ -234,6 +241,11 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     /updateWidget\(context, appWidgetManager, appWidgetId, newOptions\)/.test(provider),
     /RemoteViews\(variants\)/.test(provider)
   ], [true, true]);
+  check("her varyant kendi boyutuyla planlanır (boyut gerçekten uygulanır)", [
+    /sizes\.associate \{ \(widthDp, heightDp\) ->/.test(provider),
+    /WidgetSizePolicy\.plan\(widthDp, heightDp, fontScale\)/.test(provider),
+    /WidgetSizePolicy\.variantSizes\(current, candidates\)/.test(provider)
+  ], [true, true, true]);
   check("sağlayıcı yazı boyutlarını ve kenar boşluğunu günceller", [
     /setTextViewTextSize\(R\.id\.widgetNextTime/.test(provider),
     /setViewPadding\(R\.id\.widgetRoot/.test(provider)

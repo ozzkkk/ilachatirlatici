@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Widget boyutlandırma tanımı (Issue #120, #122, #123).
+  Widget boyutlandırma tanımı — KESİN 3 × 2 (Issue #120, #122, #123, #124, #125 + 3×2 yerleşim).
 
   Boyutlar TEK kaynaktan türetilir: WidgetSizePolicy (Kotlin). Buradaki sayılar o politikadaki
-  formülün sonucudur; testler (test/widget-size-source.test.cjs) iki tarafın aynı olduğunu
-  doğrular.
+  formülün sonucudur; testler (test/widget-size-source.test.cjs) iki tarafın aynı olduğunu doğrular.
 
-  Kart genişliği ölçüme dayanır: en uzun etiket "ALINMADI" Roboto Bold'da 4.7021 em, yani
-  10sp'de 47.02dp. Kart = 47.02 (yuvarlanmış 48) + 2 × 1dp iç boşluk + 2dp pay = 52dp.
-    yatay alt sınır = 3 × 52 + 2 × 3 (ara boşluk) + 2 × 8 (kenar) = 178dp  → minResizeWidth
-    varsayılan genişlik = 180dp                                        → minWidth
-  180dp Android rehberindeki "3 sütun" değeridir (tipik 5×4 ızgarada 3 × 73 − 16 = 203dp alan;
-  rehberin 3 × 2 örnek XML'i de minWidth="180dp" kullanır).
+  Genişlik (ölçüme dayalı): en uzun etiket "ALINMADI" Roboto Bold'da 4.7021 em = 10sp'de 47.02dp.
+    kart = 48 + 2 × 1dp iç boşluk + 2dp pay = 52dp
+    yatay alt sınır = 3 × 52 + 2 × 3 + 2 × 8 = 178dp   → minResizeWidth
+    varsayılan genişlik = 180dp                        → minWidth  (203dp #123'ü geri getirirdi)
+
+  Yükseklik (gerçek iki satırlık yerleşim):
+    1. satır: "SIRADAKİ İLAÇ" + ilaç adı (sol), büyük saat (sağ)
+    2. satır: ALINDI – BEKLİYOR – ALINMADI (tek satır, eşit genişlik)
+    İçerik, EN BÜYÜK sistem yazı ölçeğinde (×1.3) WidgetSizePolicy.requiredHeightDp ile hesaplanır:
+      SHORT 123dp · NORMAL 125dp · TALL 137dp.
+    minResizeHeight = 150dp  → iki satırlık içeriğe pay bırakır (123dp + 27dp)
+    minHeight = 220dp        → iki satırlık varsayılan (rehber: 2 × 118 − 16)
 
   Android'in resmi davranışı (AppWidgetProviderInfo / "Provide flexible widget layouts"):
   - minWidth/minHeight: widget'ın varsayılan (başlangıç) boyutu.
@@ -19,19 +24,27 @@
     YERİNE kullanır → 3 × 2. Desteklemeyen launcher/Android 11 ve altında minWidth/minHeight
     geçerlidir; bu yüzden ikisi de 3 × 2 hücreye karşılık gelecek şekilde seçildi.
   - minResizeWidth/minResizeHeight: kullanıcının inebileceği alt sınır; değer minWidth/
-    minHeight'dan BÜYÜKSE yok sayılır → 178 < 180 ve 150 < 180 (geçerli).
-  - maxResize* tanımlanmaz: büyüme sınırsız, içerik boyuta uyar.
-  - One UI Home gibi launcher'lar hücre sayısını minWidth/minHeight'dan yukarı yuvarlayarak
-    hesaplayabilir; 210dp genişlik bu yüzden ~65dp hücrelerde 4 sütun kaplıyordu (#123).
+    minHeight'dan BÜYÜKSE yok sayılır → 178 < 180 ve 150 < 220 (geçerli).
+  - maxResize* tanımlanmaz: büyüme sınırsız, içerik boyuta uyar (kartlar uzamaz).
+
+  Samsung One UI / hücre yuvarlaması — yalnızca XML değerini düşürmek YETMEZ:
+  Launcher alanı hücre cinsinden verir ve dp'yi yukarı yuvarlar (Issue #123: 210dp ~65dp hücrelerde
+  4 sütun kaplıyordu). Hücre sayısı = ceil(dp / hücre boyutu) olduğu için minResizeHeight'ı
+  düşürmek hücre sayısını ancak bir hücre sınırını aşınca değiştirir. Tek hücre ~120-150dp,
+  150dp'lik alt sınır ise tek hücreye sığmadığı için One UI en az 2 satır vermek zorundadır; bu
+  yüzden iki satırlık minimum daha aşağı inemez: içerik 1.3 yazı ölçeğinde 130dp ister, tek hücre
+  ~143dp olduğundan 1 satır yalnızca ~13dp (%9) payla kalır ve launcher'ın kendi boşlukları bu payı
+  tüketip kırpma yapabilir. Gerçek hücre boyutu cihaz/tema ile
+  değiştiği için bu davranış cihazda doğrulanmalıdır.
 
   Etiketlerin kırpılmaması yalnızca genişliğe değil, sistem yazı ölçeğine de bağlıdır:
   sağlayıcı etiket boyutunu kart genişliğine ve fontScale'e göre sınırlar (WidgetSizePolicy.
-  labelSpFor). Gerçek launcher davranışı cihazda doğrulanmalıdır.
+  labelSpFor).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_medicine_summary"
     android:minWidth="180dp"
-    android:minHeight="180dp"
+    android:minHeight="220dp"
     android:minResizeWidth="178dp"
     android:minResizeHeight="150dp"
     android:resizeMode="horizontal|vertical"

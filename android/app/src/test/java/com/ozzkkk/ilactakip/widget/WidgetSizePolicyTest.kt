@@ -94,6 +94,89 @@ class WidgetSizePolicyTest {
 
     // --- Gerçek varsayılan boyut: 3 × 2 hücre (Issue #123) ---
 
+    // --- 1. satır: etiket + saat yan yana, ölçüme dayalı, kırpılmadan ---
+
+    @Test
+    fun firstRowFitsWithoutClippingAtEveryWidth() {
+        // "SIRADAKİ İLAÇ" (6.8755 em) + boşluk (6dp) + saat (2.5771 em) kullanılabilir genişliğe
+        // SIĞMALI; sığmıyorsa etiket/saat küçülür ama asla tabanların altına inmez.
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            for (width in WidgetSizePolicy.MIN_RESIZE_WIDTH_DP..600 step 3) {
+                for (desired in listOf(
+                    WidgetSizePolicy.MIN_LABEL_SP to 24f,
+                    WidgetSizePolicy.MIN_LABEL_SP to 26f,
+                    WidgetSizePolicy.TALL_LABEL_SP to 30f
+                )) {
+                    val (label, clock) = WidgetSizePolicy.firstRowSpFor(width, desired.first, desired.second, scale)
+                    val needed = WidgetSizePolicy.NEXT_LABEL_TEXT_EM * label * scale +
+                        WidgetSizePolicy.CLOCK_GAP_DP +
+                        WidgetSizePolicy.CLOCK_TEXT_EM * clock * scale
+                    val available = width - 2 * WidgetSizePolicy.PADDING_DP -
+                        2 * WidgetSizePolicy.HORIZONTAL_PADDING_DP
+                    assertTrue(
+                        "genişlik $width, ölçek $scale: gereken ${needed}dp ≤ ${available}dp",
+                        needed <= available + 0.001f
+                    )
+                    // Etiket ya tabanın üstünde ya da aşırı ölçekte tamamen gizli (0f).
+                    assertTrue(
+                        "etiket tabanın altına inmemeli (${label}sp)",
+                        label >= WidgetSizePolicy.MIN_LAYOUT_LABEL_SP || label == 0f
+                    )
+                    assertTrue(
+                        "saat tabanın altına inmemeli (${clock}sp)",
+                        clock >= WidgetSizePolicy.MIN_CLOCK_SP
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun extremeFontScaleHidesLabelInsteadOfClipping() {
+        // ×2.0 gibi aşırı ölçekte en dar genişlikte etiket sığmaz: kırpılmak yerine gizlenir,
+        // saat okunaklı kalır.
+        val (label, clock) = WidgetSizePolicy.firstRowSpFor(
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 10f, 26f, 2f
+        )
+        assertEquals("etiket gizlenir", 0f, label)
+        assertTrue("saat tabanın üstünde kalır (${clock}sp)", clock >= WidgetSizePolicy.MIN_CLOCK_SP)
+        // ×1.0 ve ×1.3 gibi normal ölçeklerde etiket her zaman görünür.
+        for (scale in listOf(1f, 1.3f)) {
+            val (visibleLabel, _) = WidgetSizePolicy.firstRowSpFor(
+                WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 10f, 26f, scale
+            )
+            assertTrue("ölçek $scale: etiket görünür (${visibleLabel}sp)", visibleLabel > 0f)
+        }
+    }
+
+    @Test
+    fun firstRowKeepsDesignedSizesWhenWidthIsEnough() {
+        // Yeterli genişlikte tasarım değerleri korunur (gereksiz küçültme yok).
+        assertEquals(10f to 26f, WidgetSizePolicy.firstRowSpFor(260, 10f, 26f))
+        assertEquals(11f to 30f, WidgetSizePolicy.firstRowSpFor(260, 11f, 30f))
+        // En dar boyutta bile saat okunaklı kalır (≥ 18sp) ve etiket 8sp'nin altına inmez.
+        val (label, clock) = WidgetSizePolicy.firstRowSpFor(
+            WidgetSizePolicy.MIN_RESIZE_WIDTH_DP, 10f, 26f, 1.3f
+        )
+        assertTrue("dar + büyük yazıda etiket $label sp", label >= 8f)
+        assertTrue("dar + büyük yazıda saat $clock sp", clock >= WidgetSizePolicy.MIN_CLOCK_SP)
+    }
+
+    @Test
+    fun planUsesFirstRowMeasurement() {
+        // Plan, ilk satır boyutlarını ölçüme dayalı seçiciden alır (sabit 10sp/24sp değil).
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 1) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            val expected = WidgetSizePolicy.firstRowSpFor(
+                WidgetSizePolicy.DEFAULT_WIDTH_DP,
+                plan.nextLabelSp,
+                plan.timeSp
+            )
+            assertEquals("yükseklik ${height}dp: etiket", expected.first, plan.nextLabelSp)
+            assertEquals("yükseklik ${height}dp: saat", expected.second, plan.timeSp)
+        }
+    }
+
     @Test
     fun targetCellSizeIsThreeByTwo() {
         assertEquals(WidgetSizePolicy.CARD_COLUMNS, WidgetSizePolicy.TARGET_COLUMNS)
@@ -122,7 +205,16 @@ class WidgetSizePolicyTest {
 
     @Test
     fun defaultHeightFillsTwoRowsOnOneUiGrid() {
-        // One UI satır yüksekliği ~120-150dp; 180dp 2 satıra denk gelmeli.
+        // One UI satır yüksekliği ~120-150dp (5 satırlı ızgara) veya ~190-215dp (4 satırlı ızgara);
+        // 220dp her iki durumda da yukarı yuvarlanıp 2 satır olmalı (180dp 4 satırlı ızgarada 1'e
+        // düşüyordu → içerik kırpılıyordu).
+        for (cell in 190..215) {
+            assertEquals(
+                "hücre yüksekliği ${cell}dp: varsayılan yükseklik 2 satır olmalı",
+                WidgetSizePolicy.TARGET_ROWS,
+                WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, cell)
+            )
+        }
         for (cell in 120..150) {
             assertEquals(
                 "hücre yüksekliği ${cell}dp: varsayılan yükseklik 2 satır olmalı",
@@ -140,7 +232,7 @@ class WidgetSizePolicyTest {
         assertEquals(WidgetSizePolicy.TARGET_COLUMNS, WidgetSizePolicy.cellsFor(width, 65))
         assertEquals(WidgetSizePolicy.TARGET_ROWS, WidgetSizePolicy.cellsFor(height, 130))
         val plan = WidgetSizePolicy.plan(width, height)
-        assertTrue(plan.showTitle && plan.showName)
+        assertTrue("ilk satırda ilaç adı ve saat olmalı", plan.nameSp > 0f && plan.timeSp > 0f)
         assertTrue(
             "3 × 2 boyutunda içerik sığmalı",
             WidgetSizePolicy.requiredHeightDp(plan.band) <= height
@@ -187,10 +279,9 @@ class WidgetSizePolicyTest {
     fun cardBoxHeightIsContentSizedInEveryBand() {
         // Satır yüksekliği planla büyüse de kart kutusu içerik yüksekliğinde kalır:
         // kart içeriği = sayı satırı + etiket satırı + 2 × dikey boşluk (+ 0 satır aralığı).
-        val lineFactor = 1.2f // tek satır yüksekliği ≈ 1.2 × punto (yuvarlama payıyla)
         for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..700 step 5) {
             val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
-            val cardContent = (plan.numberSp + plan.labelSp) * lineFactor +
+            val cardContent = (plan.numberSp + plan.labelSp) * WidgetSizePolicy.LINE_HEIGHT_FACTOR +
                 2 * WidgetSizePolicy.CARD_VERTICAL_PADDING_DP
             assertTrue(
                 "yükseklik ${height}dp: kart içeriği ${cardContent}dp, band gereksinimi " +
@@ -215,11 +306,106 @@ class WidgetSizePolicyTest {
         )
     }
 
+    // --- Kesin 3 × 2 yerleşim: iki satır, başka satır yok, içerik gerçekten uygulanıyor ---
+
+    @Test
+    fun requiredHeightComesFromTheAppliedPlan() {
+        // Elle yazılmış yükseklik sabiti yok: gereksinim, en büyük yazı ölçeğinde ölçülen
+        // içerik yüksekliğinin yukarı yuvarlanmış hâli olmalı.
+        for (band in WidgetSizePolicy.HeightBand.values()) {
+            val measured = WidgetSizePolicy.contentHeightDp(band, WidgetSizePolicy.MAX_FONT_SCALE)
+            val expected = kotlin.math.ceil(measured.toDouble()).toInt()
+            assertEquals(
+                "$band: requiredHeight = ceil(contentHeight @ ${WidgetSizePolicy.MAX_FONT_SCALE}×)",
+                expected,
+                WidgetSizePolicy.requiredHeightDp(band)
+            )
+            assertTrue(
+                "$band: büyük yazı ölçeğinde içerik 1× ölçümden yüksek olmalı",
+                measured > WidgetSizePolicy.contentHeightDp(band, 1f)
+            )
+        }
+    }
+
+    @Test
+    fun contentGrowsWithTheBandButStaysAffordable() {
+        val short = WidgetSizePolicy.contentHeightDp(WidgetSizePolicy.HeightBand.SHORT, 1f)
+        val normal = WidgetSizePolicy.contentHeightDp(WidgetSizePolicy.HeightBand.NORMAL, 1f)
+        val tall = WidgetSizePolicy.contentHeightDp(WidgetSizePolicy.HeightBand.TALL, 1f)
+        assertTrue("SHORT < NORMAL", short < normal)
+        assertTrue("NORMAL < TALL", normal < tall)
+        // İki satırlık yerleşim (etiket + ad + saat, üç kart) ~100dp'ye sığar; abartılı değil.
+        assertTrue("kısa bant içeriği ~100dp (${short}dp)", short in 90f..120f)
+    }
+
+    @Test
+    fun everyReachableHeightFitsItsBandContent() {
+        // Küçültmede kırpılma olmaz: alt sınırdan itibaren her yükseklikte bandın içeriği sığar.
+        for (height in WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP..800 step 1) {
+            val plan = WidgetSizePolicy.plan(WidgetSizePolicy.DEFAULT_WIDTH_DP, height)
+            assertTrue(
+                "yükseklik ${height}dp (${plan.band}): içerik " +
+                    "${WidgetSizePolicy.requiredHeightDp(plan.band)}dp sığmalı",
+                WidgetSizePolicy.requiredHeightDp(plan.band) <= height
+            )
+        }
+    }
+
+    @Test
+    fun variantSizesAlwaysStartWithTheCurrentSize() {
+        // Boyut değişikliği ekrana yazılabilsin: mevcut boyut ilk varyant olmalı, tekrar yok.
+        val current = 203 to 260
+        val candidates = listOf(190 to 180, current, 276 to 220, 0 to 500)
+        val variants = WidgetSizePolicy.variantSizes(current, candidates)
+        assertEquals("mevcut boyut ilk sırada", current, variants.first())
+        assertEquals("geçersiz/tekrar eden boyut yok", variants.distinct(), variants)
+        assertTrue("geçersiz boyut atılır", variants.none { it.first <= 0 || it.second <= 0 })
+        assertEquals("geçerli varyant sayısı", 3, variants.size)
+        // Çok aday gelirse liste MAX_VARIANTS ile sınırlanır (parcel/bellek maliyeti sınırlı).
+        val many = (1..20).map { 180 to 140 + it * 10 }
+        assertEquals(
+            "varyant sayısı sınırlı",
+            WidgetSizePolicy.MAX_VARIANTS,
+            WidgetSizePolicy.variantSizes(current, many).size
+        )
+        // Her varyant kendi yüksekliğine göre plan üretir: bant ve saat boyutu farklı olmalı.
+        val bands = variants.map { WidgetSizePolicy.plan(it.first, it.second).band }.distinct()
+        assertTrue("varyantlar farklı bantlara düşmeli: $bands", bands.size >= 2)
+        val clocks = variants.map { WidgetSizePolicy.plan(it.first, it.second).timeSp }.distinct()
+        assertTrue("saat boyutu boyuta göre değişmeli: $clocks", clocks.size >= 2)
+    }
+
+    @Test
+    fun variantSizesClampToPolicyFloor() {
+        // Launcher küçük bir aday bildirse bile varyant içeriği kırpmaz: taban uygulanır.
+        val variants = WidgetSizePolicy.variantSizes(
+            current = 203 to 260,
+            candidates = listOf(100 to 100, 120 to 260)
+        )
+        assertTrue(
+            "tüm varyantlar tabanın üstünde: $variants",
+            variants.all {
+                it.first >= WidgetSizePolicy.MIN_RESIZE_WIDTH_DP &&
+                    it.second >= WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP
+            }
+        )
+        // 100×100 → 178×150, 120×260 → 178×260: ikisi de geçerli, tekrar yok.
+        assertEquals(listOf(203 to 260, 178 to 150, 178 to 260), variants)
+    }
+
+    @Test
+    fun variantSizesRespectsCustomLimit() {
+        val current = 203 to 260
+        val variants = WidgetSizePolicy.variantSizes(current, listOf(190 to 180, 276 to 220), max = 2)
+        assertEquals(2, variants.size)
+        assertTrue(WidgetSizePolicy.variantSizes(current, emptyList()).size == 1)
+    }
+
     @Test
     fun resizeFloorStaysBelowDefaultSize() {
         // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).
-        // Varsayılan boyut: 180 × 180dp (medicine_widget_info.xml) → One UI'da 3 × 2 hücre.
-        // 180dp = 3 hücre × 60dp (en dar One UI hücresi); değer resmi "3 sütun" değeriyle aynı.
+        // Varsayılan boyut: 180 × 220dp (medicine_widget_info.xml) → One UI'da 3 × 2 hücre.
+        // 180dp = 3 hücre × 60dp (en dar One UI hücresi); 220dp = 2 × 118 − 16 (iki satır).
         assertEquals(
             WidgetSizePolicy.TARGET_COLUMNS * 60,
             WidgetSizePolicy.DEFAULT_WIDTH_DP
@@ -269,13 +455,14 @@ class WidgetSizePolicyTest {
     }
 
     @Test
-    fun shortBandHidesMedicineNameAndShrinksNextDoseOnly() {
-        val short = WidgetSizePolicy.plan(180, 150)
-        val normal = WidgetSizePolicy.plan(180, 180)
+    fun shortBandKeepsNameAndOnlyShrinksClock() {
+        // Kesin 3 × 2: ilaç adı HER boyutta görünür (ilk satırda tam genişlikte durur, kırpılmaz).
+        val short = WidgetSizePolicy.plan(180, WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP)
+        val normal = WidgetSizePolicy.plan(180, WidgetSizePolicy.DEFAULT_HEIGHT_DP)
         assertEquals(WidgetSizePolicy.HeightBand.SHORT, short.band)
         assertEquals(WidgetSizePolicy.HeightBand.NORMAL, normal.band)
-        assertFalse("kısa boyutta ilaç adı gizlenir", short.showName)
-        assertTrue("kısa boyutta başlık kalır", short.showTitle)
+        assertTrue("kısa boyutta da ilaç adı görünür", short.nameSp > 0f)
+        assertEquals("ad, etiketin 2sp üstünde", short.labelSp + WidgetSizePolicy.NAME_SP_ABOVE_LABEL, short.nameSp)
         assertTrue("kısa bant saat metni küçülür", short.timeSp < normal.timeSp)
         assertTrue(
             "kısa bant dikey boşluğu daha dar",
@@ -295,7 +482,7 @@ class WidgetSizePolicyTest {
         assertTrue("uzun bantta sayılar büyür", tall.numberSp > normal.numberSp)
         assertTrue("genişken uzun bantta etiket büyür", tall.labelSp > normal.labelSp)
         assertEquals(WidgetSizePolicy.TALL_LABEL_SP, tall.labelSp)
-        assertTrue(tall.showName && tall.showTitle)
+        assertTrue("uzun bantta da ilaç adı ve saat aynı satırda", tall.nameSp > 0f && tall.timeSp > 0f)
     }
 
     @Test
@@ -497,7 +684,7 @@ class WidgetSizePolicyTest {
         assertEquals(WidgetSizePolicy.DEFAULT_WIDTH_DP, WidgetSizePolicy.widthFrom(0, 0))
         assertEquals(WidgetSizePolicy.DEFAULT_HEIGHT_DP, WidgetSizePolicy.heightFrom(0, 0))
         val plan = WidgetSizePolicy.plan(0, 0)
-        assertTrue(plan.showName && plan.showTitle)
+        assertTrue("varsayılan planda ad ve saat var", plan.nameSp > 0f && plan.timeSp > 0f)
         assertEquals(WidgetSizePolicy.HeightBand.NORMAL, plan.band)
     }
 
@@ -585,8 +772,10 @@ class WidgetSizePolicyTest {
         assertEquals(WidgetSizePolicy.HeightBand.SHORT, shortPlan.band)
         assertEquals(WidgetSizePolicy.HeightBand.NORMAL, normalPlan.band)
         assertEquals(WidgetSizePolicy.HeightBand.TALL, tallPlan.band)
-        assertTrue("küçültmede ilaç adı gizlenir", !shortPlan.showName)
-        assertTrue("büyütmede saat/başlık büyür", tallPlan.timeSp > normalPlan.timeSp)
+        // Küçültmede ad gizlenmez; yalnızca saat küçülür (kesin 3 × 2, kırpılma yok).
+        assertTrue("küçültmede ilaç adı görünür kalır", shortPlan.nameSp > 0f)
+        assertTrue("küçültmede saat küçülür", shortPlan.timeSp < normalPlan.timeSp)
+        assertTrue("büyütmede saat büyür", tallPlan.timeSp > normalPlan.timeSp)
         assertTrue("büyütmede sayılar büyür", tallPlan.numberSp > normalPlan.numberSp)
         assertTrue("büyütmede dikey boşluk artar", tallPlan.rootVerticalPaddingDp >= normalPlan.rootVerticalPaddingDp)
         // Daraltma ve büyütme sırasında içerik her zaman sığmalı.

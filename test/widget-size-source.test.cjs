@@ -320,7 +320,10 @@ check(
   /RemoteViews\(variants\)/.test(provider) && /Build\.VERSION_CODES\.S/.test(provider),
   true
 );
-check("varyant sayısı sınırlı (MAX_VARIANTS)", /MAX_VARIANTS/.test(provider), true);
+check("varyant sayısı sınırlı (politikadaki MAX_VARIANTS)", [
+  /const val MAX_VARIANTS = \d+/.test(policy),
+  /\.take\(limit\)/.test(policy)
+], [true, true]);
 check(
   "içerik her varyant için yeniden oluşturuluyor (buildViews)",
   /private fun buildViews\(/.test(provider) && /buildViews\(\s*context,/.test(provider),
@@ -335,6 +338,7 @@ check(
 );
 
 // Dikey dolgu: kök ve kart satırı sabit yükseklik taşımamalı, satır ağırlıkla büyümeli.
+// eslint-disable-next-line no-inner-declarations
 function attrsById(xml, id) {
   const index = xml.indexOf(`android:id="@+id/${id}"`);
   if (index < 0) throw new Error(`id yok: ${id}`);
@@ -371,6 +375,91 @@ check(
   `kart dikey boşluğu = CARD_VERTICAL_PADDING_DP (${resolve("CARD_VERTICAL_PADDING_DP")}dp)`,
   cardVerticalPaddings,
   [resolve("CARD_VERTICAL_PADDING_DP")]
+);
+
+// --- 7) Kesin 3 × 2 yerleşim: iki satır, başka satır yok -----------------------------------
+
+check(
+  "gereksiz başlık satırı yok (widgetTitle kaldırıldı)",
+  layoutXml.includes("widgetTitle"),
+  false
+);
+check(
+  "boş durum mesajı yalnız veri yokken görünür",
+  /widgetSubtitle[\s\S]*?android:visibility="gone"/.test(layoutXml),
+  true
+);
+check(
+  `satırlar arası boşluk = ROW_GAP_DP (${resolve("ROW_GAP_DP")}dp)`,
+  attrsById(layoutXml, "widgetCards").layout_marginTop,
+  `${resolve("ROW_GAP_DP")}dp`
+);
+check(
+  "sıradaki ilaç kartı ilk satır (üst aralık yok)",
+  attrsById(layoutXml, "widgetNextCard").layout_marginTop,
+  undefined
+);
+check(
+  "1. satır: etiket + ad (tam genişlik) + saat",
+  [
+    attrsById(layoutXml, "widgetNextName").layout_width,
+    attrsById(layoutXml, "widgetNextName").maxLines,
+    attrsById(layoutXml, "widgetNextTime").maxLines
+  ],
+  ["match_parent", "1", "1"]
+);
+
+// Yükseklikler elle yazılmaz: içerik yüksekliği plandan ölçülür, gereksinim bundan türetilir.
+check(
+  "requiredHeightDp içerikten türetiliyor (sabit tablo yok)",
+  /fun requiredHeightDp\(band: HeightBand\): Int =\s*\n?\s*kotlin\.math\.ceil\(contentHeightDp\(band, MAX_FONT_SCALE\)/.test(policy),
+  true
+);
+check(
+  "içerik yüksekliği gerçek düzen boşluklarını topluyor (kök + kart + satır aralığı)",
+  [
+    /2f \* plan\.rootVerticalPaddingDp/.test(policy),
+    /2f \* plan\.nextCardPaddingDp/.test(policy),
+    /ROW_GAP_DP/.test(policy),
+    /2f \* CARD_VERTICAL_PADDING_DP/.test(policy)
+  ],
+  [true, true, true, true]
+);
+check(
+  "minResizeHeight içerik gereksiniminin altına inmiyor (init kontrolü)",
+  /MIN_RESIZE_HEIGHT_DP >= requiredHeightDp\(HeightBand\.SHORT\)/.test(policy),
+  true
+);
+check(
+  "varsayılan yükseklik iki satır (≥ minResizeHeight)",
+  resolve("DEFAULT_HEIGHT_DP") >= resolve("MIN_RESIZE_HEIGHT_DP"),
+  true
+);
+
+// Boyut değişikliği ekrana yazılabilsin: varyant listesi politikadan gelir.
+check(
+  "varyant listesi politikadan (variantSizes) ve mevcut boyut ilk eleman",
+  /fun variantSizes\(/.test(policy) &&
+    /return \(listOf\(current\) \+ candidates\)/.test(policy),
+  true
+);
+check(
+  "varyant boyutları politika tabanına kenetlenir (kırpılma yok)",
+  [
+    /maxOf\(it\.first, MIN_RESIZE_WIDTH_DP\)/.test(policy),
+    /maxOf\(it\.second, MIN_RESIZE_HEIGHT_DP\)/.test(policy)
+  ],
+  [true, true]
+);
+check(
+  "sağlayıcı varyantları politikadan alıyor (yerel liste yok)",
+  /WidgetSizePolicy\.variantSizes\(current, candidates\)/.test(provider),
+  true
+);
+check(
+  "sağlayıcıda ikinci bir MAX_VARIANTS tanımı yok",
+  /private const val MAX_VARIANTS/.test(provider),
+  false
 );
 
 // --- 6) Çözücü gerçekten çalışıyor (yanlış isim sessizce geçmesin) --------------------------

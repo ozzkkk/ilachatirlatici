@@ -20,7 +20,10 @@ import java.util.TimeZone
 
 /**
  * Android ana ekran widget sağlayıcısı (Bugün özeti).
- * Üstte başlık, ortada sıradaki ilaç (saat + ad), altta Alındı / Bekliyor / Alınmadı sayı kartları.
+ *
+ * Kesin yerleşim **3 × 2** ve yalnızca iki satırdır (başka satır/başlık yok):
+ * - 1. satır: solda "SIRADAKİ İLAÇ" + ilaç adı, sağda büyük saat.
+ * - 2. satır: Alındı / Bekliyor / Alınmadı sayı kartları (tek satır, eşit genişlik).
  * Sayılar ve sıradaki doz uygulamanın Bugün kartıyla aynı hesaptan gelir (WidgetBridge).
  * Sıradaki doz, saati henüz gelmemiş en erken dozdur; saati gelince widget kendini yeniler.
  * Gizlilik açıkken ilaç adı gösterilmez. Veri yoksa boş durum mesajı gösterilir.
@@ -104,8 +107,8 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         val nowMs = System.currentTimeMillis()
         val fontScale = context.resources.configuration.fontScale
 
-        // Boyuta göre varyantlar: mevcut boyut her zaman dahil, liste en fazla MAX_VARIANTS.
-        val sizes = (listOf(current) + candidates).distinct().take(MAX_VARIANTS)
+        // Boyuta göre varyantlar: mevcut boyut her zaman ilk eleman (bkz. variantSizes).
+        val sizes = WidgetSizePolicy.variantSizes(current, candidates)
         val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sizes.size > 1) {
             val variants = sizes.associate { (widthDp, heightDp) ->
                 SizeF(widthDp.toFloat(), heightDp.toFloat()) to
@@ -182,10 +185,9 @@ class MedicineWidgetProvider : AppWidgetProvider() {
                     plan.timeSp
                 )
                 views.setTextViewText(R.id.widgetNextTime, next.time)
-                views.setViewVisibility(
-                    R.id.widgetNextName,
-                    if (plan.showName) View.VISIBLE else View.GONE
-                )
+                // İlaç adı her boyutta görünür: ilk satırda etiketin altında tam genişlikte
+                // durduğu için en dar boyutta bile kırpılmaz (Issue #125 sonrası düzen).
+                views.setViewVisibility(R.id.widgetNextName, View.VISIBLE)
                 val nameText = when {
                     privacy -> "Adı gizli"
                     next.name.isNotBlank() -> next.name
@@ -250,9 +252,9 @@ class MedicineWidgetProvider : AppWidgetProvider() {
     }
 
     /**
-     * Boyuta göre yazı boyutları, kenar boşlukları ve başlık/ilaç adı görünürlüğü.
-     * Dikey boşluklar küçük ve sınırlıdır: artan yükseklik boşluk yerine kartlara gider
-     * (düzende kart satırı `layout_weight=1`), böylece üstte/altta ölü yeşil alan kalmaz.
+     * Boyuta göre yazı boyutları ve kenar boşlukları (düzen: 1. satır etiket+ad+saat,
+     * 2. satır üç kart). Dikey boşluklar küçük ve sınırlıdır; artan yükseklik boşluk yerine kart
+     * satırına gider (düzende `layout_weight=1`), kartlar içeriği kadar kalır.
      */
     private fun applyPlan(
         context: Context,
@@ -265,21 +267,21 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         views.setViewPadding(R.id.widgetRoot, padH, padV, padH, padV)
         val nextPadV = (plan.nextCardPaddingDp * density + 0.5f).toInt()
         views.setViewPadding(R.id.widgetNextCard, padH, nextPadV, padH, nextPadV)
+        // Etiket aşırı yazı ölçeğinde sığmıyorsa gizlenir (boyut 0f) — kırpma yerine gizleme.
         views.setViewVisibility(
-            R.id.widgetTitle,
-            if (plan.showTitle) View.VISIBLE else View.GONE
+            R.id.widgetNextLabel,
+            if (plan.nextLabelSp > 0f) View.VISIBLE else View.GONE
         )
-        views.setTextViewTextSize(R.id.widgetTitle, TypedValue.COMPLEX_UNIT_SP, plan.titleSp)
         views.setTextViewTextSize(
             R.id.widgetNextLabel,
             TypedValue.COMPLEX_UNIT_SP,
-            plan.nextLabelSp
+            if (plan.nextLabelSp > 0f) plan.nextLabelSp else MIN_VISIBLE_TEXT_SP
         )
         views.setTextViewTextSize(R.id.widgetNextTime, TypedValue.COMPLEX_UNIT_SP, plan.timeSp)
         views.setTextViewTextSize(
             R.id.widgetNextName,
             TypedValue.COMPLEX_UNIT_SP,
-            plan.labelSp + 2f
+            plan.nameSp
         )
         for (id in CARD_COUNT_IDS) {
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, plan.numberSp)
@@ -325,10 +327,10 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         private const val REFRESH_REQUEST_CODE = 4117
 
         /**
-         * `RemoteViews(sizeMap)` için üretilecek en fazla varyant sayısı: her varyant tam bir
-         * RemoteViews + içerik demektir, gereksiz bellek/parcel maliyeti yaratmayalım.
+         * Etiket gizlendiğinde `setTextViewTextSize` yine de çağrılır (0sp geçersiz olurdu);
+         * kullanılan değer [WidgetSizePolicy.MIN_LAYOUT_LABEL_SP] ile aynı alt sınırdır.
          */
-        private const val MAX_VARIANTS = 6
+        private val MIN_VISIBLE_TEXT_SP = WidgetSizePolicy.MIN_LAYOUT_LABEL_SP
 
         /** Kart sayıları (Alındı / Bekliyor / Alınmadı). */
         private val CARD_COUNT_IDS = intArrayOf(

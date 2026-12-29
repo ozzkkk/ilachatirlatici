@@ -1,29 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Ana ekran widget düzeni (Bugün özeti).
+  Ana ekran widget düzeni — KESİN 3 × 2 (yalnızca iki satır).
 
-  Issue #120: widget artık gerçekten yeniden boyutlandırılabildiği için içerik de boyuta uymalı.
-  - Buradaki varsayılan değerler NORMAL yükseklik bandıdır (WidgetSizePolicy); sağlayıcı boyuta
-    göre yazı boyutlarını, kenar boşluğunu ve ilaç adı görünürlüğünü çalışma anında ezer.
-  - Alındı / Bekliyor / Alınmadı kartları HER BOYUTTA TEK SATIRDA kalır (tasarım kararı: iki
-    sütunlu yerleşim yok). Kart genişliği ve yatay alt sınır TEK yerden türetilir:
-    WidgetSizePolicy.MIN_CARD_WIDTH_DP (52dp = en uzun etiket "ALINMADI" 47.02dp @10sp + 2 × 1dp
-    iç boşluk + 2dp pay) ve MIN_RESIZE_WIDTH_DP (3 × 52 + 2 × 3 + 2 × 8 = 178dp). Widget bu
-    genişliğin altına indirilemez; etiket boyutu ayrıca kart genişliğine ve sistem yazı ölçeğine
-    göre sınırlanır, böylece metin hiçbir boyutta kırpılmaz.
-  - "Sıradaki İlaç" kartı sabit (wrap_content) ve kompakt yüksekliktedir: saat ile ilaç adı aynı
-    satırda durur. Böylece kart, widget yükseldikçe şişip yeşil alanı doldurmaz.
+  1. satır: solda "SIRADAKİ İLAÇ" etiketi ve ilaç adı, sağda büyük ve okunaklı saat.
+            (Saat satırın sağ kenarında, ilaç adı etiketin altında TAM kart genişliğinde durur;
+            ad sağdaki saatin yanına sıkıştırılsaydı en dar boyutta kırpılırdı.)
+  2. satır: ALINDI – BEKLİYOR – ALINMADI; eşit genişlikte, tek satırda, içeriği kadar yüksek.
 
-  Issue #122 (üst/alt boşluk): kök düzen İÇERİĞİ ORTALAMAZ (`gravity="center_vertical"` yok) —
-  ortalama, launcher içerikten yüksek bir alan verdiğinde artan yüksekliği iki yana ölü yeşil
-  boşluk olarak dağıtıyordu. Artan alanı kart satırı (`layout_weight="1"`) emer.
-  Kök dikey boşluk 6dp (yatay 8dp korunur), "Sıradaki İlaç" kartının dikey iç boşluğu 4dp.
+  İlk satırda etiket ile saat yan yana sığmazsa boyutlar ölçüme dayalı küçülür
+  (WidgetSizePolicy.firstRowSpFor; "SIRADAKİ İLAÇ" 6.8755 em, "23:45" 2.5771 em) — kırpılma yok.
 
-  Issue #125 (kartlar dikeyde şişiyordu): kart satırı ağırlıklı olmaya devam eder, ama kartlar
-  `match_parent` DEĞİL `wrap_content` ve satır `gravity="center_vertical"` taşır. Böylece
-  kutular her zaman içerik yüksekliğinde (sayı + etiket + 2 × CARD_VERTICAL_PADDING_DP) kalır;
-  widget büyüdüğünde yeşil kutu şişmez, yalnızca kartların çevresindeki nefes payı artar.
-  Sayı ve etiket kart içinde hem yatay hem dikey ortalanır (kart `gravity="center"`).
+  Başka satır yok: eski "İlaç Takip · Bugün" başlığı kaldırıldı (gereksiz başlık/satır).
+  Boş durum mesajı (@id/widgetSubtitle) yalnızca veri yokken görünür; normal durumda `gone`
+  olduğu için yer kaplamaz.
+
+  Boyut kaynağı tek: WidgetSizePolicy (Kotlin). Buradaki değerler NORMAL bandın varsayılanlarıdır;
+  sağlayıcı (MedicineWidgetProvider) boyuta göre yazı boyutlarını ve dikey boşlukları çalışma
+  anında ezer. Kart genişliğinin alt sınırı ölçüme dayanır: en uzun etiket "ALINMADI" Roboto
+  Bold'da 4.7021 em = 10sp'de 47.02dp; kart = 48 + 2 × 1dp iç boşluk + 2dp pay = 52dp;
+  3 × 52 + 2 × 3 (ara boşluk) + 2 × 8 (kenar) = 178dp (minResizeWidth).
+
+  Dikey davranış:
+  - Kart satırı `layout_weight="1"`: artan dikey alan alta ölü boşluk olarak yığılmaz, satır içinde
+    dengelenir (Issue #122).
+  - Kartlar `wrap_content`: kutu yüksekliği = sayı + etiket + 2 × CARD_VERTICAL_PADDING_DP; widget
+    büyüdükçe yeşil kutular UZAMAZ (Issue #125).
+  - Satır aralığı ROW_GAP_DP (5dp); kök dikey boşluk 6dp (yatay 8dp korunur).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
@@ -36,106 +38,78 @@
     android:paddingEnd="8dp"
     android:paddingBottom="6dp">
 
-    <TextView
-        android:id="@+id/widgetTitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:text="İlaç Takip · Bugün"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
+    <!-- Yalnız veri yokken görünür: kalan alanı kaplar, mesajı dikeyde ortalar. -->
     <TextView
         android:id="@+id/widgetSubtitle"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
         android:text="Kayıtlı veri yok — uygulamayı açın"
         android:textColor="#E6F4EE"
         android:textSize="11sp"
         android:visibility="gone" />
 
+    <!-- 1. satır: solda etiket + ilaç adı, sağda büyük saat -->
     <LinearLayout
         android:id="@+id/widgetNextCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
         android:background="@drawable/widget_next_bg"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingStart="8dp"
         android:paddingTop="4dp"
         android:paddingEnd="8dp"
         android:paddingBottom="4dp">
 
-        <ImageView
-            android:id="@+id/widgetClock"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:contentDescription="Saat"
-            android:src="@drawable/ic_widget_clock" />
-
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widgetNextLabel"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:maxLines="1"
                 android:text="SIRADAKİ İLAÇ"
                 android:textColor="#F0FAF6"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/widgetNextTime"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/widgetNextTime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:text="--:--"
-                    android:textColor="#FFFFFF"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widgetNextName"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text=""
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="--:--"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp"
+                android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widgetNextName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <!--
-      Alındı / Bekliyor / Alınmadı: her boyutta TEK satırda, eşit genişlikte.
-      Issue #125: kartlar artık içeriği kadar yüksek (wrap_content). Önceki sürümde kartlar
-      `match_parent` olduğu için satırın tüm yüksekliğini dolduruyor, widget büyüdükçe yeşil
-      kutular dikeyde şişiyordu. Artan dikey alanı satır (layout_weight=1) emer; kartlar bu
-      alanda `gravity="center_vertical"` ile ortalanır, yani kutu boyutu içerikten büyümez
-      (Issue #122'deki "altta ölü yeşil bant" davranışına da dönülmez).
-    -->
+    <!-- 2. satır: Alındı / Bekliyor / Alınmadı — tek satır, eşit genişlik, içerik kadar yükseklik -->
     <LinearLayout
         android:id="@+id/widgetCards"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:layout_weight="1"
         android:baselineAligned="false"
         android:gravity="center_vertical"
