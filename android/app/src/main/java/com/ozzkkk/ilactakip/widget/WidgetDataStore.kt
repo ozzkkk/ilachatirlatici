@@ -3,14 +3,18 @@ package com.ozzkkk.ilactakip.widget
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.TimeZone
 
 /**
  * Ana ekran widget'ının uygulama kapalıyken de okuyabildiği kalıcı özet deposu.
  * WebView tarafındaki kayıtları değiştirmez; yalnızca son senkronize edilen salt okunur
- * özeti (sayılar, bugünkü bekleyen dozlar) SharedPreferences'ta tutar.
+ * özeti (gün blokları: sayılar ve bekleyen dozlar) SharedPreferences'ta tutar.
+ *
+ * Gün seçimi: widget yalnızca cihaz saatine göre BUGÜNÜN gün anahtarına ait bloğu gösterir.
+ * Bugünün bloğu yoksa eski gün verisi gösterilmez.
  *
  * Gizlilik: her kayıt okunurken ve yazılırken normalize edilir. Gizlilik açıksa doz adları
- * kalıcı depoda tutulmaz. Eski şemadaki (ilaç adı/stok içerebilen) kayıtlar silinir.
+ * kalıcı depoda tutulmaz. Eski şemadaki kayıtlar silinir.
  */
 object WidgetDataStore {
     private const val PREFS = "ilac_widget_prefs"
@@ -62,20 +66,40 @@ object WidgetDataStore {
 
     /**
      * Ham kaydı yalnızca izinli alanlarla yeniden kurar. Güncel şema değilse null.
-     * Gizlilik açıksa doz adları çıkarılır. Aynı girdiyle tekrar çağrılınca çıktı değişmez.
+     * Gizlilik açıksa doz adları çıkarılır. Gün blokları tekrarsız ve sınırlı tutulur.
+     * Aynı girdiyle tekrar çağrılınca çıktı değişmez.
      */
     internal fun sanitize(snapshot: JSONObject): JSONObject? {
         val schema = (snapshot.opt("schema") as? Number)?.toInt()
         if (!WidgetSnapshotPolicy.hasCurrentSchema(schema)) return null
         val privacy = WidgetSnapshotPolicy.privacyOf(snapshot.opt("privacy") as? Boolean)
-        val upcomingIn = snapshot.optJSONArray("upcoming") ?: JSONArray()
+        val daysIn = snapshot.optJSONArray("days") ?: JSONArray()
+        val daysOut = JSONArray()
+        val seen = mutableSetOf<String>()
+        for (index in 0 until daysIn.length()) {
+            if (daysOut.length() >= WidgetSnapshotPolicy.MAX_DAYS) break
+            val item = daysIn.optJSONObject(index) ?: continue
+            val day = item.optString("day", "")
+            if (!WidgetSnapshotPolicy.isValidDayKey(day) || !seen.add(day)) continue
+            daysOut.put(sanitizeDay(item, day, privacy))
+        }
+        return JSONObject().apply {
+            put("schema", WidgetSnapshotPolicy.SCHEMA_VERSION)
+            put("privacy", privacy)
+            put("days", daysOut)
+            put("updatedAt", snapshot.optLong("updatedAt", 0L))
+        }
+    }
+
+    private fun sanitizeDay(item: JSONObject, day: String, privacy: Boolean): JSONObject {
+        val upcomingIn = item.optJSONArray("upcoming") ?: JSONArray()
         val upcomingOut = JSONArray()
         for (index in 0 until minOf(upcomingIn.length(), MAX_UPCOMING)) {
-            val item = upcomingIn.optJSONObject(index) ?: continue
-            val atMs = (item.opt("atMs") as? Number)?.toLong() ?: continue
-            val time = item.optString("time", "").trim()
+            val entry = upcomingIn.optJSONObject(index) ?: continue
+            val atMs = (entry.opt("atMs") as? Number)?.toLong() ?: continue
+            val time = entry.optString("time", "").trim()
             if (time.isEmpty()) continue
-            val name = if (privacy) "" else item.optString("name", "").trim()
+            val name = if (privacy) "" else entry.optString("name", "").trim()
             upcomingOut.put(JSONObject().apply {
                 put("atMs", atMs)
                 put("time", time)
@@ -83,25 +107,38 @@ object WidgetDataStore {
             })
         }
         return JSONObject().apply {
-            put("schema", WidgetSnapshotPolicy.SCHEMA_VERSION)
-            put("privacy", privacy)
-            put("taken", WidgetSnapshotPolicy.count((snapshot.opt("taken") as? Number)?.toInt()))
-            put("waiting", WidgetSnapshotPolicy.count((snapshot.opt("waiting") as? Number)?.toInt()))
-            put("missed", WidgetSnapshotPolicy.count((snapshot.opt("missed") as? Number)?.toInt()))
+            put("day", day)
+            put("taken", WidgetSnapshotPolicy.count((item.opt("taken") as? Number)?.toInt()))
+            put("waiting", WidgetSnapshotPolicy.count((item.opt("waiting") as? Number)?.toInt()))
+            put("missed", WidgetSnapshotPolicy.count((item.opt("missed") as? Number)?.toInt()))
             put("upcoming", upcomingOut)
-            put("updatedAt", snapshot.optLong("updatedAt", 0L))
         }
+    }
+
+    /**
+     * Bugünün (cihaz saatine göre) gün bloğu. Bugüne ait blok yoksa null:
+     * eski günün verisi yeni günmüş gibi gösterilmez.
+     */
+    fun todayBlock(
+        snapshot: JSONObject?,
+        nowMs: Long,
+        zone: TimeZone = TimeZone.getDefault()
+    ): JSONObject? {
+        val days = snapshot?.optJSONArray("days") ?: return null
+        val keys = (0 until days.length()).map { days.optJSONObject(it)?.optString("day", "") ?: "" }
+        val index = WidgetSnapshotPolicy.dayIndex(keys, WidgetSnapshotPolicy.dayKeyOf(nowMs, zone))
+        return if (index >= 0) days.optJSONObject(index) else null
     }
 
     fun isPrivate(snapshot: JSONObject?): Boolean =
         WidgetSnapshotPolicy.privacyOf(snapshot?.opt("privacy") as? Boolean)
 
-    fun taken(snapshot: JSONObject?): Int = WidgetSnapshotPolicy.count(snapshot?.optInt("taken"))
-    fun waiting(snapshot: JSONObject?): Int = WidgetSnapshotPolicy.count(snapshot?.optInt("waiting"))
-    fun missed(snapshot: JSONObject?): Int = WidgetSnapshotPolicy.count(snapshot?.optInt("missed"))
+    fun taken(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("taken"))
+    fun waiting(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("waiting"))
+    fun missed(block: JSONObject?): Int = WidgetSnapshotPolicy.count(block?.optInt("missed"))
 
-    fun upcoming(snapshot: JSONObject?): List<Upcoming> {
-        val array = snapshot?.optJSONArray("upcoming") ?: return emptyList()
+    fun upcoming(block: JSONObject?): List<Upcoming> {
+        val array = block?.optJSONArray("upcoming") ?: return emptyList()
         val out = mutableListOf<Upcoming>()
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index) ?: continue

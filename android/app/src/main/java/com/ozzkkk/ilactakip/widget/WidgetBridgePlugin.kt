@@ -23,14 +23,12 @@ class WidgetBridgePlugin : Plugin() {
     fun sync(call: PluginCall) {
         // Gizlilik ve şema kontrolü WidgetDataStore.sanitize içinde zorlanır (tek nokta):
         // açıksa doz adları diske yazılmaz, eksik gizlilik anahtarı güvenli tarafta (açık) sayılır.
-        val upcoming = call.getArray("upcoming") ?: JSONArray()
+        // Gün blokları (days): her biri kendi gün anahtarını taşır; seçim WidgetDataStore.todayBlock ile.
+        val days = call.getArray("days") ?: JSONArray()
         val snapshot = JSONObject().apply {
             put("schema", WidgetSnapshotPolicy.SCHEMA_VERSION)
             put("privacy", call.getBoolean("privacy") ?: true)
-            put("taken", call.getInt("taken") ?: 0)
-            put("waiting", call.getInt("waiting") ?: 0)
-            put("missed", call.getInt("missed") ?: 0)
-            put("upcoming", upcoming)
+            put("days", days)
             put("updatedAt", call.getLong("updatedAt") ?: System.currentTimeMillis())
         }
 
@@ -43,7 +41,7 @@ class WidgetBridgePlugin : Plugin() {
         notifyWidgets()
         call.resolve(JSObject().apply {
             put("saved", true)
-            put("waiting", WidgetDataStore.waiting(WidgetDataStore.read(context)))
+            put("waiting", WidgetDataStore.waiting(WidgetDataStore.todayBlock(WidgetDataStore.read(context), System.currentTimeMillis())))
         })
     }
 

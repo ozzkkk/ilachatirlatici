@@ -353,30 +353,44 @@ function widgetBridgePlugin() {
   if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) return null;
   return cap.Plugins && cap.Plugins.WidgetBridge ? cap.Plugins.WidgetBridge : null;
 }
+// Widget, bugünden itibaren bu kadar günün özetini alır. Gün değiştiğinde (uygulama açık
+// olmasa bile) Android tarafı bugünün anahtarına ait bloğu seçer; böylece eski günün
+// sayıları yeni günmüş gibi gösterilmez.
+const WIDGET_DAYS = 7;
+// Bir günün özeti: aynı todayDoses/todayDoseGroupOf hesabı, yalnızca tarih farklı.
+// Hesap başarısız olursa null döner (sahte sıfır sayı gönderilmez).
+function widgetDayPayload(day, privacy) {
+  let doses;
+  try { doses = todayDoses(day); } catch { return null; }
+  const groups = {taken: [], waiting: [], missed: []};
+  for (const dose of doses) groups[todayDoseGroupOf(dose)].push(dose);
+  return {
+    day: dateKeyFrom(day),
+    taken: groups.taken.length,
+    waiting: groups.waiting.length,
+    missed: groups.missed.length,
+    // Gizlilik açıkken doz adı hiç gönderilmez (Android tarafı da zorlar).
+    upcoming: groups.waiting.map(dose => ({
+      atMs: dose.at.getTime(),
+      time: timeLabel(dose.at),
+      name: privacy ? "" : String(reminderMedicineName(dose.reminder) || "")
+    }))
+  };
+}
 function syncWidgetData() {
   const plugin = widgetBridgePlugin();
   if (!plugin || typeof plugin.sync !== "function") return;
   try {
-    // Sayılar ve sıradaki doz, uygulamanın Bugün kartıyla AYNI hesaptan gelir:
-    // todayDoses() + todayDoseGroupOf(). Saati gelmemiş olan seçimi widget tarafında her
-    // güncellemede yapılır (geçmiş saatli doz sıradaki sayılmaz).
-    let doses = [];
-    try { doses = todayDoses(); } catch { doses = []; }
-    const groups = {taken: [], waiting: [], missed: []};
-    for (const dose of doses) groups[todayDoseGroupOf(dose)].push(dose);
     const privacy = !!settings.notificationPrivacy;
-    // Gizlilik açıkken doz adı hiç gönderilmez (Android tarafı da zorlar).
-    const upcoming = groups.waiting.map(dose => ({
-      atMs: dose.at.getTime(),
-      time: timeLabel(dose.at),
-      name: privacy ? "" : String(reminderMedicineName(dose.reminder) || "")
-    }));
+    const today = startOfDay(new Date());
+    const days = [];
+    for (let offset = 0; offset < WIDGET_DAYS; offset++) {
+      const payload = widgetDayPayload(addDays(today, offset), privacy);
+      if (payload) days.push(payload);
+    }
     Promise.resolve(plugin.sync({
       privacy,
-      taken: groups.taken.length,
-      waiting: groups.waiting.length,
-      missed: groups.missed.length,
-      upcoming,
+      days,
       updatedAt: Date.now()
     })).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
   } catch (error) {

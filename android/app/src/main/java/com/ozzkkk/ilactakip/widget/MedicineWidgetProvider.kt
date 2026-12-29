@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.ozzkkk.ilactakip.MainActivity
 import com.ozzkkk.ilactakip.R
+import java.util.TimeZone
 
 /**
  * Android ana ekran widget sağlayıcısı (Bugün özeti).
@@ -31,6 +32,7 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateWidget(context, appWidgetManager, appWidgetId)
         }
+        scheduleNextRefresh(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -52,9 +54,16 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         val snapshot = WidgetDataStore.read(context)
         val nowMs = System.currentTimeMillis()
 
-        if (snapshot == null) {
+        // Bugünün gün bloğu yoksa (eski günün verisi) hiçbir sayı gösterilmez.
+        val block = WidgetDataStore.todayBlock(snapshot, nowMs)
+
+        if (snapshot == null || block == null) {
             views.setViewVisibility(R.id.widgetSubtitle, View.VISIBLE)
-            views.setTextViewText(R.id.widgetSubtitle, "Kayıtlı veri yok — uygulamayı açın")
+            views.setTextViewText(
+                R.id.widgetSubtitle,
+                if (snapshot == null) "Kayıtlı veri yok — uygulamayı açın"
+                else "Bugünün verisi henüz yok — uygulamayı açın"
+            )
             views.setViewVisibility(R.id.widgetNextCard, View.GONE)
             views.setViewVisibility(R.id.widgetCards, View.GONE)
         } else {
@@ -63,10 +72,10 @@ class MedicineWidgetProvider : AppWidgetProvider() {
             views.setViewVisibility(R.id.widgetCards, View.VISIBLE)
 
             val privacy = WidgetDataStore.isPrivate(snapshot)
-            val taken = WidgetDataStore.taken(snapshot)
-            val waiting = WidgetDataStore.waiting(snapshot)
-            val missed = WidgetDataStore.missed(snapshot)
-            val upcoming = WidgetDataStore.upcoming(snapshot)
+            val taken = WidgetDataStore.taken(block)
+            val waiting = WidgetDataStore.waiting(block)
+            val missed = WidgetDataStore.missed(block)
+            val upcoming = WidgetDataStore.upcoming(block)
 
             // Sıradaki doz: saati henüz gelmemiş en erken bekleyen doz.
             val nextIndex = WidgetSnapshotPolicy.nextIndex(upcoming.map { it.atMs }, nowMs)
@@ -101,9 +110,6 @@ class MedicineWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widgetTakenCount, taken.toString())
             views.setTextViewText(R.id.widgetWaitingCount, waiting.toString())
             views.setTextViewText(R.id.widgetMissedCount, missed.toString())
-
-            // Sıradaki dozun saati geldiğinde widget'ı yenile (geçmiş doz sıradaki görünmesin).
-            if (next != null) scheduleRefresh(context, next.atMs + REFRESH_DELAY_MS)
         }
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
@@ -127,12 +133,25 @@ class MedicineWidgetProvider : AppWidgetProvider() {
         return minHeight in 1 until COMPACT_HEIGHT_DP
     }
 
-    /** Sıradaki dozun saati geldiğinde widget'ı yenilemek için hafif (izin gerektirmeyen) alarm. */
-    private fun scheduleRefresh(context: Context, atMs: Long) {
+    /**
+     * Tek yenileme alarmı: sıradaki dozun saati ile ertesi gece yarısından hangisi önceyse
+     * o an kurulur. Doz ve gün değişimi ayrı alarm olmadığı için birbirinin yerini almaz.
+     * Gün değişiminde widget, uygulama açık olmasa da bugünün gün bloğuna geçer.
+     * İzin gerektirmez; Doze'da da çalışması için setAndAllowWhileIdle kullanılır.
+     */
+    private fun scheduleNextRefresh(context: Context) {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, MedicineWidgetProvider::class.java))
         if (ids.isEmpty()) return
+        val snapshot = WidgetDataStore.read(context) ?: return
+        val nowMs = System.currentTimeMillis()
+        val zone = TimeZone.getDefault()
+        val upcoming = WidgetDataStore.upcoming(WidgetDataStore.todayBlock(snapshot, nowMs, zone))
+        val nextIndex = WidgetSnapshotPolicy.nextIndex(upcoming.map { it.atMs }, nowMs)
+        val nextDoseAt = if (nextIndex >= 0) upcoming[nextIndex].atMs else null
+        val atMs = WidgetSnapshotPolicy.nextRefreshMs(nowMs, nextDoseAt, zone)
+
         val intent = Intent(context, MedicineWidgetProvider::class.java).apply {
             action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
@@ -143,12 +162,11 @@ class MedicineWidgetProvider : AppWidgetProvider() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        alarm.set(AlarmManager.RTC, atMs, pending)
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC, atMs, pending)
     }
 
     companion object {
         private const val REFRESH_REQUEST_CODE = 4117
-        private const val REFRESH_DELAY_MS = 1000L
         private const val COMPACT_HEIGHT_DP = 150
     }
 }

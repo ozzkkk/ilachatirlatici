@@ -30,6 +30,14 @@ const reminders = [
   { id: "r2", kind: "medicine", medicineId: "m2", repeat: "daily", time: "20:00", startDate: "2026-12-01", enabled: true }
 ];
 
+// Son senkronize özet: bugünün bloğu düz alanlarda (taken/waiting/missed/upcoming),
+// tüm gün blokları "days" altında. Sızıntı kontrolü tüm günleri görür.
+const todayKey = "2026-12-24";
+const flatten = payload => {
+  const today = (payload.days || []).find(d => d.day === todayKey) || {taken: 0, waiting: 0, missed: 0, upcoming: []};
+  return {privacy: payload.privacy, ...today, days: payload.days};
+};
+
 function harness(settings, extra = {}) {
   const syncCalls = [];
   const storage = { [REMINDER_STORE]: extra.reminders || reminders, [REMINDER_LOG_STORE]: {} };
@@ -45,7 +53,7 @@ function harness(settings, extra = {}) {
       };
     }
   });
-  return { app, syncCalls, last: () => syncCalls[syncCalls.length - 1] };
+  return { app, syncCalls, last: () => flatten(syncCalls[syncCalls.length - 1]) };
 }
 const leaksSecret = payload => SECRET.some(word => JSON.stringify(payload).includes(word));
 

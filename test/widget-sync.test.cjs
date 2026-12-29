@@ -44,6 +44,14 @@ const logFor = () => ({
   "r_c|2026-12-24T08:00": { state: "missed", at: 1 }
 });
 
+// Son senkronize özet: bugünün bloğu düz alanlarda (taken/waiting/missed/upcoming),
+// tüm gün blokları "days" altında. Sızıntı kontrolü tüm günleri görür.
+const todayKey = "2026-12-24";
+const flatten = payload => {
+  const today = (payload.days || []).find(d => d.day === todayKey) || {taken: 0, waiting: 0, missed: 0, upcoming: []};
+  return {privacy: payload.privacy, ...today, days: payload.days};
+};
+
 function harness(settings, extra = {}) {
   const syncCalls = [];
   const storage = {
@@ -62,7 +70,7 @@ function harness(settings, extra = {}) {
       };
     }
   });
-  return { app, syncCalls, last: () => syncCalls[syncCalls.length - 1] };
+  return { app, syncCalls, last: () => flatten(syncCalls[syncCalls.length - 1]) };
 }
 
 (async () => {
@@ -70,7 +78,7 @@ function harness(settings, extra = {}) {
   let h = harness({ notificationPrivacy: false });
   await tick();
   let p = h.last();
-  check("şema 2 ile gönderildi (privacy/taken/waiting/missed/upcoming)", [p.privacy, p.taken, p.waiting, p.missed, Array.isArray(p.upcoming)], [false, 1, 3, 1, true]);
+  check("şema 3 ile gönderildi (privacy/taken/waiting/missed/upcoming)", [p.privacy, p.taken, p.waiting, p.missed, Array.isArray(p.upcoming)], [false, 1, 3, 1, true]);
   check("bekleyen dozlar saatiyle sıralı", p.upcoming.map(item => item.time), ["07:00", "11:00", "20:00"]);
   check("gizlilik kapalıyken doz adı gider", p.upcoming.map(item => item.name), ["Ecopirin 100 mg", "Ecopirin 100 mg", "Ecopirin 100 mg"]);
   check("kapalı/randevu dozları sayılara girmez (toplam 5)", p.taken + p.waiting + p.missed, 5);
@@ -106,6 +114,26 @@ function harness(settings, extra = {}) {
   }));
   await tick();
   check("ilaç değişimi storage olayıyla widget'a gider", h.syncCalls.length > countBefore, true);
+  h.app.close();
+
+  // 6) Gün blokları: 7 gün, yerel gün anahtarları ardışık; yarının kaydı bugüne karışmaz
+  const tomorrowLog = { ...logFor(), "r_a|2026-12-25T09:00": { state: "taken", at: 3 } };
+  h = harness({ notificationPrivacy: false }, { log: tomorrowLog });
+  await tick();
+  let days = h.last().days;
+  check("7 gün bloğu gönderilir", days.length, 7);
+  check("gün anahtarları bugünden başlayıp ardışık", days.map(d => d.day), ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]);
+  check("bugünün sayıları yarının kaydından etkilenmez (1/3/1)", [days[0].taken, days[0].waiting, days[0].missed], [1, 3, 1]);
+  check("yarının sayıları kendi kaydıyla gelir (1/4/0)", [days[1].taken, days[1].waiting, days[1].missed], [1, 4, 0]);
+  check("her gün aynı doz sayısını toplar (randevu/kapalı hariç 5)", days.every(d => d.taken + d.waiting + d.missed === 5), true);
+  h.app.close();
+
+  // 7) Gizlilik açıkken tüm günlerin dozlarında ad yok
+  h = harness({ notificationPrivacy: true });
+  await tick();
+  days = h.last().days;
+  check("gizlilik açık: bütün günlerin doz adları boş", days.flatMap(d => d.upcoming).every(item => item.name === ""), true);
+  check("gizlilik açık: gün blokları yine de gönderilir", days.length, 7);
   h.app.close();
 
   // 5) Kaynak uyumu: sağlayıcının kullandığı tüm view kimlikleri ve çizilebilir kaynaklar mevcut
