@@ -77,7 +77,11 @@ jobs:
         run: npm run sync
       - name: Android birim testleri
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon --console=plain --stacktrace
+        # Günlük dosyaya da yazılır: run günlükleri bu ortamda indirilemiyor, hata durumunda
+        # aşağıdaki özet adımı derleyici/test hatalarını annotation olarak yayınlar.
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --no-daemon --console=plain --stacktrace 2>&1 | tee ../gradle-build.log
       - name: Assemble debug APK
         working-directory: android
         env:
@@ -118,6 +122,19 @@ jobs:
           grep -E "^(e|w): |error: " gradle-build.log | head -12 | while IFS= read -r line; do
             echo "::error::${line//::/_}"
           done
+          # Birim testi başarısızlıkları "e:" satırı üretmez; XML sonuçlarından okunur.
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob('android/app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for failure in case.findall('failure'):
+                      message = (failure.get('message') or failure.text or '').replace('\n', ' ')[:200]
+                      print(f"::error::{case.get('classname')}.{case.get('name')}: {message}")
+          PY
       - name: Ana ekran widget paket doğrulaması
         # Samsung/One UI widget listesi, APK'da widget receiver, provider XML'i, layout ve
         # sınıf yoksa widget'ı hiç göstermez. Bu adım eksik paketlemeyi derlemede yakalar.
