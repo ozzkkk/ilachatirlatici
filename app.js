@@ -347,60 +347,10 @@ if(medicines.length) {
   try { localStorage.setItem(STORE,JSON.stringify(medicines)); }
   catch(error) { console.warn("Eski ilaç kayıtları güncellenemedi:",error); }
 }
-// Android ana ekran widget'ına salt okunur gerçek özet verisini aktarır (PWA'da sessizce atlar).
-function widgetBridgePlugin() {
-  const cap = typeof window !== "undefined" ? window.Capacitor : null;
-  if (!cap || typeof cap.isNativePlatform !== "function" || !cap.isNativePlatform()) return null;
-  return cap.Plugins && cap.Plugins.WidgetBridge ? cap.Plugins.WidgetBridge : null;
-}
-// Widget, bugünden itibaren bu kadar günün özetini alır. Gün değiştiğinde (uygulama açık
-// olmasa bile) Android tarafı bugünün anahtarına ait bloğu seçer; böylece eski günün
-// sayıları yeni günmüş gibi gösterilmez.
-const WIDGET_DAYS = 7;
-// Bir günün özeti: aynı todayDoses/todayDoseGroupOf hesabı, yalnızca tarih farklı.
-// Hesap başarısız olursa null döner (sahte sıfır sayı gönderilmez).
-function widgetDayPayload(day, privacy) {
-  let doses;
-  try { doses = todayDoses(day); } catch { return null; }
-  const groups = {taken: [], waiting: [], missed: []};
-  for (const dose of doses) groups[todayDoseGroupOf(dose)].push(dose);
-  return {
-    day: dateKeyFrom(day),
-    taken: groups.taken.length,
-    waiting: groups.waiting.length,
-    missed: groups.missed.length,
-    // Gizlilik açıkken doz adı hiç gönderilmez (Android tarafı da zorlar).
-    upcoming: groups.waiting.map(dose => ({
-      atMs: dose.at.getTime(),
-      time: timeLabel(dose.at),
-      name: privacy ? "" : String(reminderMedicineName(dose.reminder) || "")
-    }))
-  };
-}
-function syncWidgetData() {
-  const plugin = widgetBridgePlugin();
-  if (!plugin || typeof plugin.sync !== "function") return;
-  try {
-    const privacy = !!settings.notificationPrivacy;
-    const today = startOfDay(new Date());
-    const days = [];
-    for (let offset = 0; offset < WIDGET_DAYS; offset++) {
-      const payload = widgetDayPayload(addDays(today, offset), privacy);
-      if (payload) days.push(payload);
-    }
-    Promise.resolve(plugin.sync({
-      privacy,
-      days,
-      updatedAt: Date.now()
-    })).catch(error => console.warn("Widget verisi eşitlenemedi:", error));
-  } catch (error) {
-    console.warn("Widget verisi hazırlanamadı:", error);
-  }
-}
 const save=()=>{
   try {localStorage.setItem(STORE,JSON.stringify(medicines));pushSnapshot(medicines);}
   catch(error){$("status").textContent="Kayıt tarayıcıya yazılamadı: "+(error.message||error);}
-  render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();syncWidgetData();
+  render();checkMedicineAlerts();setupNotificationPermissionPrompt();syncNativeNotifications();
 };
 const BACKUP_FORMAT = "ilac-takip-backup";
 // sürüm 1: yalnız ilaç listesi · sürüm 2: + hatırlatıcılar, doz geçmişi, doz notları, tercihler
@@ -675,7 +625,7 @@ async function restoreBackupFile(file) {
     render();
     checkMedicineAlerts();
     syncNativeNotifications(true);
-    syncWidgetData();
+    
     $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
       + " yedekten geri yüklendi.";
   } catch(error) {
@@ -1172,7 +1122,7 @@ function writeReminders(list) {
   reminders = list.map(normalizeReminder);
   try { localStorage.setItem(REMINDER_STORE, JSON.stringify(reminders)); }
   catch (error) { $("status").textContent = "Hatırlatıcılar kaydedilemedi: " + (error.message || error); }
-  syncWidgetData();
+  
 }
 // Geri yüklemede doz geçmişi de aynı sınıra budanır (writeReminderLog ile aynı kural);
 // budama yazmadan ÖNCE yapıldığı için atomik yazma tek setItem ile gerçekleşir.
@@ -1197,8 +1147,7 @@ function writeReminderLog(log) {
     for (const stale of keys.slice(0, keys.length - REMINDER_LOG_LIMIT)) delete log[stale];
   }
   try { localStorage.setItem(REMINDER_LOG_STORE, JSON.stringify(log)); } catch {}
-  // Doz durumu değişince (Alındı/Atlandı/Ertelendi) widget de hemen güncellensin.
-  syncWidgetData();
+  
 }
 const reminderLogKey = (reminderId, at) => reminderId + "|" + occurrenceKey(at);
 // "skipped" = alarm kapatıldı ama ilaç kullanılmadı (uyarı görünür), "dismissed" = uyarı gizlendi.
@@ -4898,7 +4847,7 @@ $("applySettings").addEventListener("click", () => {
   reconcileStock();
   scheduleStockDeduction();
   applyTextScale();
-  syncWidgetData();
+  
   applyListView();
   renderSettingsDialog();
   $("settingsDialog").close();
@@ -4950,22 +4899,18 @@ if ("serviceWorker" in navigator) {
 // Aynı tarayıcıda başka bir sekmede yapılan değişiklikler bu sekmeye de yansısın
 // (son yazan kazanır yerine, liste her iki sekmede de güncel kalır).
 window.addEventListener("storage", event => {
-  // Gizlilik ayarı başka sekmede değişirse widget de hemen buna uysun.
-  if (event.key === SETTINGS_STORE) { settings = readSettings(); syncWidgetData(); return; }
-  // Başka sekmede doz durumu değişirse (Alındı/Atlandı) widget de güncellensin.
-  if (event.key === REMINDER_LOG_STORE) { syncWidgetData(); return; }
   if (event.key !== STORE) return;
   let stored;
   try { stored = JSON.parse(event.newValue || "[]"); } catch { return; }
   if (!Array.isArray(stored)) return;
   medicines = stored.filter(m => m && typeof m === "object").map(normalizeMedicine);
   selectedIds.clear();
-  render(); checkMedicineAlerts(); syncWidgetData();
+  render(); checkMedicineAlerts(); 
   $("status").textContent = "Başka bir sekmede yapılan değişiklikler yüklendi.";
 });
 applyTextScale();
 reminders = readReminders();
-syncWidgetData();
+
 applyVersionLabels();
 renderReminderBanner();
 bindReminderNotificationAction();
