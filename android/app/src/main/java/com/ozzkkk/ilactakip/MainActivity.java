@@ -11,7 +11,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 import com.ozzkkk.ilactakip.alarm.AlarmPlugin;
-import com.ozzkkk.ilactakip.widget.WidgetBridgePlugin;
 
 public class MainActivity extends BridgeActivity {
     // Durum çubuğu / navigasyon çubuğu yüksekliği (dp = CSS px) — web katmanına aktarılır.
@@ -26,8 +25,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AlarmPlugin.class);
         // Yedek/rapor dosyalarını İndirilenler'e yazan ve paylaşan köprü (Tur 30).
         registerPlugin(SaveFilePlugin.class);
-        // Ana ekran widget'ı için tek yönlü veri köprüsü.
-        registerPlugin(WidgetBridgePlugin.class);
         super.onCreate(savedInstanceState);
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView != null) {
