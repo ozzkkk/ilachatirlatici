@@ -239,8 +239,12 @@ class WidgetSizePolicyTest {
         assertEquals(WidgetSizePolicy.TARGET_ROWS, aospSpan(WidgetSizePolicy.DEFAULT_HEIGHT_DP, 113))
         // Alt sınır (minResizeHeight = 150dp) aynı ızgarada 2 satır: 1 satıra inilmez.
         assertEquals(WidgetSizePolicy.TARGET_ROWS, aospSpan(WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP, 113))
-        // 1 satır ≈ 97dp < içerik: bu yüzden alt sınırın 1 satıra inmemesi doğru.
-        assertTrue(113 > WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.SHORT))
+        // 1 satır ≈ hücre − dolgu = 97dp < içerik (123dp): alt sınırın 1 satıra inmemesi doğru.
+        val oneRowFrameDp = 113 - 16
+        assertTrue(
+            "1 satırlık çerçeve ($oneRowFrameDp dp) içeriğe yetmemeli",
+            oneRowFrameDp < WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.SHORT)
+        )
         // 4 satırlı ızgarada tek satır kırpmaz: hücre yüksekliği (≥200dp) içerikten büyük.
         assertTrue(200 >= WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.bandFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP)))
     }
