@@ -177,6 +177,8 @@ Karar kuralları:
 | `sığıyor = TAŞMA` | Punto/boşluk veya içerik yüksekliği (`requiredHeightDp`) gözden geçirilir |
 | Yatay ekranda tam yükseklik | Kabul edilir veya `maxResizeHeight` ile sınırlanır (dikey büyüme sınırlanır) |
 
+Hücre matematiği, `minHeight`/`minResizeHeight`/`gravity` çözümlemesi ve **tek öneri + doğrulama testi** için: [widget-size-diagnosis.md](widget-size-diagnosis.md) (Tur 56, kod değişikliği yok).
+
 ## 6. Testlerin durumu
 
 - `WidgetDiagnosticsFormatTest` (JVM): rapor biçimlendirmesi, `sığıyor/pay` hesabı, JSON kaçışı.
