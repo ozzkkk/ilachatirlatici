@@ -16,7 +16,12 @@
     İçerik, EN BÜYÜK sistem yazı ölçeğinde (×1.3) WidgetSizePolicy.requiredHeightDp ile hesaplanır:
       SHORT 123dp · NORMAL 125dp · TALL 137dp.
     minResizeHeight = 150dp  → iki satırlık içeriğe pay bırakır (123dp + 27dp)
-    minHeight = 220dp        → iki satırlık varsayılan (rehber: 2 × 118 − 16)
+    minHeight = 200dp        → iki satırlık varsayılan (Tur 57, Issue #121).
+      Ölçülen ızgarada (hücre ≈113dp, boşluk 8dp, host dolgusu 16dp) AOSP `getSpan`:
+        ceil((220 + 24) / 121) = 3 satır  → widget 3 satırda doğuyordu (~340dp çerçeve)
+        ceil((200 + 24) / 121) = 2 satır  → varsayılan 2 satır (~220dp çerçeve)
+      220dp eşiği (≤218dp) 2dp farkla aşıyordu; 200dp pay bırakır. 5 satırlı ızgaralarda
+      (120-150dp hücre) 200dp yine 2 satıra yuvarlanır; alt sınır min(2, 2) = 2 satır kalır.
 
   Android'in resmi davranışı (AppWidgetProviderInfo / "Provide flexible widget layouts"):
   - minWidth/minHeight: widget'ın varsayılan (başlangıç) boyutu.
@@ -24,7 +29,7 @@
     YERİNE kullanır → 3 × 2. Desteklemeyen launcher/Android 11 ve altında minWidth/minHeight
     geçerlidir; bu yüzden ikisi de 3 × 2 hücreye karşılık gelecek şekilde seçildi.
   - minResizeWidth/minResizeHeight: kullanıcının inebileceği alt sınır; değer minWidth/
-    minHeight'dan BÜYÜKSE yok sayılır → 178 < 180 ve 150 < 220 (geçerli).
+    minHeight'dan BÜYÜKSE yok sayılır → 178 < 180 ve 150 < 200 (geçerli).
   - maxResize* tanımlanmaz: büyüme sınırsız, içerik boyuta uyar (kartlar uzamaz).
 
   Samsung One UI / hücre yuvarlaması — yalnızca XML değerini düşürmek YETMEZ:
@@ -44,7 +49,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_medicine_summary"
     android:minWidth="180dp"
-    android:minHeight="220dp"
+    android:minHeight="200dp"
     android:minResizeWidth="178dp"
     android:minResizeHeight="150dp"
     android:resizeMode="horizontal|vertical"

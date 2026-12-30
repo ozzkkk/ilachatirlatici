@@ -249,10 +249,10 @@ for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2
     attrsById("widgetNextName").layout_width,
     dp(attrsById("widgetNextName").layout_marginStart) === null
   ], ["match_parent", true]);
-  check("varsayılan yükseklik iki satır (politika)", [
+  check("varsayılan yükseklik 200dp / iki satır (politika)", [
     ktConst("DEFAULT_HEIGHT_DP"),
     ktConst("TARGET_ROWS")
-  ], [220, 2]);
+  ], [200, 2]);
 
   // 7) Sağlayıcı boşlukları çalışma anında uygular
   check("sağlayıcı kök dikey boşluğunu uygular", /setViewPadding\(R\.id\.widgetRoot, padH, padV, padH, padV\)/.test(provider), true);

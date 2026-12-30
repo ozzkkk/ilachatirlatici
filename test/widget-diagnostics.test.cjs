@@ -167,17 +167,17 @@ check("saf modülde Android bağımlılığı yok", /^import android/m.test(form
 const info = read(INFO_XML);
 const policy = read(POLICY);
 const policyValue = (attr) => Number((info.match(new RegExp(`android:${attr}="(\\d+)dp"`)) || [])[1]);
-check("XML boyutları değişmedi (180 / 220 / 178 / 150 / 3 / 2)", [
+check("XML boyutları beklenen değerlerde (180 / 200 / 178 / 150 / 3 / 2)", [
   policyValue("minWidth"),
   policyValue("minHeight"),
   policyValue("minResizeWidth"),
   policyValue("minResizeHeight"),
   Number((info.match(/android:targetCellWidth="(\d+)"/) || [])[1]),
   Number((info.match(/android:targetCellHeight="(\d+)"/) || [])[1])
-], [180, 220, 178, 150, 3, 2]);
-check("politika sabitleri değişmedi", [
+], [180, 200, 178, 150, 3, 2]);
+check("politika sabitleri beklenen değerlerde", [
   /const val MIN_RESIZE_HEIGHT_DP = 150/.test(policy),
-  /const val DEFAULT_HEIGHT_DP = 220/.test(policy),
+  /const val DEFAULT_HEIGHT_DP = 200/.test(policy),
   /val DEFAULT_WIDTH_DP: Int = 180/.test(policy)
 ], [true, true, true]);
 check("düzen değişmedi (üç kart tek satır, başlık yok)", [

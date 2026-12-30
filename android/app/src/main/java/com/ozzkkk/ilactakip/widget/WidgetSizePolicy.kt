@@ -29,13 +29,14 @@ package com.ozzkkk.ilactakip.widget
  * üç kart tek satırda: 3 × 52 + 2 × 3 + 2 × 8 = **178dp** ([MIN_RESIZE_WIDTH_DP]).
  *
  * ## Boyut kaynakları (Issue #120, #124)
- * - `minWidth`/`minHeight`: varsayılan (başlangıç) boyut. `minHeight` = **220dp** = iki satırlık
- *   yerleşim (Android rehberi: 2 × 118 − 16), böylece `targetCell*` desteklemeyen launcher'lar da
- *   en az 2 satır verir.
+ * - `minWidth`/`minHeight`: varsayılan (başlangıç) boyut. `minHeight` = **200dp** = iki satırlık
+ *   yerleşim. Tur 57 (Issue #121): 220dp, ölçülen ızgarada (hücre ≈113dp) `ceil(244/121) = 3`
+ *   satıra yuvarlanıp widget'ı 3 satırda doğuruyordu; 200dp aynı ızgarada `ceil(224/121) = 2`
+ *   satırdır ve 5 satırlı ızgaralarda (120-150dp hücre) da 2 satır verir.
  * - `targetCellWidth/targetCellHeight` (API 31+): tanımlıysa launcher bunları `minWidth`/
  *   `minHeight` YERİNE kullanır → 3 × 2.
  * - `minResizeWidth/minResizeHeight`: kullanıcının inebileceği alt sınır; değer `min*`'dan BÜYÜKSE
- *   Android yok sayar → 178 < 180 ve 150 < 220 (geçerli).
+ *   Android yok sayar → 178 < 180 ve 150 < 200 (geçerli).
  * - `onAppWidgetOptionsChanged` **taze** `newOptions` paketini kullanır; `OPTION_APPWIDGET_MIN/MAX_*`
  *   mevcut boyuttur, `OPTION_APPWIDGET_SIZES` yalnızca olası boyutlardır (API 31+ için
  *   `RemoteViews(sizeMap)` varyantları üretilir).
@@ -181,14 +182,21 @@ object WidgetSizePolicy {
     val DEFAULT_WIDTH_DP: Int = 180
 
     /**
-     * Varsayılan (başlangıç) yükseklik = **220dp** = gerçek **iki satırlık** yerleşim.
+     * Varsayılan (başlangıç) yükseklik = **200dp** = gerçek **iki satırlık** yerleşim.
      *
-     * Hesap (Android rehberi, 5×4 ızgara): 2 × 118 − 16 = 220dp. Tek hücre ~120-150dp olduğu için
-     * 220dp `ceil(220 / hücre)` ile hem 5 satırlı (~143dp hücre) hem 4 satırlı (~196dp hücre)
-     * ızgarada 2 satıra yuvarlanır; 180dp ise 4 satırlı ızgarada 1 satıra düşüyordu (içerik
-     * kırpılırdı). 220dp aynı zamanda [requiredHeightDp] değerlerinin üzerindedir.
+     * Tur 57 (Issue #121): cihaz ölçümleri (çerçeve 294 × 340dp, dikey en küçük 220dp) AOSP
+     * `getSpan(size) = ceil((size + hostPadding + cellSpacing) / (cell + cellSpacing))` ile
+     * çözüldüğünde hücre ≈113dp, boşluk 8dp, host dolgusu 16dp çıkıyor:
+     *   - 220dp → `ceil(244 / 121) = **3 satır**` (widget 3 satırda doğuyordu, ~340dp çerçeve)
+     *   - 200dp → `ceil(224 / 121) = **2 satır**` (~220dp çerçeve)
+     * Eşik `≤ 218dp` olduğu için 220dp 2dp farkla 3 satıra düşüyordu; 200dp pay bırakır.
+     * 5 satırlı ızgaralarda (120-150dp hücre) 200dp hâlâ 2 satırdır. 4 satırlı ızgaralarda
+     * (≈190-215dp hücre) 200dp tek satıra yuvarlanır; orada tek satırın kendisi (~200dp) en büyük
+     * içerikten ([requiredHeightDp]`(TALL)` = 137dp) büyük olduğu için kırpma olmaz.
+     * `minResizeHeight` (150dp) değişmedi: alt sınır `min(2, 2) = 2` satır kalır, tek satıra
+     * inilmez (1 satır ≈97dp < içerik).
      */
-    const val DEFAULT_HEIGHT_DP = 220
+    const val DEFAULT_HEIGHT_DP = 200
 
     /**
      * Dikey alt sınır = **150dp**.

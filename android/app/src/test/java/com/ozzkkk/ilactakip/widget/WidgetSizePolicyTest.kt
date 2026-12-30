@@ -205,16 +205,8 @@ class WidgetSizePolicyTest {
 
     @Test
     fun defaultHeightFillsTwoRowsOnOneUiGrid() {
-        // One UI satır yüksekliği ~120-150dp (5 satırlı ızgara) veya ~190-215dp (4 satırlı ızgara);
-        // 220dp her iki durumda da yukarı yuvarlanıp 2 satır olmalı (180dp 4 satırlı ızgarada 1'e
-        // düşüyordu → içerik kırpılıyordu).
-        for (cell in 190..215) {
-            assertEquals(
-                "hücre yüksekliği ${cell}dp: varsayılan yükseklik 2 satır olmalı",
-                WidgetSizePolicy.TARGET_ROWS,
-                WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, cell)
-            )
-        }
+        // Tur 57 (#121): varsayılan 200dp. 5 satırlı ızgaralarda (hücre 120-150dp) yukarı
+        // yuvarlanıp 2 satır olmalı.
         for (cell in 120..150) {
             assertEquals(
                 "hücre yüksekliği ${cell}dp: varsayılan yükseklik 2 satır olmalı",
@@ -222,6 +214,35 @@ class WidgetSizePolicyTest {
                 WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, cell)
             )
         }
+        // 4 satırlı ızgaralarda (hücre ≥ 200dp) 200dp tek satıra yuvarlanır; orada tek satırın
+        // kendisi içerikten büyük olduğu için kırpma olmaz (aşağıdaki test bunu doğrular).
+        for (cell in 200..215) {
+            assertEquals(
+                "hücre yüksekliği ${cell}dp: varsayılan yükseklik 1 satır",
+                1,
+                WidgetSizePolicy.cellsFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP, cell)
+            )
+        }
+    }
+
+    /** AOSP Launcher3 `getSpan`: çerçeve değerini hücreye yuvarlar (dolgu + boşluk dahil). */
+    private fun aospSpan(sizeDp: Int, cellDp: Int, spacingDp: Int = 8, paddingDp: Int = 16): Int =
+        kotlin.math.ceil(
+            (sizeDp + paddingDp + spacingDp).toDouble() / (cellDp + spacingDp)
+        ).toInt()
+
+    @Test
+    fun measuredGridDefaultIsTwoRowsInsteadOfThree() {
+        // Cihaz ölçümü (Tur 56/57, #121): çerçeve 340dp / dikey en küçük 220dp → hücre ≈113dp.
+        // Eski 220dp varsayılan bu ızgarada 3 satıra (≈340dp) yuvarlanıyordu; 200dp 2 satırdır.
+        assertEquals(3, aospSpan(220, 113))
+        assertEquals(WidgetSizePolicy.TARGET_ROWS, aospSpan(WidgetSizePolicy.DEFAULT_HEIGHT_DP, 113))
+        // Alt sınır (minResizeHeight = 150dp) aynı ızgarada 2 satır: 1 satıra inilmez.
+        assertEquals(WidgetSizePolicy.TARGET_ROWS, aospSpan(WidgetSizePolicy.MIN_RESIZE_HEIGHT_DP, 113))
+        // 1 satır ≈ 97dp < içerik: bu yüzden alt sınırın 1 satıra inmemesi doğru.
+        assertTrue(113 > WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.HeightBand.SHORT))
+        // 4 satırlı ızgarada tek satır kırpmaz: hücre yüksekliği (≥200dp) içerikten büyük.
+        assertTrue(200 >= WidgetSizePolicy.requiredHeightDp(WidgetSizePolicy.bandFor(WidgetSizePolicy.DEFAULT_HEIGHT_DP)))
     }
 
     @Test
@@ -404,8 +425,8 @@ class WidgetSizePolicyTest {
     @Test
     fun resizeFloorStaysBelowDefaultSize() {
         // minResize* > min* olursa Android o alanı yok sayar (küçültme yine imkânsız olur).
-        // Varsayılan boyut: 180 × 220dp (medicine_widget_info.xml) → One UI'da 3 × 2 hücre.
-        // 180dp = 3 hücre × 60dp (en dar One UI hücresi); 220dp = 2 × 118 − 16 (iki satır).
+        // Varsayılan boyut: 180 × 200dp (medicine_widget_info.xml, Tur 57) → One UI'da 3 × 2 hücre.
+        // 180dp = 3 hücre × 60dp (en dar One UI hücresi); 200dp = iki satırlık içerik + pay.
         assertEquals(
             WidgetSizePolicy.TARGET_COLUMNS * 60,
             WidgetSizePolicy.DEFAULT_WIDTH_DP
