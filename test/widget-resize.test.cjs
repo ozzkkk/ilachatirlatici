@@ -187,7 +187,9 @@ const textWidthDp = (chars, sp) => chars * 0.6 * sp;
     attrsById("widgetRoot").paddingStart,
     attrsById("widgetRoot").paddingEnd
   ], ["8dp", "8dp"]);
-  check("kök düzeni artık dikeyde ortalamaz (#122 ölü boşluk)", attrsById("widgetRoot").gravity === undefined, true);
+  // Tur 55 (#121): kart satırı ağırlıksız olduğu için kökte ortalama artık boşluk ÜRETMEZ;
+  // görünür içerik grubunu dikeyde ortalar (üst/alt eşit pay).
+  check("kök görünür içeriği dikeyde ortalar (ağırlıklı satır yok)", attrsById("widgetRoot").gravity, "center_vertical");
   check("kontrast renkleri korunur", {
     nextLabel: attrsById("widgetNextLabel").textColor,
     taken: attrsById("widgetTakenCount").textColor,

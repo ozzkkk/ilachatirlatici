@@ -1,8 +1,10 @@
 // Widget boşluk ve yükseklik kuralları (Issue #122/#125 + kesin 3 × 2 yerleşim) — statik
 // kontroller, cihaz gerekmez.
-// - Ölü yeşil boşluğun kaynağı kök düzenin dikeyde ortalamasıydı; kök artık ortalamaz.
-// - Artan dikey alan boşluk olarak değil, kart SATIRINA (layout_weight=1) gider; kartlar
-//   içeriği kadar yüksektir (Issue #125: match_parent kaldırıldı, wrap_content).
+// - Tur 54 (#121): kart satırının ağırlığı kaldırıldı — artan alan iki satır ARASINA girmiyor.
+// - Tur 55 (#121): kök görünür içerik grubunu dikeyde ortalar (gravity="center_vertical"):
+//   artan alan üst/alt kenara eşit dağılır. Ağırlıklı görünür satır OLMADIĞI için ortalama
+//   gerçekten içeriğe uygulanır; boş durumda `widgetSubtitle` (0dp + weight 1) tüm alanı kaplar.
+// - Kartlar içeriği kadar yüksektir (Issue #125: match_parent kaldırıldı, wrap_content).
 // - Kök dikey boşluğu küçük ve yatay boşluktan büyük değil; "Sıradaki İlaç" kartı büyümez.
 // - Hiçbir bileşene keyfî sabit yükseklik verilmez (yalnız wrap_content / match_parent / ağırlık).
 // - Daraltma/genişletmede kırpılma olmaması için bant içerik yükseklikleri sınırlarıyla test edilir.
@@ -50,9 +52,15 @@ for (const m of info.matchAll(/android:(\w+)="([^"]*)"/g)) infoAttrs[m[1]] = m[2
   const cards = attrsById("widgetCards");
   const nextCard = attrsById("widgetNextCard");
 
-  // 1) Ölü boşluğun kaynağı kaldırıldı
-  check("kök düzen dikeyde ortalamaz (ölü boşluk kaynağı)", root.gravity === undefined, true);
+  // 1) Tur 55 (#121): görünür içerik grubu dikeyde ortalanır (tek taraflı boşluk yok)
+  check("kök görünür içeriği dikeyde ortalar", root.gravity, "center_vertical");
   check("kök düzen hâlâ dikey yerleşim", root.orientation, "vertical");
+  check("ortalama yalnız ağırlıksız görünür içerikle çalışır (boş mesaj gone)", [
+    nextCard.layout_weight === undefined,
+    cards.layout_weight === undefined,
+    attrsById("widgetSubtitle").layout_height,
+    attrsById("widgetSubtitle").layout_weight
+  ], [true, true, "0dp", "1"]);
 
   // 2) Kök dikey boşluk küçük, yatay boşluk tasarımdaki 8dp
   check("yatay boşluk 8dp (tasarım korunur)", [root.paddingStart, root.paddingEnd], ["8dp", "8dp"]);
