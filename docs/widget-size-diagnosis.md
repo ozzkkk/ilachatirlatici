@@ -10,7 +10,7 @@
 
 ## 0. Özet (tek paragraf)
 
-Widget'ın dış boyutunu **bizim layout'umuz değil, launcher'ın hücre sayısı** belirliyor. AOSP formülü ve bildirilen iki ölçüm birlikte çözüldüğünde hücre yüksekliği **≈113dp** çıkıyor; bu ızgarada `minHeight=220dp` → **3 satır** (~340dp, bildirilen varsayılan çerçeveyle birebir), `minResizeHeight=150dp` → **2 satır** (~220dp, bildirilen en küçük boyla birebir). Yani widget **3 satırda doğuyor, elle 2 satıra kadar küçülebiliyor, 1 satıra inemiyor** — ve 1 satır (~97dp) içeriğe (135dp) sığmadığı için bu doğru davranış. Dış boyutu gerçekten küçültmenin tek tutarlı yolu **`minHeight`'ı bu ızgarada 2 satıra yuvarlanacak değere (≈200dp) indirmek**; `minResizeHeight`'ı düşürmek 1 satıra izin verip **kırpma** üretir, `gravity` ise tanımı gereği yalnızca içeriği ortalar.
+Widget'ın dış boyutunu **bizim layout'umuz değil, launcher'ın hücre sayısı** belirliyor. AOSP formülü ve bildirilen iki ölçüm birlikte çözüldüğünde hücre yüksekliği **≈113dp** çıkıyor; bu ızgarada `minHeight=220dp` → **3 satır** (~340dp, bildirilen varsayılan çerçeveyle birebir), `minResizeHeight=150dp` → **2 satır** (~220dp, bildirilen en küçük boyla birebir). Yani widget **3 satırda doğuyor, elle 2 satıra kadar küçülebiliyor, 1 satıra inemiyor** — ve 1 satır (~97dp) içeriğe (135dp) sığmadığı için bu doğru davranış. Dış boyutu gerçekten küçültmenin tek tutarlı yolu **`minHeight`'ı bu ızgarada 2 satıra yuvarlanacak değere (≈200dp) indirmek**; `minResizeHeight`'ı düşürmek 1 satıra izin verip **kırpma** üretir, `gravity` ise tanımı gereği yalnızca içeriği ortalar. **Tur 57'de onay üzerine `minHeight` 200dp yapıldı — bkz. §8.**
 
 ---
 
@@ -20,15 +20,15 @@ Widget'ın dış boyutunu **bizim layout'umuz değil, launcher'ın hücre sayıs
 
 | Öğe | Dosya : satır | Değer |
 |---|---|---|
-| `minWidth` | `android/app/src/main/res/xml/medicine_widget_info.xml:46` | `180dp` |
-| `minHeight` | `…/medicine_widget_info.xml:47` | **`220dp`** |
-| `minResizeWidth` | `…/medicine_widget_info.xml:48` | `178dp` |
-| `minResizeHeight` | `…/medicine_widget_info.xml:49` | **`150dp`** |
-| `resizeMode` | `…/medicine_widget_info.xml:50` | `horizontal\|vertical` |
-| `targetCellWidth` / `targetCellHeight` | `…/medicine_widget_info.xml:51-52` | `3` / `2` |
+| `minWidth` | `android/app/src/main/res/xml/medicine_widget_info.xml` (`android:minWidth`) | `180dp` |
+| `minHeight` | `…/medicine_widget_info.xml` (`android:minHeight`) | **`200dp`** (Tur 57; önce `220dp`) |
+| `minResizeWidth` | `…/medicine_widget_info.xml` (`android:minResizeWidth`) | `178dp` |
+| `minResizeHeight` | `…/medicine_widget_info.xml` (`android:minResizeHeight`) | **`150dp`** |
+| `resizeMode` | `…/medicine_widget_info.xml` (`android:resizeMode`) | `horizontal\|vertical` |
+| `targetCellWidth` / `targetCellHeight` | `…/medicine_widget_info.xml` (`android:targetCell*`) | `3` / `2` |
 | `maxResizeWidth/Height` | — | **tanımlı değil** (büyüme sınırsız) |
 | Sağlayıcı kaydı + meta-data | `android/app/src/main/AndroidManifest.xml:57-66` | `.widget.MedicineWidgetProvider` → `@xml/medicine_widget_info` |
-| Kotlin tek kaynak (XML buradan türetilir) | `WidgetSizePolicy.kt:181` `DEFAULT_WIDTH_DP=180`, `:191` `DEFAULT_HEIGHT_DP=220`, `:158` `MIN_RESIZE_WIDTH_DP`, `:208` `MIN_RESIZE_HEIGHT_DP=150`, `:168-169` `TARGET_COLUMNS=3`/`TARGET_ROWS=2`, `:115` `MAX_FONT_SCALE=1.3` | — |
+| Kotlin tek kaynak (XML buradan türetilir) | `WidgetSizePolicy.kt:181` `DEFAULT_WIDTH_DP=180`, `:191` `DEFAULT_HEIGHT_DP=200`, `:158` `MIN_RESIZE_WIDTH_DP`, `:208` `MIN_RESIZE_HEIGHT_DP=150`, `:168-169` `TARGET_COLUMNS=3`/`TARGET_ROWS=2`, `:115` `MAX_FONT_SCALE=1.3` | — |
 | İçerik gereksinimi (politika) | `WidgetSizePolicy.requiredHeightDp()` → SHORT **123**, NORMAL **125**, TALL **137** dp (×1.3 yazı ölçeği) | — |
 
 ### 1.2 Gerçek etkileri (resmî Android davranışı)
@@ -193,6 +193,27 @@ Eksik olan tek şey: **aynı APK'da üç noktalı ölçüm** (varsayılan / dike
 6. Öneri uygulanırsa `DEFAULT_HEIGHT_DP` değişikliği **`TALL_MIN_HEIGHT_DP=250`** bandını ve `requiredHeightDp` kontrollerini etkileyebilir; ilgili `check(...)` ve testlerin güncellenmesi gerekir (bu turda **yapılmadı**).
 
 ---
+
+## 8. Uygulama (Tur 57) — onaylanan tek öneri kodda
+
+Kullanıcı onayı (PR #121) ile **yalnızca iki değer** değişti:
+
+| Dosya | Önce | Sonra |
+|---|---|---|
+| `android/app/src/main/res/xml/medicine_widget_info.xml` (`minHeight`) | `220dp` | **`200dp`** |
+| `android/app/src/main/java/com/ozkkkk/ilactakip/widget/WidgetSizePolicy.kt` → aslı `com/ozzkkk/...` (`DEFAULT_HEIGHT_DP`) | `220` | **`200`** |
+| Diğer her şey | — | `minWidth 180`, `minResizeWidth 178`, `minResizeHeight 150`, `targetCell` 3 × 2, `resizeMode`, bantlar, `ROW_GAP_DP=5`, renkler, puntolar (10sp/22sp), layout: **değişmedi** |
+
+**Yayın:** sürüm `2026.12.25.67` · APK [apk-2026.12.25.67](https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.67/app-debug.apk) (4 484 355 B) ·
+CI `Build Android APK` `52714739651` ✅ (93 birim testi, 0 başarısız) · `Validate` `52714745556` ✅ · `npm test` 1631 PASS.
+
+**Test tarafı:** `WidgetSizePolicyTest` yeni eşiğe göre güncellendi; `measuredGridDefaultIsTwoRowsInsteadOfThree`
+AOSP `getSpan` formülünü (dolgu 16dp + boşluk 8dp, hücre 113dp) doğrudan sınar:
+`span(220) = 3`, `span(200) = 2`, `span(150) = 2` ve 1 satırlık çerçevenin (97dp) içeriğe (123dp) yetmediğini doğrular.
+
+**Sıradaki adım:** §6'daki üç noktalı cihaz ölçümünün `.67` ile tekrarlanması. Beklenen: varsayılan çerçeve
+~**220dp** (2 satır), dikey en küçük değişmez (~220dp), dikey adım ~121dp, 1 satıra inilmez, `sığıyor = SIĞIYOR`.
+Çerçeve 340dp'de kalırsa hipotez çürütülür ve XML'e başka dokunulmaz.
 
 ## Kaynaklar
 

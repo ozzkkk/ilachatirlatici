@@ -11,10 +11,10 @@ gerçek cihazda hangi ölçümlerin yapılacağını ve sonuçların nasıl yoru
 
 | Alan | Değer |
 |---|---|
-| Sürüm | `2026.12.25.66` (debug, sabit debug anahtarıyla imzalı — teşhis bölümü + yerleşim düzeltmeleri) |
-| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.66/app-debug.apk |
+| Sürüm | `2026.12.25.67` (debug, sabit debug anahtarıyla imzalı — teşhis bölümü + yerleşim + varsayılan yükseklik 200dp) |
+| İndirme | https://github.com/ozzkkk/ilachatirlatici/releases/download/apk-2026.12.25.67/app-debug.apk (4 484 355 B) |
 | Kurulum | APK'yı telefona indir → "Bilinmeyen kaynaklara izin ver" → kur. Aynı anahtarla imzalı olduğu için önceki sürümün **üzerine** kurulur. |
-| Doğrulama | CI `Build Android APK` `52691620030` ✅ — 92 birim testi (0 başarısız) + `assembleDebug` + widget paket denetimi; `Validate` `52691626517` ✅. APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
+| Doğrulama | CI `Build Android APK` `52714739651` ✅ — 93 birim testi (0 başarısız) + `assembleDebug` + widget paket denetimi; `Validate` `52714745556` ✅. APK Releases'e yüklendi. Cihazda **çalıştırılmadı**. |
 
 Samsung cihazda ölçüm yaparken bu derlemeyi kullan; teşhis yalnızca bu tür (debuggable) APK'da
 çalışır. Play Store/sürüm derlemesinde hiçbir ölçüm kodu devreye girmez.
@@ -148,7 +148,8 @@ kart satırı) dikey eksende ortalanır; artan alan **üst ve alt kenara eşit**
 | İçerik grubu | `widgetRoot` içinde dikeyde **ortalı** (üst/alt eşit pay) |
 | Üç durum kartı | Üst bölümün **ROW_GAP_DP = 5dp** altında, tek satır, eşit genişlik, `wrap_content` |
 | Boş durum | Bozulmadı: `widgetSubtitle` görünürken `0dp + layout_weight="1"` ile tüm alanı kaplar → ortalama kayması olmaz |
-| Değişmeyenler | `minHeight 220`, `minResizeHeight 150`, tüm politika sabitleri, renkler, puntolar (22sp/10sp), yatay 8dp boşluk |
+| Varsayılan yükseklik | **Tur 57:** `minHeight` 220dp → **200dp** (`DEFAULT_HEIGHT_DP` ile birlikte). Ölçülen ızgarada (hücre ≈113dp) AOSP `getSpan`: 220dp → 3 satır, 200dp → 2 satır |
+| Değişmeyenler | `minResizeHeight 150`, `minWidth 180`, `minResizeWidth 178`, `targetCell` 3 × 2, `resizeMode`, bantlar, renkler, puntolar (22sp/10sp), yatay 8dp boşluk |
 | Not | İçerik çerçeveden büyükse (beklenmez: 123–137dp gereksinim, en küçük çerçeve 150dp) kırpma simetrik olur |
 
 Teşhis raporunda bu değişiklik `kartSatiriDp` alanını etkiler: satır artık esneyip kartları
@@ -173,7 +174,7 @@ Karar kuralları:
 |---|---|
 | En küçük boyutta ölçülen çerçeve ≈ 2 × (ölçülen hücre adımı) | `minResizeHeight = 150dp` cihazda **doğrulandı**, değişiklik gerekmez |
 | En küçük boyutta ≈ 1 × hücre adımı | 1 satıra inilebiliyor → `minResizeHeight` hücre adımı + pay olacak şekilde artırılır (veya `resizeMode` dikey kapatılır) |
-| Başlangıç ≈ 3 × hücre adımı | `minHeight = 220dp` fazla → 2 satır penceresine (`[hücre+1, 2×hücre]`) çekilir |
+| Başlangıç ≈ 3 × hücre adımı | `minHeight = 220dp` fazla → 2 satır penceresine (`[hücre+1, 2×hücre]`) çekilir (**Tur 57'de 200dp yapıldı**; yeni ölçümle doğrulanacak) |
 | `sığıyor = TAŞMA` | Punto/boşluk veya içerik yüksekliği (`requiredHeightDp`) gözden geçirilir |
 | Yatay ekranda tam yükseklik | Kabul edilir veya `maxResizeHeight` ile sınırlanır (dikey büyüme sınırlanır) |
 
