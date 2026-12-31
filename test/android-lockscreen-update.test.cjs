@@ -50,14 +50,12 @@ check("izin kapalıysa günlüğe yazılır", /canUseFullScreenIntent\(\)/.test(
 check("ayarlar kartı kilit ekranı iznini açıklıyor", /Kilit ekranında pencere” izni kapalı/.test(app), true);
 
 // ---------------------------------------------------------------------------
-// 2) Güncelleme: sabit debug imzası → APK eskisinin üzerine kurulur
+// 2) İmzalama: debug için standart yerel anahtar, release için ayrı yapılandırma
 // ---------------------------------------------------------------------------
-check("sabit debug anahtarı depoda", exists("android", "app", "ilactakip-debug.p12"), true);
-check("anahtar PKCS12 biçiminde", fs.readFileSync(path.join(__dirname, "..", "android", "app", "ilactakip-debug.p12"))[0], 0x30);
-check("gradle sabit anahtarı kullanıyor", [/storeFile rootProject\.file\("app\/ilactakip-debug\.p12"\)/.test(gradle), /storeType "PKCS12"/.test(gradle),
-  /keyAlias System\.getenv\("ILAC_DEBUG_KEY_ALIAS"\) \?: "ilactakip"/.test(gradle)], [true, true, true]);
-check("debug derlemesi bu imzayı kullanıyor", /buildTypes \{[\s\S]{0,200}debug \{[\s\S]{0,200}signingConfig signingConfigs\.debug/.test(gradle), true);
-check("release imzası değişmedi", /release \{[\s\S]{0,240}if \(hasKeystore\) signingConfig signingConfigs\.release/.test(gradle), true);
+check("sabit debug anahtarı depoda yok", exists("android", "app", "ilactakip-debug.p12"), false);
+check("gradle sabit debug anahtarı referansı içermiyor", /ilactakip-debug\\.p12|ILAC_DEBUG_KEY_ALIAS|storeType "PKCS12"/.test(gradle), false);
+check("debug derlemesi özel imzalama yapılandırmasına bağlı değil", !/debug \\{[\\s\\S]{0,200}signingConfig/.test(gradle), true);
+check("release imzası ayrı yapılandırmada", [/signingConfigs \\{[\\s\\S]*?release \\{/.test(gradle), /if \\(hasKeystore\\) signingConfig signingConfigs\\.release/.test(gradle)], [true, true]);
 
 // versionCode her sürümde artar → Android güncellemeyi kabul eder
 const version = JSON.parse(read("version.json")).version;
@@ -71,7 +69,7 @@ check("iş akışı anahtarı denetler", /test -f android\/app\/ilactakip-debug\
 check("iş akışı imza parmak izini yazar", [/apksigner 2>\/dev\/null/.test(workflow) || /APKSIGNER=/.test(workflow), /verify --print-certs/.test(workflow)],
   [true, true]);
 check("iş akışı anahtar üretmez", /keytool\s+-genkey/.test(workflow), false);
-check("sürüm notunda güncelleme bilgisi", /aynı sabit debug anahtarıyla imzalanır/.test(workflow), true);
+check("iş akışı eski debug APK için yeniden kurulum uyarısı içerir", /bir kez kaldırıp yeniden kurun/.test(workflow), true);
 
 const failed = results.filter(ok => !ok).length;
 console.log("\n" + (failed ? failed + " kontrol başarısız" : "Tüm " + results.length + " kontrol geçti"));
