@@ -52,10 +52,10 @@ check("senkron yoksa nedeni yazılır", /Henüz alarm senkronizasyonu yapılmad�
 // CI sözleşmesi (rapor 5.4): derlemesiz release çıkmaz; anahtar denetimi ve imza izi var
 check("release adımı yalnız publish_release=true iken çalışır",
   /if: \$\{\{ inputs\.publish_release \}\}/.test(workflow), true);
-check("derleme öncesi sabit anahtar denetimi (yoksa hata)",
-  /test -f android\/app\/ilactakip-debug\.p12/.test(workflow), true);
+check("derleme depodaki sabit anahtara bağımlı değil",
+  /ilactakip-debug\.p12/.test(workflow), false);
 check("imza parmak izi her koşuda yazılır", /verify --print-certs/.test(workflow), true);
-check("release notu üzerine kuruluma açıklık verir", /yeni APK eskisinin \*\*üzerine\*\* kurulur/.test(workflow), true);
+check("release notu yeniden kurulum gereksinimini açıklar", /kaldırıp yeniden kurun/.test(workflow), true);
 
 // README cihaz test kontrol listesi (rapor 5.2)
 const checklistScenarios = ["Uygulama **açıkken**", "arka planda", "kilitliyken", "yeniden başlat", "erteleme",

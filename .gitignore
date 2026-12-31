@@ -13,6 +13,7 @@ android/.idea/
 *.iml
 *.keystore
 *.jks
+*.p12
 
 # Android imzalama anahtarı (asla depoya eklenmez)
 android/keystore.properties

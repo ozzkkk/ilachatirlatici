@@ -1,7 +1,7 @@
 name: Build Android APK
 
 # Elle tetiklenir: Android SDK + JDK gerektirdiği için normal PR kontrollerine dahil edilmez.
-# Debug APK üretir ve artifact olarak yükler (imzalama anahtarı gerekmez).
+# Debug APK üretir ve artifact olarak yükler (Gradle'ın standart debug anahtarı kullanılır).
 on:
   workflow_dispatch:
     inputs:
@@ -59,15 +59,8 @@ jobs:
           done
           echo "::error::Bağımlılıklar 3 denemede kurulamadı."
           exit 1
-      - name: Sabit debug imzası denetimi
+      - name: Sürüm bilgisini doğrula
         run: |
-          # Tur 38: GitHub runner'ı her derlemede rastgele debug anahtarı üretiyordu; imza
-          # değişince yeni APK eskisinin üzerine kurulamıyordu (kaldırıp yeniden kurmak
-          # gerekiyordu). Depodaki sabit anahtar kullanılır.
-          test -f android/app/ilactakip-debug.p12 || {
-            echo "::error::android/app/ilactakip-debug.p12 yok: APK güncelleme olarak kurulamaz."
-            exit 1
-          }
           node -e '
             const v = require("./version.json").version.split(".").map(Number);
             const code = v[0] * 1000000 + v[1] * 10000 + v[2] * 100 + v[3];
@@ -141,8 +134,8 @@ jobs:
             echo
             echo "- Play Console'a yükleme için **release AAB** gerekir (Android Release iş akışı, kendi keystore'unuzla)."
             echo "- Bu APK'yı telefona indirip \"Bilinmeyen kaynaklara izin ver\" diyerek kurabilirsiniz."
-            echo "- Tüm sürümler aynı sabit debug anahtarıyla imzalanır: yeni APK eskisinin **üzerine** kurulur, kaldırmanız gerekmez."
-            echo "- Yalnız 2026.12.25.41 ve öncesi sürümler rastgele anahtarla imzalanmıştı; bir kez kaldırıp kurmanız yeterli."
+            echo "- Debug APK'ları Gradle standart debug imzasıyla üretilir."
+            echo "- Eski sabit debug anahtarlı test sürümünden geçişte uygulamayı bir kez kaldırıp yeniden kurun."
           } > "$NOTES_FILE"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
