@@ -17,8 +17,8 @@ if (appVersionFile.exists()) {
     }
 }
 
-// İmzalama: CI'da ortam değişkenleri, yerelde android/keystore.properties.
-// Anahtar yoksa release derlemesi imzasız üretilir (Play'e yüklenemez, APK test edilebilir).
+// Release imzası yalnızca CI ortam değişkenleri veya android/keystore.properties üzerinden gelir.
+// Debug yapılandırması Gradle'ın standart yerel debug keystore'unu kullanır; özel anahtar depoda tutulmaz.
 def keystoreProperties = new Properties()
 def keystorePath = System.getenv("ILAC_KEYSTORE_FILE")
 if (!keystorePath) {
@@ -47,19 +47,6 @@ android {
         }
     }
     signingConfigs {
-        // Tur 38: DEBUG imzası depodaki sabit anahtarla yapılır.
-        // Sorun: GitHub runner'ı her derlemede rastgele bir debug keystore üretiyordu; imza
-        // değiştiği için yeni APK eskisinin ÜZERİNE kurulamıyordu (kullanıcı uygulamayı
-        // kaldırıp yeniden kurmak zorunda kalıyordu). Sabit anahtar sayesinde versionCode
-        // arttığı sürece APK güncelleme olarak kurulur.
-        // Not: bu bir TEST anahtarıdır (parola depoda); Play yayını için release anahtarı kullanılır.
-        debug {
-            storeFile rootProject.file("app/ilactakip-debug.p12")
-            storeType "PKCS12"
-            storePassword System.getenv("ILAC_DEBUG_STORE_PASSWORD") ?: "ilactakip"
-            keyAlias System.getenv("ILAC_DEBUG_KEY_ALIAS") ?: "ilactakip"
-            keyPassword System.getenv("ILAC_DEBUG_KEY_PASSWORD") ?: "ilactakip"
-        }
         release {
             if (hasKeystore) {
                 storeFile file(keystorePath.toString())
@@ -70,9 +57,8 @@ android {
         }
     }
     buildTypes {
+        // Debug, Gradle'ın standart debug imzasını kullanır.
         debug {
-            // Sabit debug anahtarı (yukarıdaki signingConfigs.debug) — güncelleme kurulabilsin.
-            signingConfig signingConfigs.debug
         }
         release {
             minifyEnabled false
