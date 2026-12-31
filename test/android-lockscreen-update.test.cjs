@@ -53,9 +53,9 @@ check("ayarlar kartı kilit ekranı iznini açıklıyor", /Kilit ekranında penc
 // 2) İmzalama: debug için standart yerel anahtar, release için ayrı yapılandırma
 // ---------------------------------------------------------------------------
 check("sabit debug anahtarı depoda yok", exists("android", "app", "ilactakip-debug.p12"), false);
-check("gradle sabit debug anahtarı referansı içermiyor", /ilactakip-debug\\.p12|ILAC_DEBUG_KEY_ALIAS|storeType "PKCS12"/.test(gradle), false);
-check("debug derlemesi özel imzalama yapılandırmasına bağlı değil", !/debug \\{[\\s\\S]{0,200}signingConfig/.test(gradle), true);
-check("release imzası ayrı yapılandırmada", [/signingConfigs \\{[\\s\\S]*?release \\{/.test(gradle), /if \\(hasKeystore\\) signingConfig signingConfigs\\.release/.test(gradle)], [true, true]);
+check("gradle sabit debug anahtarı referansı içermiyor", /ilactakip-debug\.p12|ILAC_DEBUG_KEY_ALIAS|storeType "PKCS12"/.test(gradle), false);
+check("debug derlemesi özel imzalama yapılandırmasına bağlı değil", !/debug \{[^}]*signingConfig/.test(gradle), true);
+check("release imzası ayrı yapılandırmada", [/signingConfigs \{[\s\S]*?release \{/.test(gradle), /if \(hasKeystore\) signingConfig signingConfigs\.release/.test(gradle)], [true, true]);
 
 // versionCode her sürümde artar → Android güncellemeyi kabul eder
 const version = JSON.parse(read("version.json")).version;
@@ -65,7 +65,7 @@ check("versionCode artan", [parts[0] * 1000000 + parts[1] * 10000 + parts[2] * 1
 check("gradle versionCode formülü", /appVersionCode = parts\[0\]\.toInteger\(\) \* 1000000 \+ parts\[1\]\.toInteger\(\) \* 10000/.test(gradle), true);
 
 // İş akışı: anahtar yoksa derleme durur, imza parmak izi her koşuda yazılır
-check("iş akışı anahtarı denetler", /test -f android\/app\/ilactakip-debug\.p12/.test(workflow), true);
+check("iş akışı depodaki sabit anahtara bağımlı değil", /ilactakip-debug\.p12/.test(workflow), false);
 check("iş akışı imza parmak izini yazar", [/apksigner 2>\/dev\/null/.test(workflow) || /APKSIGNER=/.test(workflow), /verify --print-certs/.test(workflow)],
   [true, true]);
 check("iş akışı anahtar üretmez", /keytool\s+-genkey/.test(workflow), false);
