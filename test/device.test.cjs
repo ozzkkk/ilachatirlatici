@@ -979,6 +979,92 @@ check("S5 restore hatası: kopya korunur", [s5Snaps.length, s5Snaps[s5Snaps.leng
   [s5Seeded2 + 1, ["Cihaz İlacı"]]);
 app.close();
 
+// 5b) Dosyadan geri yükleme: ilk yazma başarılı, sonraki yazma başarısız;
+ // geri alma da başarısızsa kopya ve kurtarma yolu açıkça bildirilir.
+app = s5Device();
+await tick();
+const s5BeforeRollbackFailure = s5State(app);
+const s5ProtoRollback = Object.getPrototypeOf(app.window.localStorage);
+const s5SetRollback = s5ProtoRollback.setItem;
+let s5TargetWriteFailed = false;
+let s5RollbackWriteFailed = false;
+s5ProtoRollback.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5TargetWriteFailed && value !== s5BeforeRollbackFailure.reminders) {
+    s5TargetWriteFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  if (key === STORE && s5TargetWriteFailed && !s5RollbackWriteFailed && value === s5BeforeRollbackFailure.store) {
+    s5RollbackWriteFailed = true;
+    throw new Error("geri alma hatası");
+  }
+  return s5SetRollback.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+s5ProtoRollback.setItem = s5SetRollback;
+check("S5 dosya rollback hatası: iki hata da tetiklendi",
+  [s5TargetWriteFailed, s5RollbackWriteFailed], [true, true]);
+check("S5 dosya rollback hatası: yanlış geri alındı mesajı yok",
+  /önceki veriler geri alındı/.test(app.statusText()), false);
+check("S5 dosya rollback hatası: ayrı açık uyarı ve kurtarma yolu",
+  [/geri alınamadı/.test(app.statusText()), /Yedek Geçmişi/.test(app.statusText()),
+    /Geri yükleme öncesi otomatik kopya/.test(app.statusText()), /Geri yükle/.test(app.statusText())],
+  [true, true, true, true]);
+check("S5 dosya rollback hatası: güvenlik kopyası depoda",
+  app.snapshots().some(item => item.kind === "restore" && item.schema === 2), true);
+check("S5 dosya rollback hatası: bellek depodaki kısmi duruma eşitlendi",
+  app.saved().map(item => item.name), ["Yeni İlaç"]);
+app.close();
+
+// 5c) Geçmişten geri yükleme: aynı iki aşamalı hata ve güvenlik kopyası kontrolü.
+app = s5Device();
+await tick();
+const s5HistoryTarget = {
+  at: new Date(2026, 11, 19, 10, 0).toISOString(), schema: 2, kind: "manual",
+  medicines: [medicine({id: "history-new", name: "Geçmiş Hedef"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {sortKey: "actualEnd"}
+};
+app.window.localStorage.setItem(SNAPSHOT_STORE,
+  JSON.stringify([...app.snapshots(), s5HistoryTarget]));
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5HistoryRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+const s5HistoryRow = s5HistoryRows.find(row => /Geçmiş Hedef/.test(row.textContent));
+if (!s5HistoryRow) throw new Error("S5 geçmiş hedef kopyası bulunamadı");
+const s5HistoryBefore = s5State(app);
+const s5HistoryProto = Object.getPrototypeOf(app.window.localStorage);
+const s5HistorySet = s5HistoryProto.setItem;
+let s5HistoryTargetFailed = false;
+let s5HistoryRollbackFailed = false;
+s5HistoryProto.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5HistoryTargetFailed && value !== s5HistoryBefore.reminders) {
+    s5HistoryTargetFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  if (key === STORE && s5HistoryTargetFailed && !s5HistoryRollbackFailed && value === s5HistoryBefore.store) {
+    s5HistoryRollbackFailed = true;
+    throw new Error("geri alma hatası");
+  }
+  return s5HistorySet.call(this, key, value);
+};
+s5HistoryRow.querySelector("button").click();
+await tick(60);
+s5HistoryProto.setItem = s5HistorySet;
+check("S5 geçmiş rollback hatası: iki hata da tetiklendi",
+  [s5HistoryTargetFailed, s5HistoryRollbackFailed], [true, true]);
+check("S5 geçmiş rollback hatası: yanlış geri alındı mesajı yok",
+  /önceki veriler geri alındı/.test(app.statusText()), false);
+check("S5 geçmiş rollback hatası: ayrı açık uyarı ve kurtarma yolu",
+  [/geri alınamadı/.test(app.statusText()), /Yedek Geçmişi/.test(app.statusText()),
+    /Geri yükleme öncesi otomatik kopya/.test(app.statusText()), /Geri yükle/.test(app.statusText())],
+  [true, true, true, true]);
+check("S5 geçmiş rollback hatası: güvenlik kopyası depoda",
+  app.snapshots().some(item => item.kind === "restore" && item.schema === 2), true);
+check("S5 geçmiş rollback hatası: bellek depodaki kısmi duruma eşitlendi",
+  app.saved().map(item => item.name), ["Geçmiş Hedef"]);
+app.close();
+
 // 6) Geri yükleme öncesi kopya, gerçekten önceki hâle döndürür (tam kapsam).
 app = s5Device();
 await tick();
