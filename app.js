@@ -3733,6 +3733,23 @@ function doseReasonSummaryText(days = 30, now = new Date()) {
 const HISTORY_CALENDAR_WEEKS = 5;
 const HISTORY_LOG_LIMIT = 60;
 // Uyum: kayıtlı dozlardan alınanların oranı (kaçırılan/atlanan kayıtlar payda).
+// Hatırlatıcısı silinmiş doz kayıtları (yetim kayıtlar): geçmiş korunur ve uyum
+// yüzdesine de sayılır. "Ertelendi" hariç, durum aynı kuralla değerlendirilir (denetim B1).
+function orphanDoseEntries(from, to) {
+  const log = readReminderLog();
+  const known = new Set(reminders.map(item => item.id));
+  const out = [];
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || !entry.state || entry.state === "snoozed") continue;
+    const parts = String(key).split("|");
+    if (parts[0] === MANUAL_LOG_PREFIX || known.has(parts[0])) continue;
+    const at = parseOccurrenceKey(parts[1] || "");
+    if (!at) continue;
+    if (at.getTime() < from.getTime() || at.getTime() > to.getTime()) continue;
+    out.push({at, state: entry.state});
+  }
+  return out;
+}
 function adherenceFor(days, now = new Date()) {
   const log = readReminderLog();
   const from = addDays(startOfDay(now), -(days - 1));
@@ -3745,6 +3762,10 @@ function adherenceFor(days, now = new Date()) {
       if (entry.state === "taken") taken += 1;
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
+  }
+  for (const item of orphanDoseEntries(from, now)) {
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
   }
   const total = taken + missed;
   return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
@@ -3761,6 +3782,10 @@ function adherenceInRange(from, to) {
       if (entry.state === "taken") taken += 1;
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
+  }
+  for (const item of orphanDoseEntries(from, to)) {
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
   }
   const total = taken + missed;
   return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
@@ -3812,6 +3837,11 @@ function dayAdherence(day, now = new Date()) {
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
   }
+  for (const item of orphanDoseEntries(from, to)) {
+    expected += 1;
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
+  }
   return {expected, taken, missed};
 }
 function historyCalendarDays(weeks = HISTORY_CALENDAR_WEEKS, now = new Date()) {
@@ -3851,12 +3881,14 @@ function historyEntries(limit = HISTORY_LOG_LIMIT) {
     }
     const at = parseOccurrenceKey(parts[1] || "");
     if (!at) continue;
-    const reminder = reminders.find(item => item.id === parts[0]);
-    if (!reminder) continue;
+    const reminder = reminders.find(item => item.id === parts[0]) || null;
+    const snapshotName = entry.name ? String(entry.name) : "";
+    // Hatırlatıcı silinse de kayıt görünür kalır; ad kayda yazılan snapshot'tan gelir
+    // (denetim B1). Snapshot'tan önceki kayıtlarda ad bilinmediği için etiket yazılır (B2).
     const stored = notes[key] || {};
     out.push({
       at, state: entry.state, reminder, manual: false, key,
-      name: reminderDisplayName(reminder),
+      name: snapshotName || (reminder ? reminderDisplayName(reminder) : "Silinmiş hatırlatıcı"),
       note: note || (stored.note ? String(stored.note) : ""),
       reason: reason || (stored.reason && DOSE_REASON_LABELS[stored.reason] ? stored.reason : "")
     });
@@ -3882,6 +3914,12 @@ function markDose(reminder, at, state) {
   const key = reminderLogKey(reminder.id, at);
   const previous = log[key] && log[key].state;
   log[key] = {...(log[key] || {}), state, due: at.toISOString(), at: Date.now()};
+  // Geçmiş değişmezliği: dozun adı ve ilacı kayda yazılır. İlaç yeniden adlandırılsa
+  // ya da hatırlatıcı silinse de geçmişteki ad korunur (denetim B1/B2).
+  if (reminder.kind === "medicine" && reminder.medicineId) {
+    log[key].name = reminderMedicineName(reminder);
+    log[key].medicineId = reminder.medicineId;
+  }
   writeReminderLog(log);
   // Stok yalnızca durum değişince güncellenir: aynı dozu tekrar "Aldım" saymaz,
   // "Aldım"dan vazgeçilirse düşülen dozu stoğa geri koyar.
@@ -3940,8 +3978,7 @@ function historyDayRecords(day) {
       name = medicine.name + " (elle eklendi)";
     } else {
       const reminder = reminders.find(item => item.id === parts[0]);
-      if (!reminder) continue;
-      name = reminderDisplayName(reminder);
+      name = (entry.name ? String(entry.name) : "") || (reminder ? reminderDisplayName(reminder) : "Silinmiş hatırlatıcı");
     }
     out.push({at, name, entry,
       note: entry.note ? String(entry.note) : "",
