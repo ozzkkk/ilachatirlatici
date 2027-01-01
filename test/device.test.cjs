@@ -404,12 +404,19 @@ app.close();
 // mesaj ise kırpma öncesi sayıyı (600) bildiriyordu → sessiz veri kaybı.
 // ---------------------------------------------------------------------------
 const doseLogOf = (count, {invalid = 0} = {}) => {
+  // Anahtar biçimi gerçek kayıtlarla aynı: <hatırlatıcı>|<YYYY-MM-DD>T<HH:MM>
+  // Kayıtlar yedekteki r8 hatırlatıcısına bağlıdır; günler farklı olduğu için anahtarlar
+  // benzersizdir ve S3 çapraz doğrulaması bunları "eşleşen" sayar.
   const log = {};
+  const stampOf = offset => {
+    const day = new Date(2025, 0, 1 + offset);
+    return day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-"
+      + String(day.getDate()).padStart(2, "0") + "T08:00";
+  };
   for (let index = 0; index < count; index++) {
-    // Anahtar biçimi gerçek kayıtlarla aynı: <hatırlatıcı>|<YYYY-MM-DD>T<HH:MM>
-    log["r" + index + "|2026-11-01T08:00"] = index < invalid
+    log["r8|" + stampOf(index)] = index < invalid
       ? {state: "bilinmeyen"}
-      : {state: "taken", name: "Geçmiş " + index, medicineId: "m" + index};
+      : {state: "taken", name: "Geçmiş " + index, medicineId: "m8"};
   }
   return log;
 };
@@ -437,24 +444,27 @@ app.close();
 // 3) Kayıt sonrası yazma, geri yüklenen geçmişi budamaz (canlı sınır artık aynı teknik sınır).
 app = createApp({when: [2026, 12, 24, 12, 0], records: []});
 await tick();
-await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
+const markLog = doseLogOf(600);
+const oldestLogKey = Object.keys(markLog)[0];
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: markLog});
 app.document.getElementById("openMenu").click();
 app.document.getElementById("openHistory").click();
 app.document.querySelector("#historyToday .dose-taken").click();
 await tick(60);
 const afterMark = JSON.parse(app.window.localStorage.getItem(LOG_STORE) || "{}");
 check("S2 işaretleme sonrası kayıt sayısı (600 + 1)", Object.keys(afterMark).length, 601);
-check("S2 işaretleme sonrası en eski yedek kaydı korunur", Boolean(afterMark["r0|2026-11-01T08:00"]), true);
+check("S2 işaretleme sonrası en eski yedek kaydı korunur", Boolean(afterMark[oldestLogKey]), true);
 check("S2 işaretleme sonrası ilk 600 kaydın hepsi duruyor", logKeysOf(app) - 1, 600);
 app.close();
 
 // 4) Geçersiz kayıtlar doğrulamada ayıklanır; mesaj yine DEPODA KALAN sayıyı bildirir.
 app = createApp({when: [2026, 12, 24, 12, 0], records: []});
 await tick();
-await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(600, {invalid: 150})});
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600, {invalid: 150})});
 check("S2 geçersiz kayıtlar ayıklanır", logKeysOf(app), 450);
 check("S2 ayıklama sonrası mesaj saklanan sayıyı bildirir", app.statusText(),
-  "1 ilaç kaydı ve 0 hatırlatıcı, 450 doz kaydı, 0 doz notu yedekten geri yüklendi.");
+  "1 ilaç kaydı ve 1 hatırlatıcı, 450 doz kaydı, 0 doz notu yedekten geri yüklendi."
+  + " · 150 doz kaydı geçersiz olduğu için alınmadı (150 geçersiz durum).");
 app.close();
 
 // 5) Doğrulama sınırı aşan yedek: yazma yapılmadan, açık hatayla reddedilir.
@@ -510,10 +520,10 @@ await tick();
 await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip", medicines: [m8()]});
 check("S2 v1 yedek: geçmiş bölümü yok, cihazdaki kayıt korunur", logKeysOf(app), 1);
 check("S2 v1 yedek: durum metni", app.statusText(), "1 ilaç kaydı yedekten geri yüklendi.");
-await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(600)});
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
 check("S2 v2 yedek: 600 kayıt eksiksiz yüklenir", logKeysOf(app), 600);
 check("S2 v2 yedek: mesaj gerçek sayıyı bildirir", app.statusText(),
-  "1 ilaç kaydı ve 0 hatırlatıcı, 600 doz kaydı, 0 doz notu yedekten geri yüklendi.");
+  "1 ilaç kaydı ve 1 hatırlatıcı, 600 doz kaydı, 0 doz notu yedekten geri yüklendi.");
 app.close();
 
 // 9) PR #130 regresyonları bu akışta da geçerli: stok yeniden tabanlanır + bellek tazelenir.
@@ -529,6 +539,168 @@ check("S2 regresyon: bellek tazelenir (hatırlatıcı sayacı)",
 check("S2 regresyon: bugünkü doz listesi çizilir",
   app.document.querySelectorAll("#historyToday .history-dose-card").length, 1);
 check("S2 regresyon: kayıt sayısı kırpılmaz", logKeysOf(app), 600);
+app.close();
+
+// ---------------------------------------------------------------------------
+// Faz 4 / #129 S3 — Issue #135: yedekte alan ve referans doğrulaması.
+// Önceki davranış: "31.02.2026" gibi tarihler normalize edilip sessizce saklanıyor,
+// doz geçmişi anahtarları hatırlatıcı/ilaç kimlikleriyle karşılaştırılmıyordu.
+// ---------------------------------------------------------------------------
+const keptMedicine = medicine({id: "keep", name: "Korunan İlaç"});
+const keptLog = {"keep|2026-12-01T08:00": {state: "taken"}};
+const newApp = async (extra = {}) => {
+  const target = createApp({when: [2026, 12, 24, 12, 0], records: [keptMedicine],
+    storage: {[LOG_STORE]: keptLog, [REMINDER_STORE]: []}, ...extra});
+  await tick();
+  return target;
+};
+const snap = target => ({
+  store: target.window.localStorage.getItem(STORE),
+  log: target.window.localStorage.getItem(LOG_STORE),
+  reminders: target.window.localStorage.getItem(REMINDER_STORE),
+  list: target.listText(),
+  status: target.statusText()
+});
+const backupWith = overrides => ({...baseV2, medicines: [medicine({id: "s1", name: "Deneme", ...overrides})]});
+
+// 1) Geçersiz tarihler: yedek yazma yapılmadan reddedilir, hangi kayıt/alan söylenir.
+app = await newApp();
+let before = snap(app);
+for (const [label, overrides, expected] of [
+  ["reçete tarihi", {prescriptionDate: "31.02.2026"}, /1\. kaydın reçete tarihi geçersiz: "31\.02\.2026"/],
+  ["doz bitiş tarihi", {prescribedEndDate: "31.04.2026"}, /1\. kaydın doz bitiş tarihi geçersiz: "31\.04\.2026"/],
+  ["stok sayım tarihi", {stockUpdatedAt: "abc"}, /1\. kaydın stok sayım tarihi geçersiz: "abc"/],
+  ["stok tükenme tarihi", {stockZeroAt: "2026-13-01"}, /1\. kaydın stok tükenme tarihi geçersiz: "2026-13-01"/]
+]) {
+  await restoreInto(app, backupWith(overrides));
+  check("S3 geçersiz " + label + " reddedilir", expected.test(app.statusText()), true);
+}
+check("S3 geçersiz tarihler: veri değişmedi",
+  [snap(app).store, snap(app).log, snap(app).reminders, snap(app).list],
+  [before.store, before.log, before.reminders, before.list]);
+check("S3 geçersiz tarih: yedek girdisi temizlenir", app.document.getElementById("backupFileInput").value, "");
+
+// 2) Boş ve geçerli tarihler kabul edilir (eksik alan ile boş değer ayrımı korunur).
+await restoreInto(app, backupWith({prescriptionDate: "", prescribedEndDate: null, stockUpdatedAt: "  ", stockZeroAt: ""}));
+check("S3 boş/eksik tarih alanları kabul edilir", app.saved()[0].name, "Deneme");
+await restoreInto(app, backupWith({prescriptionDate: "20.12.2026", prescribedEndDate: "2026-12-30"}));
+check("S3 iki tarih biçimi de kabul edilir",
+  [app.saved()[0].prescriptionDate, app.saved()[0].prescribedEndDate], ["20.12.2026", "2026-12-30"]);
+
+// 3) Geçersiz stok / günlük kullanım değerleri reddedilir.
+before = snap(app);
+for (const [label, overrides, expected] of [
+  ["stok metni", {stock: "abc"}, /kaydın stok değeri geçersiz: "abc"/],
+  ["negatif stok", {stock: -5}, /kaydın stok değeri geçersiz: -5/],
+  ["boolean stok", {stock: true}, /kaydın stok değeri geçersiz: true/],
+  ["boş metin stok", {stock: "  "}, /kaydın stok değeri geçersiz/],
+  ["nesne günlük kullanım", {dailyUse: {}}, /kaydın günlük kullanım değeri geçersiz/],
+  ["negatif günlük kullanım", {dailyUse: -2}, /kaydın günlük kullanım değeri geçersiz: -2/]
+]) {
+  await restoreInto(app, backupWith(overrides));
+  check("S3 geçersiz " + label + " reddedilir", expected.test(app.statusText()), true);
+}
+check("S3 geçersiz sayısal alanlar: veri değişmedi", [snap(app).store, snap(app).list], [before.store, before.list]);
+// Sayısal metin kabul edilir (eski yedeklerde görülebilir).
+await restoreInto(app, backupWith({stock: "12", dailyUse: "3"}));
+check("S3 sayısal metin kabul edilir", [app.saved()[0].stock, app.saved()[0].dailyUse], [12, 3]);
+app.close();
+
+// 4) Doz geçmişi çapraz referansları: eşleşen saklanır, bozuk kayıt ayıklanır ve bildirilir.
+const S3_REMINDER = {id: "rr1", kind: "medicine", medicineId: "mm1", repeat: "daily", time: "08:00",
+  startDate: "2026-12-01", endDate: "", enabled: true, createdAt: Date.UTC(2026, 11, 1)};
+const crossLog = {
+  "rr1|2026-12-20T08:00": {state: "taken", name: "Eşleşen", medicineId: "mm1"},
+  "manual|mm1|2026-12-20T09:00": {state: "taken"},
+  "gm1|2026-12-20T08:00": {state: "taken", name: "Başka Cihaz İlacı", medicineId: "gm1"},
+  "manual|yok1|2026-12-20T10:00": {state: "taken"},
+  "rr1|2026-02-31T08:00": {state: "taken"},
+  "bozuk-anahtar": {state: "taken"},
+  "rr1|2026-12-21T08:00": {state: "saçma"},
+  "rr1|2026-12-22T25:00": {state: "taken"}
+};
+app = await newApp();
+const prompts = [];
+app.window.confirm = message => { prompts.push(message); return true; };
+await restoreInto(app, {...baseV2, reminders: [S3_REMINDER],
+  medicines: [medicine({id: "mm1", name: "Eşleşen İlaç", stock: 20, dailyUse: 2})], doseLog: crossLog});
+check("S3 eşleşen + yabancı + elle eklenen kayıtlar saklanır", logKeysOf(app), 3);
+check("S3 geçersiz kayıtlar (anahtar/tarih/durum/ilaç) ayıklanır",
+  Object.keys(JSON.parse(app.window.localStorage.getItem(LOG_STORE) || "{}")).sort(),
+  ["gm1|2026-12-20T08:00", "manual|mm1|2026-12-20T09:00", "rr1|2026-12-20T08:00"]);
+check("S3 ayıklama nedeni ve sayısı mesajda", app.statusText(),
+  "1 ilaç kaydı ve 1 hatırlatıcı, 3 doz kaydı, 0 doz notu yedekten geri yüklendi."
+  + " · 5 doz kaydı geçersiz olduğu için alınmadı (1 bozuk anahtar, 2 okunamayan tarih,"
+  + " 1 geçersiz durum, 1 karşılığı olmayan elle eklenmiş kayıt)."
+  + " · 1 doz kaydı eşleşen bir hatırlatıcıya ait değil; geçmişte “Silinmiş hatırlatıcı” olarak görünecek.");
+check("S3 onay iletisi de aynı bilgiyi verir",
+  [/5 doz kaydı geçersiz olduğu için alınmadı/, /1 bozuk anahtar/, /1 karşılığı olmayan elle eklenmiş kayıt/,
+    /1 doz kaydı eşleşen bir hatırlatıcıya ait değil/].every(pattern => pattern.test(prompts.join(" "))), true);
+// Yabancı kayıt geçmişte görünür (veri gizlenmez), eşleşmeyen ada düşmez.
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openHistory").click();
+check("S3 yabancı kayıt geçmişte adıyla görünür",
+  /Başka Cihaz İlacı/.test(app.document.getElementById("historyLog").textContent), true);
+app.close();
+
+// 5) Eşleşen kayıtlar uyum yüzdesine sayılır; eşleşmeyen kayıt ayrı bildirilir.
+app = await newApp();
+await restoreInto(app, {...baseV2, reminders: [S3_REMINDER],
+  medicines: [medicine({id: "mm1", name: "Eşleşen İlaç"})],
+  doseLog: {"rr1|2026-12-20T08:00": {state: "taken"}, "yabanci9|2026-12-20T08:00": {state: "taken"}}});
+check("S3 eşleşmeyen kayıt sayısı bildirilir", /1 doz kaydı eşleşen bir hatırlatıcıya ait değil/.test(app.statusText()), true);
+check("S3 eşleşmeyen kayıt silinmez", logKeysOf(app), 2);
+app.close();
+
+// 6) v1 uyumluluğu: v1 yedeği de alan doğrulamasından geçer, doz geçmişi bölümü yoktur.
+app = await newApp();
+await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip",
+  medicines: [medicine({id: "v1", name: "v1 İlaç", prescriptionDate: "20.12.2026"})]});
+check("S3 v1 geçerli yedek yüklenir", [app.saved()[0].name, app.statusText()],
+  ["v1 İlaç", "1 ilaç kaydı yedekten geri yüklendi."]);
+check("S3 v1: cihazdaki doz geçmişi korunur", logKeysOf(app), 1);
+before = snap(app);
+await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip",
+  medicines: [medicine({id: "v1", name: "v1 İlaç", prescriptionDate: "30.02.2026"})]});
+check("S3 v1 geçersiz tarih reddedilir", /reçete tarihi geçersiz: "30\.02\.2026"/.test(app.statusText()), true);
+check("S3 v1 hata: veri değişmedi", [snap(app).store, snap(app).list], [before.store, before.list]);
+app.close();
+
+// 7) Çok kayıtlı yedekte tek bozuk alan: hiçbir kayıt yazılmaz (atomik, yarım yükleme yok).
+app = await newApp();
+before = snap(app);
+await restoreInto(app, {...baseV2, medicines: [
+  medicine({id: "a1", name: "Sağlam 1"}),
+  medicine({id: "a2", name: "Bozuk", prescriptionDate: "31.11.2026"}),
+  medicine({id: "a3", name: "Sağlam 2"})
+]});
+check("S3 ikinci kayıt bozuksa hata", /2\. kaydın reçete tarihi geçersiz/.test(app.statusText()), true);
+check("S3 yarım yükleme yok", [snap(app).store, snap(app).list], [before.store, before.list]);
+
+// 8) Depolama hatası: alan doğrulaması geçse bile atomik geri alma çalışır.
+const s3Proto = Object.getPrototypeOf(app.window.localStorage);
+const s3SetItem = s3Proto.setItem;
+s3Proto.setItem = function (key, value) {
+  if (key === STORE) throw new Error("kota dolu");
+  return s3SetItem.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "a1", name: "Yeni İlaç"})]});
+s3Proto.setItem = s3SetItem;
+check("S3 depolama hatası: önceki veri korunur", [snap(app).store, snap(app).list], [before.store, before.list]);
+check("S3 depolama hatası: kullanıcıya bildirilir", /depolama hatası/.test(app.statusText()), true);
+app.close();
+
+// 9) S1 (stok yeniden tabanlama) ve S2 (kırpma yok) bu doğrulamayla birlikte korunur.
+app = await newApp();
+await restoreInto(app, {...baseV2, reminders: [S3_REMINDER],
+  medicines: [medicine({id: "mm1", name: "Eşleşen İlaç", stock: 40, dailyUse: 2,
+    stockUpdatedAt: "2026-09-01", stockDoses: {"2026-09-01": 2}, prescriptionDate: "20.12.2026"})],
+  doseLog: doseLogOf(600)});
+check("S3 regresyon: S1 stok işareti geri yükleme gününe taşınır",
+  [app.saved()[0].stock, app.saved()[0].stockUpdatedAt, app.saved()[0].stockDoses], [40, "2026-12-25", {}]);
+check("S3 regresyon: S2 kırpma yok (600 kayıt)", logKeysOf(app), 600);
+check("S3 regresyon: bellek tazelenir (hatırlatıcı sayacı)",
+  app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
 app.close();
 
 const failed = results.filter(ok => !ok).length;
