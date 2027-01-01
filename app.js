@@ -1147,17 +1147,12 @@ function restoreSnapshot(snapshot) {
     Object.keys(snapshot.doseNotes).length + " not");
   if (!window.confirm(fmtSnapshotWhen(snapshot.at) + " tarihli yedek (" + parts.join(", ")
     + ") geri yüklensin mi? Mevcut veriler bu yedekle değiştirilecek.")) return;
-  // Geri alma şansı kalsın diye mevcut durum da geçmişe eklenir. Şema 2 kopyası dört
-  // anahtarı birden değiştirdiği için geri alma noktası da tam olmalı: yalnız ilaçları
-  // saklayan pushSnapshot, hatırlatıcı/geçmiş/not kaybını geri getiremezdi. Kopya
-  // yazılamazsa geri yükleme hiç başlamaz (dosyadan geri yüklemedeki kuralın aynısı).
-  if (schema === 2) {
-    if (!pushRestoreSnapshot()) {
-      $("status").textContent = "Geri yükleme öncesi otomatik kopya oluşturulamadı (depolama dolu olabilir); hiçbir veri değişmedi.";
-      return;
-    }
-  } else {
-    pushSnapshot(medicines);
+  // Geri alma şansı kalsın diye mevcut durumun tam kopyası alınır. Şema 1 kopyası
+  // yalnız ilaçları geri yüklemeye devam eder; ancak başarısız bir geri alma durumunda
+  // kurtarma kopyası altı anahtarın mevcut hâlini de korumalıdır.
+  if (!pushRestoreSnapshot()) {
+    $("status").textContent = "Geri yükleme öncesi otomatik kopya oluşturulamadı (depolama dolu olabilir); hiçbir veri değişmedi.";
+    return;
   }
   const restored = snapshot.medicines.filter(m => m && typeof m === "object").map(normalizeMedicine);
   // S5 (#139) inceleme: şema 2 kopyası dört veri anahtarının yanında tercihleri ve liste
