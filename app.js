@@ -847,6 +847,13 @@ async function restoreBackupFile(file) {
     // kırpılmadan, doğrulanmış hâliyle yazılır.
     const payload = new Map(plan.filter(section => section.payload !== null)
       .map(section => [section.storeKey, section.payload]));
+    // S5 (#139) inceleme: tercihler ve liste sırası da atomik kümenin parçası. Aksi hâlde
+    // dört veri anahtarı yazıldıktan sonra bu ikisinin yazımı başarısız olursa geri
+    // yükleme yarıda kalıyordu; aynı hata hâlinde artık hiçbir anahtar değişmez.
+    // Belleğe uygulanacak değerle depoya yazılan değer birebir aynı olsun: eski kod bu
+    // birleşimi ayrı bir yazmayla kaydediyordu, artık aynı birleşim atomik kümede.
+    if (extras.preferences) payload.set(SETTINGS_STORE, JSON.stringify({...settings, ...extras.preferences}));
+    if (extras.view && extras.view.sortKey !== null) payload.set(SORT_STORE, extras.view.sortKey);
     const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
     try {
       for (const [storeKey, value] of payload) if (value !== null) localStorage.setItem(storeKey, value);
@@ -859,16 +866,14 @@ async function restoreBackupFile(file) {
     }
     medicines = restored;
     try { localStorage.removeItem(ALERT_STORE); } catch {}
+    // Tercihler/sıra atomik kümede yazıldı; burada ikinci kez yazılmaz (atomikliği
+    // bozmamak için) yalnız belleğe ve ekrana uygulanır.
     if (extras.preferences) {
       settings = {...settings, ...extras.preferences};
-      persistSettings();
       applyTextScale();
       applyTheme();
     }
-    if (extras.view && extras.view.sortKey !== null) {
-      sortKey = extras.view.sortKey;
-      writeStoredChoice(SORT_STORE, sortKey);
-    }
+    if (extras.view && extras.view.sortKey !== null) sortKey = extras.view.sortKey;
     selectedIds.clear();
     currentPage = 1;
     showingArchive = false;
@@ -1102,12 +1107,29 @@ function restoreSnapshot(snapshot) {
     pushSnapshot(medicines);
   }
   const restored = snapshot.medicines.filter(m => m && typeof m === "object").map(normalizeMedicine);
-  // S5 (#139): şema 2 kopyası tüm bölümleri geri getirir; yazma atomiktir.
+  // S5 (#139) inceleme: şema 2 kopyası dört veri anahtarının yanında tercihleri ve liste
+  // sırasını da değiştirir. Bu ikisi eskiden atomik kümenin DIŞINDA (persistSettings /
+  // writeStoredChoice) yazılıyordu: kota hatası hâlinde veri anahtarları yazılmış ama
+  // tercih/sıra eski kalmış oluyordu (kısmi geri yükleme). Artık hedef değerler ÖNCE
+  // hesaplanır ve aynı atomik kümede yazılır; biri başarısız olursa hepsi geri alınır.
+  let nextSettings = null;
+  if (schema === 2 && snapshot.preferences && typeof snapshot.preferences === "object"
+    && !Array.isArray(snapshot.preferences)) {
+    // Kilit PIN'i, biyometri kimliği, kilit süresi ve başarısız deneme sayaçları CİHAZA
+    // bağlıdır: kopyadan gelmez, bu cihazdaki değerler korunur.
+    const {lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, ...safe} = snapshot.preferences;
+    nextSettings = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin,
+      lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
+  }
+  const nextSortKey = schema === 2 && snapshot.view && SORT_KEYS.includes(snapshot.view.sortKey)
+    ? snapshot.view.sortKey : null;
   const payload = new Map([[STORE, JSON.stringify(restored)]]);
   if (schema === 2) {
     payload.set(REMINDER_STORE, JSON.stringify(snapshot.reminders.map(normalizeReminder)));
     payload.set(REMINDER_LOG_STORE, JSON.stringify(snapshot.doseLog));
     payload.set(DOSE_NOTE_STORE, JSON.stringify(snapshot.doseNotes));
+    if (nextSettings) payload.set(SETTINGS_STORE, JSON.stringify(nextSettings));
+    if (nextSortKey !== null) payload.set(SORT_STORE, nextSortKey);
   }
   const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
   try {
@@ -1123,19 +1145,14 @@ function restoreSnapshot(snapshot) {
   try { localStorage.removeItem(ALERT_STORE); } catch {}
   selectedIds.clear(); currentPage = 1; showingArchive = false;
   if (schema === 2) {
-    // Kilit/biyometri alanları cihaza bağlıdır; kopyadan geri yüklenmez.
-    if (snapshot.preferences && typeof snapshot.preferences === "object") {
-      const {lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, ...safe} = snapshot.preferences;
-      settings = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin,
-        lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
-      persistSettings();
+    // Değerler yukarıdaki atomik kümede yazıldı; burada yalnız belleğe ve ekrana
+    // uygulanır (ikinci bir yazma, atomikliği bozardı).
+    if (nextSettings) {
+      settings = nextSettings;
       applyTextScale();
       applyTheme();
     }
-    if (snapshot.view && SORT_KEYS.includes(snapshot.view.sortKey)) {
-      sortKey = snapshot.view.sortKey;
-      writeStoredChoice(SORT_STORE, sortKey);
-    }
+    if (nextSortKey !== null) sortKey = nextSortKey;
     refreshAfterRestore();
   } else {
     render(); checkMedicineAlerts(); syncNativeNotifications();
