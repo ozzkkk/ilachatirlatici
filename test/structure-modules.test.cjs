@@ -110,7 +110,7 @@ check("app.js PIN kripto/politika tanımlarını yeniden yapmaz", [
 // ---------------------------------------------------------------------------
 check("reminders.js sabitleri ve yardımcıları tanımlar", [
   remindersJs.includes('const REMINDER_STORE = "ilac-takip-reminders-v1";'),
-  remindersJs.includes("const REMINDER_LOG_LIMIT = 400;"),
+  remindersJs.includes("const REMINDER_LOG_LIMIT = 20000;"),
   remindersJs.includes("const REPEAT_LABELS = {"),
   remindersJs.includes("function normalizeReminder(value) {"),
   remindersJs.includes("function readReminders() {")].every(Boolean), true);

@@ -136,7 +136,7 @@ const buildLog = (entries) => Object.fromEntries(entries);
   missCell.click();
   check("aksayan günün kaydı", [...panel.querySelectorAll(".history-day-row")].map(row => row.querySelector(".history-day-state").textContent), ["Kaçırıldı"]);
   check("aksayan gün sayacı", panel.querySelector(".history-day-count").textContent, "0/1 doz alındı · 1 aksadı");
-  check("depolama sınırı ipucu", /400 doz kaydı/.test(doc.querySelector("#historyDialog .page-hint").textContent), true);
+  check("depolama sınırı ipucu", /20\.000 doz kaydı/.test(doc.querySelector("#historyDialog .page-hint").textContent), true);
   panel.querySelector(".history-day-close").click();
 
   // --- 5) Kayıt listesi ---------------------------------------------------

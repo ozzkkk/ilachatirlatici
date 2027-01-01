@@ -364,7 +364,10 @@ function backupPreferences() {
   return safe;
 }
 function backupHistoryLimits() {
-  return {logKeys: 20000, noteKeys: 5000, reminders: 5000};
+  // S2 (#133): doz geçmişi için TEK sınır. Geri yükleme artık budama yapmadığı için
+  // yedeğin kabul sınırı canlı kayıt sınırıyla aynı olmak zorunda; aksi hâlde doğrulama
+  // 20.000 kayda izin verip geri yükleme 400'de kesiyordu (sessiz veri kaybı).
+  return {logKeys: REMINDER_LOG_LIMIT, noteKeys: 5000, reminders: 5000};
 }
 function buildBackupPayload() {
   return {
@@ -536,7 +539,11 @@ function validateBackupExtras(data) {
   if (data.doseLog != null) {
     if (!isObject(data.doseLog)) throw new Error("Yedekteki doz geçmişi geçersiz.");
     const entries = Object.entries(data.doseLog);
-    if (entries.length > limits.logKeys) throw new Error("Yedekteki doz geçmişi çok büyük.");
+    // S2 (#133): sınır aşılırsa geri yükleme BAŞLAMADAN, hiçbir veri değişmeden reddedilir.
+    if (entries.length > limits.logKeys) {
+      throw new Error("Yedekteki doz geçmişi çok büyük: " + entries.length + " kayıt, en fazla "
+        + limits.logKeys + " kayıt geri yüklenebilir. Hiçbir veri değiştirilmedi.");
+    }
     extras.doseLog = {};
     for (const [key, entry] of entries) {
       if (!isObject(entry) || !Object.prototype.hasOwnProperty.call(HISTORY_STATE_LABELS, entry.state)) continue;
@@ -644,12 +651,12 @@ async function restoreBackupFile(file) {
     // Sayımı geri yükleme gününe tabanla (S1); yedekte hatırlatıcı varsa sınır onların
     // saatine göre hesaplanır, yoksa cihazdaki liste kullanılır (v1 uyumluluğu).
     const restored = rebaseRestoredStock(validateBackup(data), extras.reminders || reminders);
-    const extrasParts = [];
-    if (extras.reminders) extrasParts.push(extras.reminders.length + " hatırlatıcı");
-    if (extras.doseLog) extrasParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
-    if (extras.doseNotes) extrasParts.push(Object.keys(extras.doseNotes).length + " doz notu");
+    const pendingParts = [];
+    if (extras.reminders) pendingParts.push(extras.reminders.length + " hatırlatıcı");
+    if (extras.doseLog) pendingParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
+    if (extras.doseNotes) pendingParts.push(Object.keys(extras.doseNotes).length + " doz notu");
     const accepted = window.confirm(
-      restored.length + " ilaç kaydı" + (extrasParts.length ? " (" + extrasParts.join(", ") + ")" : "") +
+      restored.length + " ilaç kaydı" + (pendingParts.length ? " (" + pendingParts.join(", ") + ")" : "") +
       " yedekten yüklenecek. Mevcut listedeki " + medicines.length +
       " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
     );
@@ -660,7 +667,8 @@ async function restoreBackupFile(file) {
     const payload = new Map([
       [STORE, JSON.stringify(restored)],
       [REMINDER_STORE, extras.reminders ? JSON.stringify(extras.reminders) : null],
-      [REMINDER_LOG_STORE, extras.doseLog ? JSON.stringify(limitReminderLogForRestore(extras.doseLog)) : null],
+      // S2 (#133): doz geçmişi kırpılmadan, doğrulanmış hâliyle yazılır.
+      [REMINDER_LOG_STORE, extras.doseLog ? JSON.stringify(extras.doseLog) : null],
       [DOSE_NOTE_STORE, extras.doseNotes ? JSON.stringify(extras.doseNotes) : null]
     ]);
     const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
@@ -690,8 +698,20 @@ async function restoreBackupFile(file) {
     showingArchive = false;
     renderSettingsDialog();
     refreshAfterRestore();
-    
-    $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
+    // S2 (#133): başarı mesajı yedekteki sayıyı değil DEPODA KALAN sayıyı bildirir;
+    // böylece "geri yüklendi" denilen kayıt sayısı her zaman gerçek sayıya eşittir.
+    const storedCount = storeKey => {
+      try {
+        const value = JSON.parse(localStorage.getItem(storeKey) || "null");
+        if (Array.isArray(value)) return value.length;
+        return value && typeof value === "object" ? Object.keys(value).length : 0;
+      } catch { return 0; }
+    };
+    const storedParts = [];
+    if (extras.reminders) storedParts.push(storedCount(REMINDER_STORE) + " hatırlatıcı");
+    if (extras.doseLog) storedParts.push(storedCount(REMINDER_LOG_STORE) + " doz kaydı");
+    if (extras.doseNotes) storedParts.push(storedCount(DOSE_NOTE_STORE) + " doz notu");
+    $("status").textContent = restored.length + " ilaç kaydı" + (storedParts.length ? " ve " + storedParts.join(", ") : "")
       + " yedekten geri yüklendi.";
   } catch(error) {
     $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
@@ -1201,16 +1221,9 @@ function writeReminders(list) {
   catch (error) { $("status").textContent = "Hatırlatıcılar kaydedilemedi: " + (error.message || error); }
   
 }
-// Geri yüklemede doz geçmişi de aynı sınıra budanır (writeReminderLog ile aynı kural);
-// budama yazmadan ÖNCE yapıldığı için atomik yazma tek setItem ile gerçekleşir.
-function limitReminderLogForRestore(log) {
-  const keys = Object.keys(log || {});
-  if (keys.length > REMINDER_LOG_LIMIT) {
-    keys.sort((a, b) => Number(log[a].at || 0) - Number(log[b].at || 0));
-    for (const stale of keys.slice(0, keys.length - REMINDER_LOG_LIMIT)) delete log[stale];
-  }
-  return log;
-}
+// S2 (#133): geri yüklemede doz geçmişi ARTIK KIRPILMAZ. Yedekteki geçerli kayıtlar
+// (doğrulama sınırına kadar, bkz. backupHistoryLimits) olduğu gibi yazılır; sınırı aşan
+// yedek ise hiçbir yazma yapılmadan önce açık bir hatayla reddedilir.
 function readReminderLog() {
   try {
     const value = JSON.parse(localStorage.getItem(REMINDER_LOG_STORE) || "{}");
