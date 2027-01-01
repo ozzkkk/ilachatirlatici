@@ -725,6 +725,78 @@ function refreshAfterRestore() {
     console.warn("Geri yükleme sonrası ekran tazelenemedi:", error);
   }
 }
+// ---- S4 (#137): bölüm bazlı geri yükleme planı --------------------------
+// Her bölüm için üç durum ayrılır: "absent" (alan yedekte yok), "empty" (alan var ama
+// açıkça boş dizi/nesne), "full" (dolu). Eksik alan boş bölüm gibi yorumlanmaz: o bölüm
+// cihazda kalır. Onay metni ile gerçek yazma aynı plandan üretilir; böylece ikisi
+// birbirinden ayrışamaz.
+const RESTORE_SECTION_LABELS = {
+  medicines: "İlaç listesi", reminders: "Hatırlatıcılar", doseLog: "Doz geçmişi", doseNotes: "Doz notları"
+};
+function restoreRawCount(value) {
+  if (Array.isArray(value)) return value.length;
+  return value && typeof value === "object" ? Object.keys(value).length : 0;
+}
+function buildRestorePlan(data, extras, restored) {
+  const has = key => Object.prototype.hasOwnProperty.call(data, key) && data[key] != null;
+  const section = (key, storeKey, value, keptCount) => {
+    const present = has(key);
+    const raw = present ? restoreRawCount(data[key]) : 0;
+    return {
+      key, label: RESTORE_SECTION_LABELS[key], storeKey,
+      state: present ? (raw ? "full" : "empty") : "absent",
+      rawCount: raw,
+      keptCount: present ? keptCount : 0,
+      action: present ? "replace" : "keep",
+      payload: present ? JSON.stringify(value) : null
+    };
+  };
+  return [
+    section("medicines", STORE, restored, restored.length),
+    section("reminders", REMINDER_STORE, extras.reminders, extras.reminders ? extras.reminders.length : 0),
+    section("doseLog", REMINDER_LOG_STORE, extras.doseLog, extras.doseLog ? Object.keys(extras.doseLog).length : 0),
+    section("doseNotes", DOSE_NOTE_STORE, extras.doseNotes, extras.doseNotes ? Object.keys(extras.doseNotes).length : 0)
+  ];
+}
+// Cihazda o an duran kayıt sayısı ("kalacak" / "silinecek" bilgisi için).
+function restoreDeviceCount(key) {
+  if (key === "reminders") return reminders.length;
+  if (key === "doseLog") return Object.keys(readReminderLog()).length;
+  if (key === "doseNotes") return Object.keys(readDoseNotes()).length;
+  return medicines.length;
+}
+// Onay öncesi bölüm bazlı önizleme. Satırlar plan ile birebir aynı kaynaktan gelir.
+function restorePlanLines(plan) {
+  return plan.map(section => {
+    const device = restoreDeviceCount(section.key);
+    if (section.action === "keep") {
+      return "• " + section.label + ": yedekte yok — cihazdaki " + device + " kayıt olduğu gibi kalacak";
+    }
+    if (section.state === "empty") {
+      return "• " + section.label + ": yedekte açıkça boş — cihazdaki " + device + " kayıt silinecek";
+    }
+    const kept = section.keptCount !== section.rawCount
+      ? " (doğrulama sonrası " + section.keptCount + " kayıt yazılacak)"
+      : "";
+    return "• " + section.label + ": yedekte " + section.rawCount + " kayıt" + kept
+      + " — cihazdaki " + device + " kayıt değiştirilecek";
+  });
+}
+// Tercihler ve liste sırası veri deposu değildir; davranışları ayrı satırlarda anlatılır.
+function restorePlanPreferenceLines(data, extras) {
+  const lines = [];
+  // Sayı YEDEKTEKİ ham alandan gelir: normalizeSettings boş nesneyi varsayılanlarla
+  // doldurduğu için "açıkça boş" ile "dolu" ayrımı ancak ham veride görülür.
+  const rawCount = Object.prototype.hasOwnProperty.call(data, "preferences") && data.preferences != null
+    ? restoreRawCount(data.preferences) : -1;
+  if (rawCount < 0) lines.push("• Tercihler: yedekte yok — cihazdaki ayarlar olduğu gibi kalacak");
+  else if (!rawCount) lines.push("• Tercihler: yedekte açıkça boş — cihazdaki ayarlar değişmeyecek");
+  else lines.push("• Tercihler: yedekte " + rawCount + " ayar — cihazdaki ayarlar güncellenecek");
+  lines.push(extras.view && extras.view.sortKey !== null
+    ? "• Liste sırası: yedekten uygulanacak (" + extras.view.sortKey + ")"
+    : "• Liste sırası: değişmeyecek");
+  return lines;
+}
 async function restoreBackupFile(file) {
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
@@ -748,29 +820,27 @@ async function restoreBackupFile(file) {
     const unmatchedNote = doseLogReport && doseLogReport.unmatched
       ? doseLogReport.unmatched + " doz kaydı eşleşen bir hatırlatıcıya ait değil; geçmişte “Silinmiş hatırlatıcı” olarak görünecek"
       : "";
-    const pendingParts = [];
-    if (extras.reminders) pendingParts.push(extras.reminders.length + " hatırlatıcı");
-    if (extras.doseLog) pendingParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
-    if (extras.doseNotes) pendingParts.push(Object.keys(extras.doseNotes).length + " doz notu");
+    // S4 (#137): bölüm bazlı önizleme + onay. Plan hem metni hem yazılacak değerleri
+    // üretir; kullanıcı ne görüyorsa o uygulanır. Onaylanmazsa hiçbir anahtar değişmez.
+    const plan = buildRestorePlan(data, extras, restored);
     const accepted = window.confirm(
-      restored.length + " ilaç kaydı" + (pendingParts.length ? " (" + pendingParts.join(", ") + ")" : "") +
-      " yedekten yüklenecek. Mevcut listedeki " + medicines.length +
-      " kayıt bu yedekle değiştirilecek."
-      + (droppedNote ? " " + droppedNote + "." : "")
-      + (unmatchedNote ? " " + unmatchedNote + "." : "")
-      + " Devam edilsin mi?"
+      ["Yedekten geri yükleme önizlemesi:", ...restorePlanLines(plan),
+        ...restorePlanPreferenceLines(data, extras)]
+        .concat(data.version === 1
+          ? ["Sürüm 1 yedeği: yalnızca ilaç listesi içerir; yukarıda \"yedekte yok\" yazan bölümler cihazda kalır."]
+          : [])
+        .concat(droppedNote ? [droppedNote + "."] : [])
+        .concat(unmatchedNote ? [unmatchedNote + "."] : [])
+        .concat("Devam edilsin mi?")
+        .join("\n")
     );
     if (!accepted) return;
     // Tur 43 (#90): atomik geri yükleme (rapor bulgusu 4.1). Tüm hedef değerler ÖNCE
     // dizeye çevrilir ve mevcut içerik yedeklenir; yazmalardan biri başarısız olursa
-    // eski değerler geri yazılır ve yarı yükleme olmaz.
-    const payload = new Map([
-      [STORE, JSON.stringify(restored)],
-      [REMINDER_STORE, extras.reminders ? JSON.stringify(extras.reminders) : null],
-      // S2 (#133): doz geçmişi kırpılmadan, doğrulanmış hâliyle yazılır.
-      [REMINDER_LOG_STORE, extras.doseLog ? JSON.stringify(extras.doseLog) : null],
-      [DOSE_NOTE_STORE, extras.doseNotes ? JSON.stringify(extras.doseNotes) : null]
-    ]);
+    // eski değerler geri yazılır ve yarı yükleme olmaz. S2 (#133): doz geçmişi
+    // kırpılmadan, doğrulanmış hâliyle yazılır.
+    const payload = new Map(plan.filter(section => section.payload !== null)
+      .map(section => [section.storeKey, section.payload]));
     const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
     try {
       for (const [storeKey, value] of payload) if (value !== null) localStorage.setItem(storeKey, value);
