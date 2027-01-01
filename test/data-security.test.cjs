@@ -68,7 +68,31 @@ check("başarı mesajı depoda kalan sayıyı bildirir (S2)",
   [/const storedCount = storeKey =>/.test(appJs), /storedParts\.push\(storedCount\(REMINDER_LOG_STORE\)/.test(appJs)],
   [true, true]);
 check("sabitlenen kopya budamadan muaf",
-  [/findIndex\(item => !item\.pinned\)/.test(appJs), /" · sabitlenmiş"/.test(appJs), /"Sabitlemeyi kaldır"/.test(appJs)], [true, true, true]);
+  [/function snapshotPruneIndex\(list\)/.test(appJs),
+    /!item\.pinned && item\.kind !== SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /" · sabitlenmiş"/.test(appJs), /"Sabitlemeyi kaldır"/.test(appJs)], [true, true, true, true]);
+// S5 (#139): geri yükleme öncesi otomatik tam kopya.
+check("geri yükleme öncesi tam kopya şeması",
+  [/const SNAPSHOT_SCHEMA_VERSION = 2;/.test(appJs),
+    /schema: SNAPSHOT_SCHEMA_VERSION/.test(appJs),
+    /kind: SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /reminders: reminders\.map\(item => \(\{\.\.\.item\}\)\)/.test(appJs),
+    /doseLog: readReminderLog\(\),\s*\n\s*doseNotes: readDoseNotes\(\)/.test(appJs),
+    /preferences: backupPreferences\(\),\s*\n\s*view: \{sortKey\}/.test(appJs)],
+  [true, true, true, true, true, true]);
+check("kopya, geri yükleme yazmadan önce alınır ve tekrar içeriğe takılmaz",
+  [appJs.indexOf("if (!pushRestoreSnapshot())") > 0,
+    appJs.indexOf("if (!pushRestoreSnapshot())") < appJs.indexOf("const payload = new Map(plan.filter"),
+    /function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshots\.push\(\{/.test(appJs),
+    !/function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshotSignature/.test(appJs)],
+  [true, true, true, true]);
+check("geri yükleme öncesi kopya listede ayırt edilir",
+  [/SNAPSHOT_KIND_LABELS = \{restore: "Geri yükleme öncesi otomatik kopya"\}/.test(appJs),
+    /snapshot\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /Geri yükleme öncesi otomatik kopya oluşturulamadı/.test(appJs)], [true, true, true]);
+check("eski (şema 1) kopyalar okunabilir",
+  [/function snapshotSchemaOf\(snapshot\)/.test(appJs),
+    /return snapshot\.schema === SNAPSHOT_SCHEMA_VERSION \? 2 : 1;/.test(appJs)], [true, true]);
 check("son yedek bilgisi saklanır ve gösterilir",
   [/LAST_BACKUP_STORE = "ilac-takip-last-backup-v1"/.test(appJs), /recordBackupInfo\(payload, blob\.size\)/.test(appJs),
     /"Son yedek: "/.test(appJs), /yedek biçimi: /.test(appJs)], [true, true, true, true]);
