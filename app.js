@@ -835,6 +835,12 @@ async function restoreBackupFile(file) {
         .join("\n")
     );
     if (!accepted) return;
+    // S5 (#139): geri dönüş kopyası YAZILMADAN hiçbir veri anahtarına dokunulmaz.
+    // Kopya yazılamazsa (kota/depolama) geri yükleme başlamaz ve mevcut veri aynen kalır.
+    if (!pushRestoreSnapshot()) {
+      $("status").textContent = "Geri yükleme öncesi otomatik kopya oluşturulamadı (depolama dolu olabilir); hiçbir veri değiştirilmedi.";
+      return;
+    }
     // Tur 43 (#90): atomik geri yükleme (rapor bulgusu 4.1). Tüm hedef değerler ÖNCE
     // dizeye çevrilir ve mevcut içerik yedeklenir; yazmalardan biri başarısız olursa
     // eski değerler geri yazılır ve yarı yükleme olmaz. S2 (#133): doz geçmişi
@@ -897,6 +903,16 @@ async function restoreBackupFile(file) {
 // gerek kalmadan geri dönüş imkânı verir.
 const SNAPSHOT_STORE = "ilac-takip-snapshots-v1";
 const SNAPSHOT_LIMIT = 10;
+// S5 (#139): kopya şeması sürümlenir. Sürüm 1 (eski) kopyalar yalnız `medicines` taşır ve
+// olduğu gibi okunur; sürüm 2 tam kullanıcı verisini taşır. `kind: "restore"` olan kopya
+// dosyadan geri yüklemeden önce alınan güvenlik kopyasıdır.
+const SNAPSHOT_SCHEMA_VERSION = 2;
+const SNAPSHOT_RESTORE_KIND = "restore";
+const SNAPSHOT_KIND_LABELS = {restore: "Geri yükleme öncesi otomatik kopya"};
+function snapshotSchemaOf(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.medicines)) return 0;
+  return snapshot.schema === SNAPSHOT_SCHEMA_VERSION ? 2 : 1;
+}
 function snapshotSignature(records) {
   return JSON.stringify(records.map(m => [m.id,m.name,m.prescriptionDate,m.prescribedEndDate,m.stock,m.dailyUse,m.stockUpdatedAt,Boolean(m.archived)]));
 }
@@ -910,26 +926,66 @@ function writeSnapshots(list) {
   try { localStorage.setItem(SNAPSHOT_STORE, JSON.stringify(list)); return true; }
   catch (error) { console.warn("Yedek geçmişi yazılamadı:", error); return false; }
 }
+// S5 (#139): budama sırası. (1) sabitlenmemiş en eski OTOMATİK kopya, (2) birden fazla
+// "geri yükleme öncesi" kopya varsa en eskisi. En yeni geri yükleme kopyası ve
+// sabitlenmiş kopyalar sessizce silinmez; aday yoksa liste sınırı aşsa bile budama durur.
+function snapshotPruneIndex(list) {
+  const index = list.findIndex(item => !item.pinned && item.kind !== SNAPSHOT_RESTORE_KIND);
+  if (index >= 0) return index;
+  const restores = list
+    .map((item, position) => (!item.pinned && item.kind === SNAPSHOT_RESTORE_KIND ? position : -1))
+    .filter(position => position >= 0);
+  return restores.length > 1 ? restores[0] : -1;
+}
+function trimSnapshots(list) {
+  while (list.length > SNAPSHOT_LIMIT) {
+    const index = snapshotPruneIndex(list);
+    if (index < 0) break;
+    list.splice(index, 1);
+  }
+}
+// Depolama kotası dolarsa aday kopyaları sırayla atıp yeniden dener; yazma yine
+// başarısız olursa false döner (çağıran taraf veriye dokunmaz).
+function persistSnapshots(list) {
+  let guard = 0;
+  while (!writeSnapshots(list)) {
+    if (guard++ > SNAPSHOT_LIMIT + 2) return false;
+    const index = snapshotPruneIndex(list);
+    if (index < 0) return false;
+    list.splice(index, 1);
+  }
+  return true;
+}
 function pushSnapshot(records) {
   const snapshots = readSnapshots();
   const latest = snapshots[snapshots.length - 1];
   // Aynı içerik tekrar tekrar kaydedilmesin.
   if (latest && snapshotSignature(latest.medicines) === snapshotSignature(records)) return false;
   snapshots.push({ at: new Date().toISOString(), medicines: records.map(m => ({...m})) });
-  // Tur 43 (#90): sabitlenen kopyalar otomatik temizlemeden etkilenmez (rapor bulgusu 4.2);
-  // budama yalnız sabitlenmemiş en eski kopyaları atar.
-  while (snapshots.length > SNAPSHOT_LIMIT) {
-    const index = snapshots.findIndex(item => !item.pinned);
-    if (index < 0) break;
-    snapshots.splice(index, 1);
-  }
-  // Depolama kotası dolarsa en eski sabitlenmemiş kopyalardan vazgeçip tekrar dene.
-  while (snapshots.length > 1 && !writeSnapshots(snapshots)) {
-    const index = snapshots.findIndex(item => !item.pinned);
-    if (index < 0) break;
-    snapshots.splice(index, 1);
-  }
-  writeSnapshots(snapshots);
+  // Tur 43 (#90): sabitlenen kopyalar otomatik temizlemeden etkilenmez (rapor bulgusu 4.2).
+  trimSnapshots(snapshots);
+  persistSnapshots(snapshots);
+  if ($("snapshotDialog")?.open) renderSnapshots();
+  return true;
+}
+// S5 (#139): geri yükleme öncesi TAM kopya (şema 2). O anki tüm kullanıcı verisini taşır:
+// ilaçlar, hatırlatıcılar, doz geçmişi, doz notları, cihaza bağlı olmayan tercihler ve
+// liste sırası. İçerik tekrarına BAKILMAZ: her kabul edilen geri yükleme geri alınabilir.
+function pushRestoreSnapshot() {
+  const snapshots = readSnapshots();
+  snapshots.push({
+    at: new Date().toISOString(),
+    schema: SNAPSHOT_SCHEMA_VERSION,
+    kind: SNAPSHOT_RESTORE_KIND,
+    medicines: medicines.map(m => ({...m})),
+    reminders: reminders.map(item => ({...item})),
+    doseLog: readReminderLog(),
+    doseNotes: readDoseNotes(),
+    preferences: backupPreferences(),
+    view: {sortKey}
+  });
+  trimSnapshots(snapshots);
+  if (!persistSnapshots(snapshots)) return false;
   if ($("snapshotDialog")?.open) renderSnapshots();
   return true;
 }
@@ -971,7 +1027,16 @@ function renderSnapshots() {
     const label = document.createElement("div");
     const when = document.createElement("strong"); when.textContent = fmtSnapshotWhen(snapshot.at);
     const count = document.createElement("span"); count.className = "hint";
-    count.textContent = snapshot.medicines.length + " ilaç" + (snapshot.pinned ? " · sabitlenmiş" : "");
+    // S5 (#139): tam kopya (şema 2) bölüm sayılarıyla, geri yükleme öncesi kopya ise
+    // açık etiketiyle ayırt edilir; tarih/saat her satırda görünür.
+    count.textContent = snapshot.medicines.length + " ilaç"
+      + (snapshotSchemaOf(snapshot) === 2
+        ? ", " + (snapshot.reminders || []).length + " hatırlatıcı, "
+          + Object.keys(snapshot.doseLog || {}).length + " doz kaydı, "
+          + Object.keys(snapshot.doseNotes || {}).length + " not"
+        : "")
+      + (snapshot.kind === SNAPSHOT_RESTORE_KIND ? " · " + SNAPSHOT_KIND_LABELS.restore : "")
+      + (snapshot.pinned ? " · sabitlenmiş" : "");
     label.append(when, count);
     const button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Geri yükle";
     button.addEventListener("click", () => restoreSnapshot(snapshot));
@@ -991,18 +1056,58 @@ function renderSnapshots() {
   }
 }
 function restoreSnapshot(snapshot) {
-  if (!snapshot || !Array.isArray(snapshot.medicines)) return;
-  if (!window.confirm(fmtSnapshotWhen(snapshot.at) + " tarihli yedek (" + snapshot.medicines.length + " ilaç) geri yüklensin mi? Mevcut liste bu yedekle değiştirilecek.")) return;
+  const schema = snapshotSchemaOf(snapshot);
+  if (!schema) return;
+  const parts = [snapshot.medicines.length + " ilaç"];
+  if (schema === 2) parts.push((snapshot.reminders || []).length + " hatırlatıcı",
+    Object.keys(snapshot.doseLog || {}).length + " doz kaydı",
+    Object.keys(snapshot.doseNotes || {}).length + " not");
+  if (!window.confirm(fmtSnapshotWhen(snapshot.at) + " tarihli yedek (" + parts.join(", ")
+    + ") geri yüklensin mi? Mevcut veriler bu yedekle değiştirilecek.")) return;
   // Geri alma şansı kalsın diye mevcut durum da geçmişe eklenir.
   pushSnapshot(medicines);
   const restored = snapshot.medicines.filter(m => m && typeof m === "object").map(normalizeMedicine);
-  try { localStorage.setItem(STORE, JSON.stringify(restored)); }
-  catch (error) { $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error); return; }
+  // S5 (#139): şema 2 kopyası tüm bölümleri geri getirir; yazma atomiktir.
+  const payload = new Map([[STORE, JSON.stringify(restored)]]);
+  if (schema === 2) {
+    payload.set(REMINDER_STORE, JSON.stringify((snapshot.reminders || []).map(normalizeReminder)));
+    payload.set(REMINDER_LOG_STORE, JSON.stringify(snapshot.doseLog || {}));
+    payload.set(DOSE_NOTE_STORE, JSON.stringify(snapshot.doseNotes || {}));
+  }
+  const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
+  try {
+    for (const [storeKey, value] of payload) localStorage.setItem(storeKey, value);
+  } catch (error) {
+    for (const [storeKey, value] of previous) {
+      try { if (value === null) localStorage.removeItem(storeKey); else localStorage.setItem(storeKey, value); } catch {}
+    }
+    $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
+    return;
+  }
   medicines = restored;
   try { localStorage.removeItem(ALERT_STORE); } catch {}
   selectedIds.clear(); currentPage = 1; showingArchive = false;
-  render(); checkMedicineAlerts(); renderSnapshots(); syncNativeNotifications();
-  $("status").textContent = restored.length + " ilaç kaydı " + fmtSnapshotWhen(snapshot.at) + " tarihli yedekten geri yüklendi.";
+  if (schema === 2) {
+    // Kilit/biyometri alanları cihaza bağlıdır; kopyadan geri yüklenmez.
+    if (snapshot.preferences && typeof snapshot.preferences === "object") {
+      const {lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, ...safe} = snapshot.preferences;
+      settings = normalizeSettings({...settings, ...safe, lockPin: settings.lockPin,
+        lockEnabled: settings.lockEnabled, lockMinutes: settings.lockMinutes, bioId: settings.bioId});
+      persistSettings();
+      applyTextScale();
+      applyTheme();
+    }
+    if (snapshot.view && SORT_KEYS.includes(snapshot.view.sortKey)) {
+      sortKey = snapshot.view.sortKey;
+      writeStoredChoice(SORT_STORE, sortKey);
+    }
+    refreshAfterRestore();
+  } else {
+    render(); checkMedicineAlerts(); syncNativeNotifications();
+  }
+  renderSnapshots();
+  $("status").textContent = restored.length + " ilaç kaydı " + fmtSnapshotWhen(snapshot.at) + " tarihli yedekten geri yüklendi"
+    + (schema === 2 ? " (hatırlatıcılar, doz geçmişi, notlar ve tercihler dahil)" : "") + ".";
 }
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function dayDiff(fromKey, toKey) {
