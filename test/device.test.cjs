@@ -703,6 +703,172 @@ check("S3 regresyon: bellek tazelenir (hatırlatıcı sayacı)",
   app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
 app.close();
 
+// ---------------------------------------------------------------------------
+// Faz 4 / #129 S4 — Issue #137: bölüm bazlı değişiklik önizlemesi ve onay.
+// Önceki davranış: onay yalnız ilaç sayısını söylüyordu; `reminders: []` cihazdaki
+// hatırlatıcıları siliyor, alan hiç yoksa cihazdaki veri kalıyordu — hangisi olacağı
+// kullanıcıya söylenmiyordu.
+// ---------------------------------------------------------------------------
+const s4Reminder = {id: "dr1", kind: "medicine", medicineId: "dm1", repeat: "daily", time: "08:00",
+  startDate: "2026-12-01", endDate: "", enabled: true, createdAt: Date.UTC(2026, 11, 1)};
+const s4Log = {"dr1|2026-12-20T08:00": {state: "taken"}, "dr1|2026-12-21T08:00": {state: "skipped"}};
+const s4Notes = {"dr1|2026-12-20T08:00": {note: "not", reason: "unuttum", at: ""}};
+const s4App = async () => {
+  const target = createApp({when: [2026, 12, 24, 12, 0],
+    records: [medicine({id: "dm1", name: "Mevcut İlaç"})],
+    storage: {[REMINDER_STORE]: [s4Reminder], [LOG_STORE]: s4Log, [DOSE_NOTE_STORE]: s4Notes}});
+  await tick();
+  return target;
+};
+const s4Capture = (target, decision = true) => {
+  const prompts = [];
+  target.window.confirm = message => { prompts.push(message); return decision; };
+  return prompts;
+};
+const s4Store = (target, key) => target.window.localStorage.getItem(key);
+
+// 1) v1 yedeği: yalnız ilaç listesi; diğer bölümler cihazda kalır ve bu açıkça yazılır.
+app = await s4App();
+let s4Prompts = s4Capture(app);
+await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip",
+  medicines: [medicine({id: "v1m", name: "v1 İlaç"})]});
+check("S4 v1: onayda bölüm bazlı önizleme", [
+  /Yedekten geri yükleme önizlemesi:/.test(s4Prompts[0]),
+  /• İlaç listesi: yedekte 1 kayıt — cihazdaki 1 kayıt değiştirilecek/.test(s4Prompts[0]),
+  /• Hatırlatıcılar: yedekte yok — cihazdaki 1 kayıt olduğu gibi kalacak/.test(s4Prompts[0]),
+  /• Doz geçmişi: yedekte yok — cihazdaki 2 kayıt olduğu gibi kalacak/.test(s4Prompts[0]),
+  /• Doz notları: yedekte yok — cihazdaki 1 kayıt olduğu gibi kalacak/.test(s4Prompts[0]),
+  /• Tercihler: yedekte yok — cihazdaki ayarlar olduğu gibi kalacak/.test(s4Prompts[0]),
+  /Sürüm 1 yedeği: yalnızca ilaç listesi içerir/.test(s4Prompts[0])
+], [true, true, true, true, true, true, true]);
+check("S4 v1: cihazdaki hatırlatıcı/geçmiş/not korunur",
+  [s4Store(app, REMINDER_STORE), s4Store(app, LOG_STORE), s4Store(app, DOSE_NOTE_STORE)],
+  [JSON.stringify([s4Reminder]), JSON.stringify(s4Log), JSON.stringify(s4Notes)]);
+check("S4 v1: ilaçlar yedekten geldi", app.saved().map(m => m.name), ["v1 İlaç"]);
+app.close();
+
+// 2) v2 yedeğinde alan YOK: bölüm cihazda kalır (eksik alan = boş bölüm değil).
+app = await s4App();
+s4Prompts = s4Capture(app);
+await restoreInto(app, {format: "ilac-takip-backup", version: 2, app: "İlaç Takip",
+  medicines: [medicine({id: "nm", name: "Yeni İlaç"})]});
+check("S4 v2 eksik alan: onay 'yedekte yok' der", [
+  /• Hatırlatıcılar: yedekte yok/.test(s4Prompts[0]),
+  /• Doz geçmişi: yedekte yok/.test(s4Prompts[0]),
+  /• Doz notları: yedekte yok/.test(s4Prompts[0]),
+  /• Liste sırası: değişmeyecek/.test(s4Prompts[0])
+], [true, true, true, true]);
+check("S4 v2 eksik alan: cihaz verisi korunur",
+  [s4Store(app, REMINDER_STORE), s4Store(app, LOG_STORE), s4Store(app, DOSE_NOTE_STORE)],
+  [JSON.stringify([s4Reminder]), JSON.stringify(s4Log), JSON.stringify(s4Notes)]);
+app.close();
+
+// 3) v2 yedeğinde bölüm AÇIKÇA BOŞ: cihaz verisi silinir ve bu önceden bildirilir.
+app = await s4App();
+s4Prompts = s4Capture(app);
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+check("S4 v2 açıkça boş: onay 'silinecek' der", [
+  /• Hatırlatıcılar: yedekte açıkça boş — cihazdaki 1 kayıt silinecek/.test(s4Prompts[0]),
+  /• Doz geçmişi: yedekte açıkça boş — cihazdaki 2 kayıt silinecek/.test(s4Prompts[0]),
+  /• Doz notları: yedekte açıkça boş — cihazdaki 1 kayıt silinecek/.test(s4Prompts[0]),
+  /• Tercihler: yedekte açıkça boş — cihazdaki ayarlar değişmeyecek/.test(s4Prompts[0])
+], [true, true, true, true]);
+check("S4 v2 açıkça boş: bölümler gerçekten boşaltıldı",
+  [s4Store(app, REMINDER_STORE), s4Store(app, LOG_STORE), s4Store(app, DOSE_NOTE_STORE)],
+  ["[]", "{}", "{}"]);
+app.close();
+
+// 4) v2 yedeğinde DOLU bölüm: cihaz verisinin yerini alır, sayılar onayda yazar.
+app = await s4App();
+s4Prompts = s4Capture(app);
+const s4NewReminder = {id: "nr1", kind: "medicine", medicineId: "nm1", repeat: "daily", time: "09:00",
+  startDate: "2026-12-01", endDate: "", enabled: true, createdAt: Date.UTC(2026, 11, 2)};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [s4NewReminder],
+  doseLog: {"nr1|2026-12-22T09:00": {state: "taken", name: "Yeni İlaç", medicineId: "nm1"}},
+  doseNotes: {"nr1|2026-12-22T09:00": {note: "yeni not", at: ""}}});
+check("S4 v2 dolu bölüm: onay sayıları gerçek yazmayla aynı", [
+  /• Hatırlatıcılar: yedekte 1 kayıt — cihazdaki 1 kayıt değiştirilecek/.test(s4Prompts[0]),
+  /• Doz geçmişi: yedekte 1 kayıt — cihazdaki 2 kayıt değiştirilecek/.test(s4Prompts[0]),
+  /• Doz notları: yedekte 1 kayıt — cihazdaki 1 kayıt değiştirilecek/.test(s4Prompts[0])
+], [true, true, true]);
+check("S4 v2 dolu bölüm: depoda yedekteki kayıtlar var", [
+  JSON.parse(s4Store(app, REMINDER_STORE)).map(item => item.id),
+  Object.keys(JSON.parse(s4Store(app, LOG_STORE))),
+  Object.keys(JSON.parse(s4Store(app, DOSE_NOTE_STORE)))
+], [["nr1"], ["nr1|2026-12-22T09:00"], ["nr1|2026-12-22T09:00"]]);
+app.close();
+
+// 5) Onay iptal edilirse hiçbir anahtar değişmez.
+app = await s4App();
+s4Prompts = s4Capture(app, false);
+let s4Before = {
+  store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
+  log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE), list: app.listText()
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+check("S4 iptal: hiçbir anahtar değişmedi", {
+  store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
+  log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE), list: app.listText()
+}, s4Before);
+check("S4 iptal: onay yine gösterildi", s4Prompts.length, 1);
+app.close();
+
+// 6) S3 ayıklamaları ve eşleşmeyen kayıtlar önizlemede yer alır; yazma da buna uyar.
+app = await s4App();
+s4Prompts = s4Capture(app);
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "dm1", name: "Mevcut İlaç"})],
+  reminders: [s4Reminder],
+  doseLog: {"dr1|2026-12-20T08:00": {state: "taken"}, "dr1|2026-02-31T08:00": {state: "taken"},
+    "yabanci|2026-12-20T08:00": {state: "taken"}}});
+check("S4 önizlemede S3 sayıları", [
+  /• Doz geçmişi: yedekte 3 kayıt \(doğrulama sonrası 2 kayıt yazılacak\) — cihazdaki 2 kayıt değiştirilecek/.test(s4Prompts[0]),
+  /1 doz kaydı geçersiz olduğu için alınmadı \(1 okunamayan tarih\)/.test(s4Prompts[0]),
+  /1 doz kaydı eşleşen bir hatırlatıcıya ait değil/.test(s4Prompts[0])
+], [true, true, true]);
+check("S4 önizleme = gerçek yazma (2 kayıt)", logKeysOf(app), 2);
+app.close();
+
+// 7) Depolama hatası: bölüm planı doğru olsa da atomik geri alma çalışır.
+app = await s4App();
+s4Prompts = s4Capture(app);
+s4Before = {store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
+  log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE)};
+const s4Proto = Object.getPrototypeOf(app.window.localStorage);
+const s4SetItem = s4Proto.setItem;
+s4Proto.setItem = function (key, value) {
+  if (key === REMINDER_STORE) throw new Error("kota dolu");
+  return s4SetItem.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+s4Proto.setItem = s4SetItem;
+check("S4 depolama hatası: tüm bölümler geri alındı", {
+  store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
+  log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE)
+}, s4Before);
+check("S4 depolama hatası: kullanıcıya bildirilir", /depolama hatası/.test(app.statusText()), true);
+app.close();
+
+// 8) S1/S2/S3 regresyonları bu akışta da geçerli.
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+s4Prompts = s4Capture(app);
+await restoreInto(app, {...baseV2, reminders: [R8],
+  medicines: [medicine({id: "m8", name: "Taze İlaç", stock: 40, dailyUse: 2,
+    stockUpdatedAt: "2026-09-01", stockDoses: {"2026-09-01": 2}})],
+  doseLog: doseLogOf(600)});
+check("S4 regresyon: S1 stok işareti taşındı",
+  [app.saved()[0].stock, app.saved()[0].stockUpdatedAt, app.saved()[0].stockDoses], [40, "2026-12-25", {}]);
+check("S4 regresyon: S2 kırpma yok", logKeysOf(app), 600);
+check("S4 regresyon: S3 eşleşen kayıtlar için uyarı yok",
+  /eşleşen bir hatırlatıcıya ait değil/.test(s4Prompts[0]), false);
+check("S4 regresyon: önizleme sayısı gerçek yazmayla aynı",
+  /• Doz geçmişi: yedekte 600 kayıt — cihazdaki 0 kayıt değiştirilecek/.test(s4Prompts[0]), true);
+app.close();
+
 const failed = results.filter(ok => !ok).length;
 console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
 process.exit(failed ? 1 : 0);
