@@ -500,6 +500,76 @@ async function downloadBackup(options = {}) {
     $("status").textContent = "Yedek oluşturulamadı: " + (error.message || error);
   }
 }
+// S3 (#135): alan düzeyinde doğrulama. Boş/eksik alan geçerlidir; DOLU bir tarih alanı
+// parseDateValue() ile çözülemiyorsa yedek tümüyle reddedilir (hangi kayıt, hangi alan
+// olduğu yazılır). Önceden "31.02.2026" gibi metinler normalize edilip saklanıyordu.
+const MEDICINE_DATE_FIELDS = [
+  ["prescriptionDate", "reçete tarihi"],
+  ["prescribedEndDate", "doz bitiş tarihi"],
+  ["stockUpdatedAt", "stok sayım tarihi"],
+  ["stockZeroAt", "stok tükenme tarihi"]
+];
+const MEDICINE_NUMBER_FIELDS = [["stock", "stok"], ["dailyUse", "günlük kullanım"]];
+// Sayısal alan: sonlu sayı ya da sayısal metin kabul edilir; boolean/nesne/dizi/boş metin
+// sessizce 0'a çevrilmez.
+function backupNumberField(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+  return NaN;
+}
+// S3 (#135): doz geçmişi anahtarı <hatırlatıcı>|<YYYY-MM-DD>T<HH:MM> ya da
+// manual|<ilaç>|<YYYY-MM-DD>T<HH:MM> biçimindedir. Tarih/saat gerçekten var olan bir
+// zaman olmalı: "2026-02-31T08:00" gibi taşan değerler mart ayına kaymaz, reddedilir.
+function parseDoseLogKey(key) {
+  const parts = String(key || "").split("|");
+  const manual = parts[0] === MANUAL_LOG_PREFIX;
+  const expected = manual ? 3 : 2;
+  if (parts.length !== expected || !parts[0] || (manual && !parts[1])) return {error: "key"};
+  const stamp = parts[manual ? 2 : 1];
+  const at = parseOccurrenceKey(stamp);
+  if (!at || occurrenceKey(at) !== stamp) return {error: "date"};
+  return {manual, ref: manual ? parts[1] : parts[0], at};
+}
+const DOSE_LOG_DROP_LABELS = {
+  key: "bozuk anahtar",
+  date: "okunamayan tarih",
+  state: "geçersiz durum",
+  manual: "karşılığı olmayan elle eklenmiş kayıt"
+};
+function doseLogDropSummary(report) {
+  return Object.keys(DOSE_LOG_DROP_LABELS)
+    .filter(reason => report.dropped[reason] > 0)
+    .map(reason => report.dropped[reason] + " " + DOSE_LOG_DROP_LABELS[reason])
+    .join(", ");
+}
+// S3 (#135): doz geçmişi kayıtlarını ilaç/hatırlatıcı referanslarıyla birlikte ayıklar.
+//   • Yapısal olarak bozuk kayıt (anahtar, tarih, durum) ya da ilacı yedekte olmayan
+//     "manual" kayıt HİÇ saklanmaz; sayısı ve nedeni kullanıcıya bildirilir.
+//   • Hatırlatıcısı yedekte olmayan kayıt (başka cihaz / silinmiş hatırlatıcı) saklanır
+//     ama "eşleşmedi" olarak sayılır: geçmişte "Silinmiş hatırlatıcı" olarak görünür.
+function classifyDoseLog(entries, medicineIds, reminderIds) {
+  const report = {total: entries.length, kept: 0, unmatched: 0, droppedTotal: 0,
+    dropped: {key: 0, date: 0, state: 0, manual: 0}};
+  const kept = {};
+  const drop = reason => { report.dropped[reason] += 1; report.droppedTotal += 1; };
+  for (const [key, entry] of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)
+      || !Object.prototype.hasOwnProperty.call(HISTORY_STATE_LABELS, entry.state)) {
+      drop("state");
+      continue;
+    }
+    const parsed = parseDoseLogKey(key);
+    if (parsed.error) { drop(parsed.error); continue; }
+    if (parsed.manual && !medicineIds.has(parsed.ref)) { drop("manual"); continue; }
+    if (!parsed.manual && !reminderIds.has(parsed.ref)) report.unmatched += 1;
+    kept[key] = {...entry, state: entry.state};
+    report.kept += 1;
+  }
+  return {kept, report};
+}
 function validateBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Yedek dosyasının biçimi geçersiz.");
   if (data.format !== BACKUP_FORMAT || !BACKUP_READABLE_VERSIONS.includes(data.version)) {
@@ -515,9 +585,22 @@ function validateBackup(data) {
     const id = m.id || "backup-" + index;
     if (ids.has(id)) throw new Error("Yedekte yinelenen kayıt kimliği bulundu: " + id);
     ids.add(id);
-    for (const field of ["stock","dailyUse"]) {
-      if (m[field] != null && (!Number.isFinite(Number(m[field])) || Number(m[field]) < 0)) {
-        throw new Error((index+1) + ". kaydın " + field + " değeri geçersiz.");
+    // S3 (#135): dolu tarih alanları gerçek bir güne çözülmeli.
+    for (const [field, label] of MEDICINE_DATE_FIELDS) {
+      if (m[field] == null) continue;
+      const text = String(m[field]).trim();
+      if (!text) continue;
+      if (!parseDateValue(text)) {
+        throw new Error((index+1) + ". kaydın " + label + " geçersiz: \"" + text + "\". Yedek geri yüklenmedi.");
+      }
+    }
+    // S3 (#135): stok ve günlük kullanım sonlu, negatif olmayan sayı olmalı.
+    for (const [field, label] of MEDICINE_NUMBER_FIELDS) {
+      if (m[field] == null) continue;
+      const value = backupNumberField(m[field]);
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error((index+1) + ". kaydın " + label + " değeri geçersiz: "
+          + JSON.stringify(m[field]) + ". Yedek geri yüklenmedi.");
       }
     }
     return normalizeMedicine({...m, id});
@@ -525,7 +608,7 @@ function validateBackup(data) {
   return restored;
 }
 // Yedekteki ek bölümler (sürüm 2): yalnızca bilinen alanlar ve sınırlı sayıda kabul edilir.
-function validateBackupExtras(data) {
+function validateBackupExtras(data, validatedMedicines) {
   const limits = backupHistoryLimits();
   const extras = {reminders: null, doseLog: null, doseNotes: null, preferences: null, view: null};
   if (data.version < 2) return extras;
@@ -544,11 +627,14 @@ function validateBackupExtras(data) {
       throw new Error("Yedekteki doz geçmişi çok büyük: " + entries.length + " kayıt, en fazla "
         + limits.logKeys + " kayıt geri yüklenebilir. Hiçbir veri değiştirilmedi.");
     }
-    extras.doseLog = {};
-    for (const [key, entry] of entries) {
-      if (!isObject(entry) || !Object.prototype.hasOwnProperty.call(HISTORY_STATE_LABELS, entry.state)) continue;
-      extras.doseLog[key] = {...entry, state: entry.state};
-    }
+    // S3 (#135): kayıtlar hatırlatıcı/ilaç kimlikleriyle çapraz doğrulanır. Referans
+    // kümesi: yedekte hatırlatıcı bölümü varsa o (cihazdaki liste değiştirilecek),
+    // yoksa cihazdaki hatırlatıcılar (S4/F: yedekte bölüm yoksa cihazdaki kalır).
+    const medicineIds = new Set((validatedMedicines || []).map(item => item.id));
+    const reminderIds = new Set((extras.reminders || reminders).map(item => item.id).filter(Boolean));
+    const classified = classifyDoseLog(entries, medicineIds, reminderIds);
+    extras.doseLog = classified.kept;
+    extras.doseLogReport = classified.report;
   }
   if (data.doseNotes != null) {
     if (!isObject(data.doseNotes)) throw new Error("Yedekteki doz notları geçersiz.");
@@ -647,10 +733,21 @@ async function restoreBackupFile(file) {
   }
   try {
     const data = JSON.parse(await file.text());
-    const extras = validateBackupExtras(data);
+    // S3 (#135): önce ilaç alanları doğrulanır (tarih/stok/kullanım), sonra ek bölümler.
+    // Doz geçmişi çapraz kontrolü ilaç kimliklerini kullandığı için sıra önemlidir;
+    // iki adım da yazmadan ÖNCE çalışır, hata hâlinde hiçbir veri değişmez.
+    const validated = validateBackup(data);
+    const extras = validateBackupExtras(data, validated);
     // Sayımı geri yükleme gününe tabanla (S1); yedekte hatırlatıcı varsa sınır onların
     // saatine göre hesaplanır, yoksa cihazdaki liste kullanılır (v1 uyumluluğu).
-    const restored = rebaseRestoredStock(validateBackup(data), extras.reminders || reminders);
+    const restored = rebaseRestoredStock(validated, extras.reminders || reminders);
+    const doseLogReport = extras.doseLogReport || null;
+    const droppedNote = doseLogReport && doseLogReport.droppedTotal
+      ? doseLogReport.droppedTotal + " doz kaydı geçersiz olduğu için alınmadı (" + doseLogDropSummary(doseLogReport) + ")"
+      : "";
+    const unmatchedNote = doseLogReport && doseLogReport.unmatched
+      ? doseLogReport.unmatched + " doz kaydı eşleşen bir hatırlatıcıya ait değil; geçmişte “Silinmiş hatırlatıcı” olarak görünecek"
+      : "";
     const pendingParts = [];
     if (extras.reminders) pendingParts.push(extras.reminders.length + " hatırlatıcı");
     if (extras.doseLog) pendingParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
@@ -658,7 +755,10 @@ async function restoreBackupFile(file) {
     const accepted = window.confirm(
       restored.length + " ilaç kaydı" + (pendingParts.length ? " (" + pendingParts.join(", ") + ")" : "") +
       " yedekten yüklenecek. Mevcut listedeki " + medicines.length +
-      " kayıt bu yedekle değiştirilecek. Devam edilsin mi?"
+      " kayıt bu yedekle değiştirilecek."
+      + (droppedNote ? " " + droppedNote + "." : "")
+      + (unmatchedNote ? " " + unmatchedNote + "." : "")
+      + " Devam edilsin mi?"
     );
     if (!accepted) return;
     // Tur 43 (#90): atomik geri yükleme (rapor bulgusu 4.1). Tüm hedef değerler ÖNCE
@@ -712,7 +812,9 @@ async function restoreBackupFile(file) {
     if (extras.doseLog) storedParts.push(storedCount(REMINDER_LOG_STORE) + " doz kaydı");
     if (extras.doseNotes) storedParts.push(storedCount(DOSE_NOTE_STORE) + " doz notu");
     $("status").textContent = restored.length + " ilaç kaydı" + (storedParts.length ? " ve " + storedParts.join(", ") : "")
-      + " yedekten geri yüklendi.";
+      + " yedekten geri yüklendi."
+      + (droppedNote ? " · " + droppedNote + "." : "")
+      + (unmatchedNote ? " · " + unmatchedNote + "." : "");
   } catch(error) {
     $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
   } finally {
