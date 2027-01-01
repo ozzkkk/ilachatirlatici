@@ -854,14 +854,14 @@ async function restoreBackupFile(file) {
     // birleşimi ayrı bir yazmayla kaydediyordu, artık aynı birleşim atomik kümede.
     if (extras.preferences) payload.set(SETTINGS_STORE, JSON.stringify({...settings, ...extras.preferences}));
     if (extras.view && extras.view.sortKey !== null) payload.set(SORT_STORE, extras.view.sortKey);
-    const restoreSafetyCopyAt = schema === 2 ? latestRestoreSafetyCopyAt() : null;
+    const restoreSafetyCopyAt = latestRestoreSafetyCopyAt();
     const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
     try {
       for (const [storeKey, value] of payload) if (value !== null) localStorage.setItem(storeKey, value);
     } catch (writeError) {
       const rollbackFailures = restorePreviousValues(previous);
       if (rollbackFailures.length) {
-        const safetyCopyAvailable = readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
+        const safetyCopyAvailable = Boolean(restoreSafetyCopyAt) && readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
           && item.schema === SNAPSHOT_SCHEMA_VERSION && item.at === restoreSafetyCopyAt);
         reconcileRestoreMemoryFromStorage();
         $("status").textContent = restoreRollbackFailureMessage(writeError, rollbackFailures, safetyCopyAvailable);
