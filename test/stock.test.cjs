@@ -118,6 +118,113 @@ check("stok 0 iken biriken gün yok", stockOf(app), 0);
 check("işaret bugüne çekilir", stampOf(app), "2026-12-29");
 app.close();
 
-const failed = results.filter(ok => !ok).length;
-console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
-process.exit(failed ? 1 : 0);
+// --- 11) Stok bitti: gelecek tarih uydurulmaz (denetim B4) ---------------
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ stock: 0, stockZeroAt: "2026-12-20" })] });
+const alerts11 = app.document.getElementById("medicineAlerts").textContent;
+check("stok 0: stok bitişi tarihi gösterilmez", /Stok Bitişi \(tahmini\)[\s\u3000]*—/.test(app.listText()), true);
+check("stok 0: \"gün kaldı\" uyarısı yok", /kaldı/.test(alerts11), false);
+check("stok 0: \"bitti\" uyarısı duruyor", /bitti \(stok 0\)/.test(alerts11), true);
+app.close();
+
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [
+  medicine({ id: "m1", name: "Bitti", stock: 0, stockZeroAt: "2026-12-20" }),
+  medicine({ id: "m2", name: "Azalan", stock: 10, dailyUse: 2 })
+] });
+check("stok 0 ilaç sıralamada en üstte kalır", [...app.document.querySelectorAll(".medicine-row .medicine-title")].map(n => n.textContent.trim()), ["Bitti", "Azalan"]);
+app.close();
+
+// --- 12) Form doğrulamaları: ters tarih / boş miktar (denetim B5, B6) -----
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [] });
+const form12 = app.document.getElementById("medicineForm");
+const submit12 = () => form12.dispatchEvent(new app.window.Event("submit", { bubbles: true, cancelable: true }));
+app.document.getElementById("manualAdd").click();
+form12.elements.name.value = "Ters Tarih";
+form12.elements.prescriptionDate.value = "30.12.2026";
+form12.elements.prescribedEndDate.value = "20.12.2026";
+form12.elements.stock.value = "10";
+form12.elements.dailyUse.value = "2";
+submit12();
+check("ters tarih kaydedilmez", app.saved().length, 0);
+check("ters tarih uyarısı", app.statusText(), "Doz bitiş tarihi reçete tarihinden önce olamaz.");
+form12.elements.prescriptionDate.value = "24.12.2026";
+form12.elements.prescribedEndDate.value = "30.12.2026";
+form12.elements.stock.value = "";
+submit12();
+check("boş miktar kaydedilmez", app.saved().length, 0);
+check("boş miktar uyarısı", app.statusText(), "Mevcut miktar boş bırakılamaz.");
+app.close();
+
+const LOG_STORE = "ilac-takip-reminder-log-v1";
+const openHistory = target => {
+  const doc = target.document;
+  doc.getElementById("openMenu").click();
+  doc.getElementById("openHistory").click();
+  return doc;
+};
+// --- 14) Geçmiş kayıtlar silinen hatırlatıcıdan/ad değişiminden etkilenmez (B1/B2) ---
+const takenEntry = { state: "taken", due: "2026-12-20T08:00:00.000Z", at: Date.UTC(2026, 11, 20, 8), name: "Eski Ad 500 mg", medicineId: "m1" };
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ name: "Yeni Ad 500 mg" })],
+  storage: { [REMINDER_STORE]: [], [LOG_STORE]: { "r1|2026-12-20T08:00": takenEntry } } });
+let doc14 = openHistory(app);
+check("silinen hatırlatıcının kaydı listede kalır", [...doc14.querySelectorAll("#historyLog .history-log-name")].map(n => n.textContent), ["Eski Ad 500 mg"]);
+check("silinen kayıt uyum yüzdesine sayılır", [...doc14.querySelectorAll("#historySummary .history-card-value")].map(n => n.textContent)[0], "%100");
+app.close();
+
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ name: "Yeni Ad 500 mg" })],
+  storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })], [LOG_STORE]: { "r1|2026-12-20T08:00": takenEntry } } });
+doc14 = openHistory(app);
+check("ilaç adı değişse de geçmiş adı korunur", [...doc14.querySelectorAll("#historyLog .history-log-name")].map(n => n.textContent), ["Eski Ad 500 mg"]);
+app.close();
+
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()],
+  storage: { [REMINDER_STORE]: [], [LOG_STORE]: { "r1|2026-12-20T08:00": { state: "taken", due: "2026-12-20T08:00:00.000Z", at: Date.UTC(2026, 11, 20, 8) } } } });
+doc14 = openHistory(app);
+check("adsız eski kayıt etiketle görünür", [...doc14.querySelectorAll("#historyLog .history-log-name")].map(n => n.textContent), ["Silinmiş hatırlatıcı"]);
+app.close();
+
+// --- 15) "Aldım" kaydı ilaç adını damgalar (B1/B2 yazma tarafı) ----------
+app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ name: "Parol 500 mg" })],
+  storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })] } });
+doc14 = openHistory(app);
+doc14.querySelector("#historyToday .dose-taken").click();
+const stamped15 = JSON.parse(app.window.localStorage.getItem(LOG_STORE) || "{}")["r1|2026-12-24T08:00"];
+check("kayda ilaç adı yazılır", [stamped15?.name, stamped15?.medicineId], ["Parol 500 mg", "m1"]);
+app.close();
+
+// --- 16) Arşivli/silinmiş ilacın hatırlatıcısı canlı değil (denetim B3) ---
+// "Kullanılmadı" bandı açılıştan sonra çizildiği için bu bölüm asenkron çalışır.
+(async () => {
+  await new Promise(resolve => setTimeout(resolve, 80));
+  const tick = () => new Promise(resolve => setTimeout(resolve, 80));
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine({ archived: true })],
+    storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })] } });
+  await tick();
+  check("arşivdeki ilacın kaçırılan dozu uyarı üretmez", /Kullanılmadı/.test(app.document.getElementById("reminderBanner").textContent), false);
+  app.close();
+
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [],
+    storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })] } });
+  await tick();
+  check("silinen ilacın hatırlatıcısı uyarı üretmez", /Kullanılmadı/.test(app.document.getElementById("reminderBanner").textContent), false);
+  app.close();
+
+  // Denetim kontrolü: aynı hatırlatıcı AKTİF ilaçta uyarı üretmeli (test boş olmasın).
+  app = createApp({ when: [2026, 12, 24, 12, 0], records: [medicine()],
+    storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })] } });
+  await tick();
+  check("aktif ilacın kaçırılan dozu uyarı üretir", /Kullanılmadı/.test(app.document.getElementById("reminderBanner").textContent), true);
+
+  // Silme sonrası üst uyarı bir sonraki tazelemeyi beklemeden kalkar (denetim B3).
+  const banner = () => app.document.getElementById("reminderBanner").textContent;
+  const before = /Kullanılmadı/.test(banner());
+  const swipe = (type, x) => new app.window.MouseEvent(type, { clientX: x, clientY: 300, bubbles: true });
+  const row = app.document.querySelector(".medicine-row .medicine-title");
+  row.dispatchEvent(swipe("pointerdown", 320));
+  row.dispatchEvent(swipe("pointermove", 220));
+  row.dispatchEvent(swipe("pointerup", 220));
+  check("silme sonrası üst uyarı hemen kalkar", [before, /Kullanılmadı/.test(banner())], [true, false]);
+  app.close();
+  const failed = results.filter(ok => !ok).length;
+  console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
+  process.exit(failed ? 1 : 0);
+})();

@@ -337,6 +337,8 @@ const normalizeMedicine = m => ({
   stock:Number.isFinite(Number(m.stock))?Math.max(0,Number(m.stock)):0,
   dailyUse:Number.isFinite(Number(m.dailyUse))?Math.max(0,Number(m.dailyUse)):0,
   stockUpdatedAt:parseDateValue(m.stockUpdatedAt)?dateKeyFrom(parseDateValue(m.stockUpdatedAt)):todayKey(),
+  // Stoğun tükendiği gün (denetim B4): yalnızca o gün "stok bitişi" tarihi gösterilir.
+  stockZeroAt:parseDateValue(m.stockZeroAt)?dateKeyFrom(parseDateValue(m.stockZeroAt)):undefined,
   archived:Boolean(m.archived)
 });
 let storedMedicines=[];
@@ -821,7 +823,10 @@ function reconcileStock() {
       return {...m, stockDoses: pruneStockDoses(marked), stockUpdatedAt: advanced};
     }
     changed=true;
-    return {...m,stock:Math.max(0,Number((stock-deduct).toFixed(4))),stockDoses:pruneStockDoses(marked),stockUpdatedAt:addDaysToKey(lastKey,elapsed)};
+    const nextStock=Math.max(0,Number((stock-deduct).toFixed(4)));
+    return {...m,stock:nextStock,stockDoses:pruneStockDoses(marked),stockUpdatedAt:addDaysToKey(lastKey,elapsed),
+      // Sayımın kapattığı son gün = stoğun tükendiği gün (denetim B4).
+      stockZeroAt:nextStock<=0?addDaysToKey(boundary,-1):undefined};
   });
   if(changed){try{localStorage.setItem(STORE,JSON.stringify(medicines));}catch(error){console.warn("Stok güncellenemedi:",error);}}
 }
@@ -878,7 +883,8 @@ function deductDoseFromStock(medicineId, at) {
     ...m,
     stock: nextStock,
     stockDoses: pruneStockDoses(doses),
-    stockUpdatedAt: m.stockUpdatedAt || stockBoundaryKey(m)
+    stockUpdatedAt: m.stockUpdatedAt || stockBoundaryKey(m),
+    stockZeroAt: nextStock <= 0 ? (m.stockZeroAt || dayKey) : undefined
   };
   try { localStorage.setItem(STORE, JSON.stringify(medicines)); }
   catch (error) { console.warn("Stok güncellenemedi:", error); }
@@ -906,13 +912,21 @@ function adjustStock(medicineId, delta) {
   if (index < 0) return null;
   const m = medicines[index];
   const stock = Math.max(0, Number(((Number(m.stock) || 0) + Number(delta || 0)).toFixed(4)));
-  medicines[index] = {...m, stock, stockUpdatedAt: stockBoundaryKey(m), stockDoses: pruneStockDoses(stockDosesFor(m))};
+  medicines[index] = {...m, stock, stockUpdatedAt: stockBoundaryKey(m), stockDoses: pruneStockDoses(stockDosesFor(m)),
+    stockZeroAt: stock <= 0 ? (m.stockZeroAt || todayKey()) : undefined};
   save();
   return stock;
 }
 function actualEnd(m) {
   const stock=Number(m.stock),daily=Number(m.dailyUse);
   if(!Number.isFinite(stock)||!Number.isFinite(daily)||daily<=0)return null;
+  // Stok bittiyse gelecek tarih uydurulmaz: eskiden tarih her gün ilerliyordu, bu yüzden
+  // "bitti (stok 0)" uyarısının yanında "1 gün kaldı" da çıkıyordu (denetim B4). Yalnızca
+  // stoğun gerçekten tükendiği gün tarih döner (o gün "stok bitişi" bildirimi anlamlıdır).
+  if(stock<=0){
+    const zeroAt=parseDateValue(m.stockZeroAt);
+    return zeroAt&&dateKeyFrom(zeroAt)===todayKey()?zeroAt:null;
+  }
   const start=parseDateValue(m.stockUpdatedAt)||parseDateValue(todayKey());
   const d=new Date(start.getFullYear(),start.getMonth(),start.getDate());
   const daysOfSupply=Math.ceil(Math.max(0,stock)/daily);
@@ -1274,13 +1288,28 @@ function pendingOccurrence(reminder, now, log) {
   }
   return null;
 }
+// Arşivlenen ya da silinen ilacın hatırlatıcısı "canlı" değildir: alarm, yerel bildirim
+// ve "Kullanılmadı" uyarısı üretmez. Kayıt defteri/geçmiş silinmez, arşivden çıkarma
+// hatırlatıcıyı kendiliğinden geri açar (denetim B3).
+function reminderIsLive(reminder) {
+  if (!reminder || !reminder.enabled) return false;
+  if (reminder.kind !== "medicine") return true;
+  const medicine = medicines.find(item => item.id === reminder.medicineId);
+  return Boolean(medicine) && !medicine.archived;
+}
+// İlaç arşivlenip/silinince hatırlatıcı "canlı"lığı değişir; üst uyarı ve zamanlanmış
+// yerel bildirimler bir sonraki tazelemeyi beklemeden hemen güncellenir (denetim B3).
+function refreshAfterMedicineVisibilityChange() {
+  renderReminderBanner();
+  syncNativeNotifications(true);
+}
 // Ekranın üstündeki "kullanılmadı" uyarısı: son 24 saatte kullanılmayan ilaç dozları.
 function missedMedicineDoses(now = new Date()) {
   const log = readReminderLog();
   const from = new Date(now.getTime() - 24 * 3600000);
   const missed = [];
   for (const reminder of reminders) {
-    if (!reminder.enabled || reminder.kind !== "medicine") continue;
+    if (reminder.kind !== "medicine" || !reminderIsLive(reminder)) continue;
     // Hatırlatıcı oluşturulmadan önceki dozlar "kullanılmadı" sayılmaz.
     const created = Number(reminder.createdAt || 0);
     const list = occurrencesBetween(reminder, from, now).filter(at => at.getTime() >= created);
@@ -1759,7 +1788,7 @@ function checkReminders() {
   const log = readReminderLog();
   let candidate = null;
   for (const reminder of reminders) {
-    if (!reminder.enabled) continue;
+    if (!reminderIsLive(reminder)) continue;
     const pending = pendingOccurrence(reminder, now, log);
     if (!pending) continue;
     if (pending.due.getTime() > now.getTime()) continue;
@@ -1791,7 +1820,7 @@ function reminderAlarmSchedule(from, to) {
     out.push({reminder, at: ringAt, occurrence, snooze: Number(snooze || 0)});
   };
   for (const reminder of reminders) {
-    if (!reminder.enabled) continue;
+    if (!reminderIsLive(reminder)) continue;
     for (const at of occurrencesBetween(reminder, from, to)) {
       const entry = log[reminderLogKey(reminder.id, at)];
       if (entry && TERMINAL_STATES.includes(entry.state)) continue;
@@ -2542,7 +2571,12 @@ $("selectAll").addEventListener("change", () => {
 function sortForDisplay(list) {
   if (!sortKey) return [...list];
   const dateForSort = m => sortKey === "actualEnd" ? actualEnd(m) : parseDateValue(m[sortKey]);
+  // Stoğu biten ilaç "mevcut doz bitişi" sıralamasında en üstte kalır (eskiden bugünün
+  // tarihiyle ilk sıradaydı; actualEnd artık null döndüğü için sıra açıkça korunur — B4).
+  const outOfStock = m => sortKey === "actualEnd" && Number(m.dailyUse) > 0 && Number(m.stock) <= 0;
   return [...list].sort((a, b) => {
+    const oa = outOfStock(a), ob = outOfStock(b);
+    if (oa !== ob) return oa ? -1 : 1;
     const da = dateForSort(a), db = dateForSort(b);
     if (!da && !db) return 0;
     if (!da) return 1;
@@ -2631,6 +2665,7 @@ function archiveSelected() {
   currentPage = 1;
   medicines = medicines.map(m => selectedIds.has(m.id) ? {...m,archived:nextArchived} : m);
   selectedIds.clear(); save();
+  refreshAfterMedicineVisibilityChange();
   $("status").textContent = chosen.length+(nextArchived?" ilaç arşive kaldırıldı.":" ilaç arşivden çıkarıldı.");
 }
 $("bulkArchive").addEventListener("click", archiveSelected);
@@ -2868,8 +2903,17 @@ $("medicineForm").addEventListener("submit",event=>{
     doseUnit:form.elements.doseUnit?form.elements.doseUnit.value:DEFAULT_DOSE_UNIT
   };
   if(!data.name){form.elements.name.focus();return;}
+  // Boş miktar alanı Number("")===0 olduğu için sessizce 0/0 kaydı oluşuyordu (denetim B6).
+  for(const [label,element] of [["Mevcut miktar",form.elements.stock],["Günlük kullanım",form.elements.dailyUse]]) {
+    if(!String(element.value??"").trim()){$("status").textContent=label+" boş bırakılamaz.";element.focus();return;}
+  }
   for(const [label,value] of [["Reçete tarihi",data.prescriptionDate],["Doz bitiş tarihi",data.prescribedEndDate]]) {
     if(value&&!parseDateValue(value)){$("status").textContent=label+" geçerli değil. GG.AA.YYYY biçiminde girin.";return;}
+  }
+  // Hatırlatıcı formundaki kontrolün aynısı: doz bitişi reçete tarihinden önce olamaz (denetim B5).
+  const prescriptionStart=parseDateValue(data.prescriptionDate), prescribedEnd=parseDateValue(data.prescribedEndDate);
+  if(prescriptionStart&&prescribedEnd&&prescribedEnd<prescriptionStart){
+    $("status").textContent="Doz bitiş tarihi reçete tarihinden önce olamaz.";form.elements.prescribedEndDate.focus();return;
   }
   if(!Number.isFinite(data.stock)||data.stock<0||!Number.isFinite(data.dailyUse)||data.dailyUse<0){
     $("status").textContent="Mevcut miktar ve günlük kullanım sıfır veya daha büyük olmalıdır.";return;
@@ -2883,9 +2927,12 @@ $("medicineForm").addEventListener("submit",event=>{
   const old=medicines.find(m=>m.id===editingId);
   if(old){
     const changed=Number(old.stock)!==data.stock||Number(old.dailyUse)!==data.dailyUse;
-    medicines=medicines.map(m=>m.id===editingId?{...m,...data,doseAmount:undefined,stockUpdatedAt:changed?stockBoundaryKey(m):(m.stockUpdatedAt||stockBoundaryKey(m))}:m);
+    medicines=medicines.map(m=>m.id===editingId?{...m,...data,doseAmount:undefined,
+      stockUpdatedAt:changed?stockBoundaryKey(m):(m.stockUpdatedAt||stockBoundaryKey(m)),
+      stockZeroAt:data.stock>0?undefined:(m.stockZeroAt||todayKey())}:m);
   } else {
-    medicines.push({id:uid(),...data,stockUpdatedAt:stockBoundaryKey(null),archived:false});
+    medicines.push({id:uid(),...data,stockUpdatedAt:stockBoundaryKey(null),
+      stockZeroAt:data.stock>0?undefined:todayKey(),archived:false});
     showingArchive=false;currentPage=Math.max(1,Math.ceil(medicines.filter(m=>!m.archived).length/PAGE_SIZE));
   }
   save();$("medicineDialog").close();form.reset();editingId=null;
@@ -3693,6 +3740,23 @@ function doseReasonSummaryText(days = 30, now = new Date()) {
 const HISTORY_CALENDAR_WEEKS = 5;
 const HISTORY_LOG_LIMIT = 60;
 // Uyum: kayıtlı dozlardan alınanların oranı (kaçırılan/atlanan kayıtlar payda).
+// Hatırlatıcısı silinmiş doz kayıtları (yetim kayıtlar): geçmiş korunur ve uyum
+// yüzdesine de sayılır. "Ertelendi" hariç, durum aynı kuralla değerlendirilir (denetim B1).
+function orphanDoseEntries(from, to) {
+  const log = readReminderLog();
+  const known = new Set(reminders.map(item => item.id));
+  const out = [];
+  for (const [key, entry] of Object.entries(log)) {
+    if (!entry || !entry.state || entry.state === "snoozed") continue;
+    const parts = String(key).split("|");
+    if (parts[0] === MANUAL_LOG_PREFIX || known.has(parts[0])) continue;
+    const at = parseOccurrenceKey(parts[1] || "");
+    if (!at) continue;
+    if (at.getTime() < from.getTime() || at.getTime() > to.getTime()) continue;
+    out.push({at, state: entry.state});
+  }
+  return out;
+}
 function adherenceFor(days, now = new Date()) {
   const log = readReminderLog();
   const from = addDays(startOfDay(now), -(days - 1));
@@ -3705,6 +3769,10 @@ function adherenceFor(days, now = new Date()) {
       if (entry.state === "taken") taken += 1;
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
+  }
+  for (const item of orphanDoseEntries(from, now)) {
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
   }
   const total = taken + missed;
   return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
@@ -3721,6 +3789,10 @@ function adherenceInRange(from, to) {
       if (entry.state === "taken") taken += 1;
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
+  }
+  for (const item of orphanDoseEntries(from, to)) {
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
   }
   const total = taken + missed;
   return {taken, missed, total, percent: total ? Math.round(taken * 100 / total) : null};
@@ -3772,6 +3844,11 @@ function dayAdherence(day, now = new Date()) {
       else if (entry.state === "skipped" || entry.state === "missed") missed += 1;
     }
   }
+  for (const item of orphanDoseEntries(from, to)) {
+    expected += 1;
+    if (item.state === "taken") taken += 1;
+    else missed += 1;
+  }
   return {expected, taken, missed};
 }
 function historyCalendarDays(weeks = HISTORY_CALENDAR_WEEKS, now = new Date()) {
@@ -3811,12 +3888,14 @@ function historyEntries(limit = HISTORY_LOG_LIMIT) {
     }
     const at = parseOccurrenceKey(parts[1] || "");
     if (!at) continue;
-    const reminder = reminders.find(item => item.id === parts[0]);
-    if (!reminder) continue;
+    const reminder = reminders.find(item => item.id === parts[0]) || null;
+    const snapshotName = entry.name ? String(entry.name) : "";
+    // Hatırlatıcı silinse de kayıt görünür kalır; ad kayda yazılan snapshot'tan gelir
+    // (denetim B1). Snapshot'tan önceki kayıtlarda ad bilinmediği için etiket yazılır (B2).
     const stored = notes[key] || {};
     out.push({
       at, state: entry.state, reminder, manual: false, key,
-      name: reminderDisplayName(reminder),
+      name: snapshotName || (reminder ? reminderDisplayName(reminder) : "Silinmiş hatırlatıcı"),
       note: note || (stored.note ? String(stored.note) : ""),
       reason: reason || (stored.reason && DOSE_REASON_LABELS[stored.reason] ? stored.reason : "")
     });
@@ -3842,6 +3921,12 @@ function markDose(reminder, at, state) {
   const key = reminderLogKey(reminder.id, at);
   const previous = log[key] && log[key].state;
   log[key] = {...(log[key] || {}), state, due: at.toISOString(), at: Date.now()};
+  // Geçmiş değişmezliği: dozun adı ve ilacı kayda yazılır. İlaç yeniden adlandırılsa
+  // ya da hatırlatıcı silinse de geçmişteki ad korunur (denetim B1/B2).
+  if (reminder.kind === "medicine" && reminder.medicineId) {
+    log[key].name = reminderMedicineName(reminder);
+    log[key].medicineId = reminder.medicineId;
+  }
   writeReminderLog(log);
   // Stok yalnızca durum değişince güncellenir: aynı dozu tekrar "Aldım" saymaz,
   // "Aldım"dan vazgeçilirse düşülen dozu stoğa geri koyar.
@@ -3900,8 +3985,7 @@ function historyDayRecords(day) {
       name = medicine.name + " (elle eklendi)";
     } else {
       const reminder = reminders.find(item => item.id === parts[0]);
-      if (!reminder) continue;
-      name = reminderDisplayName(reminder);
+      name = (entry.name ? String(entry.name) : "") || (reminder ? reminderDisplayName(reminder) : "Silinmiş hatırlatıcı");
     }
     out.push({at, name, entry,
       note: entry.note ? String(entry.note) : "",
@@ -4295,10 +4379,12 @@ function removeMedicineWithUndo(id) {
   medicines = medicines.filter(item => item.id !== id);
   selectedIds.delete(id);
   save();
+  refreshAfterMedicineVisibilityChange();
   $("status").textContent = (removed.name || "İlaç") + " silindi. Geri almak için “Geri al”a dokunun.";
   showUndo("“" + (removed.name || "İlaç") + "” silindi.", () => {
     medicines = [...medicines.slice(0, Math.min(index, medicines.length)), removed, ...medicines.slice(Math.min(index, medicines.length))];
     save();
+    refreshAfterMedicineVisibilityChange();
     $("status").textContent = (removed.name || "İlaç") + " geri getirildi.";
   });
   return true;
