@@ -964,7 +964,7 @@ const s5Seeded2 = app.snapshots().length;
 const s5Proto2 = Object.getPrototypeOf(app.window.localStorage);
 const s5SetItem2 = s5Proto2.setItem;
 s5Proto2.setItem = function (key, value) {
-  if (key === STORE) throw new Error("kota dolu");
+  if (key === REMINDER_STORE) throw new Error("kota dolu");
   return s5SetItem2.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
@@ -1016,6 +1016,42 @@ check("S5 dosya rollback hatası: bellek depodaki kısmi duruma eşitlendi",
   app.saved().map(item => item.name), ["Yeni İlaç"]);
 app.close();
 
+// 5c) Geçmişten geri yükleme: ilk yazma başarılı, sonraki yazma başarısız;
+ // rollback başarılıysa eski depolama durumu korunur.
+app = s5Device();
+await tick();
+const s5HistorySuccessTarget = {
+  at: new Date(2026, 11, 19, 10, 0).toISOString(), schema: 2, kind: "manual",
+  medicines: [medicine({id: "history-success", name: "Başarılı Rollback Hedefi"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {sortKey: "actualEnd"}
+};
+app.window.localStorage.setItem(SNAPSHOT_STORE,
+  JSON.stringify([...app.snapshots(), s5HistorySuccessTarget]));
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5HistorySuccessRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+const s5HistorySuccessRow = s5HistorySuccessRows[s5HistorySuccessRows.length - 1];
+const s5HistorySuccessBefore = s5State(app);
+const s5HistorySuccessProto = Object.getPrototypeOf(app.window.localStorage);
+const s5HistorySuccessSet = s5HistorySuccessProto.setItem;
+let s5HistorySuccessFailed = false;
+s5HistorySuccessProto.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5HistorySuccessFailed && value !== s5HistorySuccessBefore.reminders) {
+    s5HistorySuccessFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  return s5HistorySuccessSet.call(this, key, value);
+};
+s5HistorySuccessRow.querySelector("button").click();
+await tick(60);
+s5HistorySuccessProto.setItem = s5HistorySuccessSet;
+check("S5 geçmiş rollback başarılı: ilk yazma sonrası sonraki yazma hata verdi", s5HistorySuccessFailed, true);
+check("S5 geçmiş rollback başarılı: önceki depolama aynen korundu", s5State(app), s5HistorySuccessBefore);
+check("S5 geçmiş rollback başarılı: eski hata davranışı korundu",
+  /Yedek geri yüklenemedi:/.test(app.statusText()), true);
+app.close();
+
 // 5c) Geçmişten geri yükleme: aynı iki aşamalı hata ve güvenlik kopyası kontrolü.
 app = s5Device();
 await tick();
@@ -1030,7 +1066,7 @@ app.document.getElementById("openMenu").click();
 app.document.getElementById("openSnapshots").click();
 await tick(40);
 const s5HistoryRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
-const s5HistoryRow = s5HistoryRows.find(row => /Geçmiş Hedef/.test(row.textContent));
+const s5HistoryRow = s5HistoryRows[s5HistoryRows.length - 1];
 if (!s5HistoryRow) throw new Error("S5 geçmiş hedef kopyası bulunamadı");
 const s5HistoryBefore = s5State(app);
 const s5HistoryProto = Object.getPrototypeOf(app.window.localStorage);
