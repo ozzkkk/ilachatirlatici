@@ -968,17 +968,28 @@ function pushSnapshot(records) {
   if ($("snapshotDialog")?.open) renderSnapshots();
   return true;
 }
+// Kopya için depodaki dizi okunur; çözülemezse bellek kullanılır. Geri alma, yazmadan
+// önce tam olarak DEPODAKİ değerleri sakladığı için kopya da depo hâlinin aynası olmalı:
+// bellek ile depo ayrıştığında (ör. önceki bir kota hatası) kopya yanlış hâli tutardı.
+function snapshotStoredList(storeKey) {
+  try {
+    const value = JSON.parse(localStorage.getItem(storeKey) || "null");
+    return Array.isArray(value) ? value : null;
+  } catch { return null; }
+}
 // S5 (#139): geri yükleme öncesi TAM kopya (şema 2). O anki tüm kullanıcı verisini taşır:
 // ilaçlar, hatırlatıcılar, doz geçmişi, doz notları, cihaza bağlı olmayan tercihler ve
 // liste sırası. İçerik tekrarına BAKILMAZ: her kabul edilen geri yükleme geri alınabilir.
 function pushRestoreSnapshot() {
   const snapshots = readSnapshots();
+  const storedMedicines = snapshotStoredList(STORE);
+  const storedReminders = snapshotStoredList(REMINDER_STORE);
   snapshots.push({
     at: new Date().toISOString(),
     schema: SNAPSHOT_SCHEMA_VERSION,
     kind: SNAPSHOT_RESTORE_KIND,
-    medicines: medicines.map(m => ({...m})),
-    reminders: reminders.map(item => ({...item})),
+    medicines: (storedMedicines || medicines).map(m => ({...m})),
+    reminders: (storedReminders || reminders).map(item => ({...item})),
     doseLog: readReminderLog(),
     doseNotes: readDoseNotes(),
     preferences: backupPreferences(),
@@ -1029,11 +1040,14 @@ function renderSnapshots() {
     const count = document.createElement("span"); count.className = "hint";
     // S5 (#139): tam kopya (şema 2) bölüm sayılarıyla, geri yükleme öncesi kopya ise
     // açık etiketiyle ayırt edilir; tarih/saat her satırda görünür.
+    const sectionCount = (value, list) => list
+      ? (Array.isArray(value) ? value.length : 0)
+      : (value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).length : 0);
     count.textContent = snapshot.medicines.length + " ilaç"
       + (snapshotSchemaOf(snapshot) === 2
-        ? ", " + (snapshot.reminders || []).length + " hatırlatıcı, "
-          + Object.keys(snapshot.doseLog || {}).length + " doz kaydı, "
-          + Object.keys(snapshot.doseNotes || {}).length + " not"
+        ? ", " + sectionCount(snapshot.reminders, true) + " hatırlatıcı, "
+          + sectionCount(snapshot.doseLog, false) + " doz kaydı, "
+          + sectionCount(snapshot.doseNotes, false) + " not"
         : "")
       + (snapshot.kind === SNAPSHOT_RESTORE_KIND ? " · " + SNAPSHOT_KIND_LABELS.restore : "")
       + (snapshot.pinned ? " · sabitlenmiş" : "");
@@ -1055,24 +1069,45 @@ function renderSnapshots() {
     list.append(row);
   }
 }
+// Şema 2 kopyasının bölümleri yazılmadan ÖNCE doğrulanır: eksik/bozuk bir kopya (elle
+// düzenlenmiş depo, yarım kalmış yazma) hatırlatıcı/geçmiş/not bölümlerini sessizce silmesin.
+// Doğrulama başarısızsa hiçbir anahtar değişmez.
+function snapshotSectionsOk(snapshot) {
+  const isMap = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  return Array.isArray(snapshot.reminders) && isMap(snapshot.doseLog) && isMap(snapshot.doseNotes);
+}
 function restoreSnapshot(snapshot) {
   const schema = snapshotSchemaOf(snapshot);
   if (!schema) return;
+  if (schema === 2 && !snapshotSectionsOk(snapshot)) {
+    $("status").textContent = "Kopya eksik ya da bozuk olduğu için geri yüklenemedi; hiçbir veri değişmedi.";
+    return;
+  }
   const parts = [snapshot.medicines.length + " ilaç"];
-  if (schema === 2) parts.push((snapshot.reminders || []).length + " hatırlatıcı",
-    Object.keys(snapshot.doseLog || {}).length + " doz kaydı",
-    Object.keys(snapshot.doseNotes || {}).length + " not");
+  if (schema === 2) parts.push(snapshot.reminders.length + " hatırlatıcı",
+    Object.keys(snapshot.doseLog).length + " doz kaydı",
+    Object.keys(snapshot.doseNotes).length + " not");
   if (!window.confirm(fmtSnapshotWhen(snapshot.at) + " tarihli yedek (" + parts.join(", ")
     + ") geri yüklensin mi? Mevcut veriler bu yedekle değiştirilecek.")) return;
-  // Geri alma şansı kalsın diye mevcut durum da geçmişe eklenir.
-  pushSnapshot(medicines);
+  // Geri alma şansı kalsın diye mevcut durum da geçmişe eklenir. Şema 2 kopyası dört
+  // anahtarı birden değiştirdiği için geri alma noktası da tam olmalı: yalnız ilaçları
+  // saklayan pushSnapshot, hatırlatıcı/geçmiş/not kaybını geri getiremezdi. Kopya
+  // yazılamazsa geri yükleme hiç başlamaz (dosyadan geri yüklemedeki kuralın aynısı).
+  if (schema === 2) {
+    if (!pushRestoreSnapshot()) {
+      $("status").textContent = "Geri yükleme öncesi otomatik kopya oluşturulamadı (depolama dolu olabilir); hiçbir veri değişmedi.";
+      return;
+    }
+  } else {
+    pushSnapshot(medicines);
+  }
   const restored = snapshot.medicines.filter(m => m && typeof m === "object").map(normalizeMedicine);
   // S5 (#139): şema 2 kopyası tüm bölümleri geri getirir; yazma atomiktir.
   const payload = new Map([[STORE, JSON.stringify(restored)]]);
   if (schema === 2) {
-    payload.set(REMINDER_STORE, JSON.stringify((snapshot.reminders || []).map(normalizeReminder)));
-    payload.set(REMINDER_LOG_STORE, JSON.stringify(snapshot.doseLog || {}));
-    payload.set(DOSE_NOTE_STORE, JSON.stringify(snapshot.doseNotes || {}));
+    payload.set(REMINDER_STORE, JSON.stringify(snapshot.reminders.map(normalizeReminder)));
+    payload.set(REMINDER_LOG_STORE, JSON.stringify(snapshot.doseLog));
+    payload.set(DOSE_NOTE_STORE, JSON.stringify(snapshot.doseNotes));
   }
   const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
   try {
