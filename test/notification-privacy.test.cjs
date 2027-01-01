@@ -135,7 +135,9 @@ const css = read("styles.css");
   const stockBuffer = { notifications: [] };
   const stockApp = createApp({
     when: NOW,
-    records: [medicine({ stock: 1, dailyUse: 1, stockUpdatedAt: "2026-12-24", prescribedEndDate: "30.12.2026" })],
+    // Denetim B4: stoğu 0 olan ilaçta "stok bitişi" tarihi uydurulmaz; bildirim
+    // üretmesi için stok YARIN bitmeli (2 doz kaldı, günlük 1).
+    records: [medicine({ stock: 2, dailyUse: 1, stockUpdatedAt: "2026-12-24", prescribedEndDate: "30.12.2026" })],
     storage: { [SETTINGS_STORE]: { notificationPrivacy: true, daysBefore: 0 } },
     stub: alarmStub(stockBuffer)
   });
