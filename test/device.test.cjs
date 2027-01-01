@@ -963,8 +963,12 @@ s5Before = s5State(app);
 const s5Seeded2 = app.snapshots().length;
 const s5Proto2 = Object.getPrototypeOf(app.window.localStorage);
 const s5SetItem2 = s5Proto2.setItem;
+let s5WriteFailed2 = false;
 s5Proto2.setItem = function (key, value) {
-  if (key === REMINDER_STORE) throw new Error("kota dolu");
+  if (key === REMINDER_STORE && !s5WriteFailed2 && value !== s5Before.reminders) {
+    s5WriteFailed2 = true;
+    throw new Error("kota dolu");
+  }
   return s5SetItem2.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
