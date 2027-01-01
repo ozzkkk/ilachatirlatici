@@ -398,6 +398,139 @@ check("T67 hatırlatıcısız yedek: bugünkü doz listesi korunur",
   app.document.querySelectorAll("#historyToday .history-dose-card").length, 1);
 app.close();
 
+// ---------------------------------------------------------------------------
+// Faz 4 / #129 S2 — Issue #133: yedekten gelen doz geçmişi kırpılmaz.
+// Eski davranış: doğrulama 20.000 kayda izin veriyor, geri yükleme 400'e kırpıyor,
+// mesaj ise kırpma öncesi sayıyı (600) bildiriyordu → sessiz veri kaybı.
+// ---------------------------------------------------------------------------
+const doseLogOf = (count, {invalid = 0} = {}) => {
+  const log = {};
+  for (let index = 0; index < count; index++) {
+    // Anahtar biçimi gerçek kayıtlarla aynı: <hatırlatıcı>|<YYYY-MM-DD>T<HH:MM>
+    log["r" + index + "|2026-11-01T08:00"] = index < invalid
+      ? {state: "bilinmeyen"}
+      : {state: "taken", name: "Geçmiş " + index, medicineId: "m" + index};
+  }
+  return log;
+};
+const logKeysOf = target => Object.keys(JSON.parse(target.window.localStorage.getItem(LOG_STORE) || "{}")).length;
+
+// 1) 399 / 400 / 401 / 600 kayıt: hepsi eksiksiz saklanır, mesaj gerçek sayıyı bildirir.
+for (const count of [399, 400, 401, 600]) {
+  app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+  await tick();
+  await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(count)});
+  check("S2 " + count + " doz kaydı eksiksiz saklanır", logKeysOf(app), count);
+  check("S2 " + count + " kayıt: mesaj gerçek sayıyı bildirir", app.statusText(),
+    "1 ilaç kaydı ve 1 hatırlatıcı, " + count + " doz kaydı, 0 doz notu yedekten geri yüklendi.");
+  app.close();
+}
+
+// 2) Sınırın hemen üstü (20.000) kabul edilir; doğrulama sınırı ile depolama sınırı aynı.
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(20000)});
+check("S2 üst sınır (20000) kabul edilir ve eksiksiz saklanır", logKeysOf(app), 20000);
+check("S2 üst sınır: mesaj gerçek sayıyı bildirir", /20000 doz kaydı, 0 doz notu yedekten geri yüklendi/.test(app.statusText()), true);
+app.close();
+
+// 3) Kayıt sonrası yazma, geri yüklenen geçmişi budamaz (canlı sınır artık aynı teknik sınır).
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openHistory").click();
+app.document.querySelector("#historyToday .dose-taken").click();
+await tick(60);
+const afterMark = JSON.parse(app.window.localStorage.getItem(LOG_STORE) || "{}");
+check("S2 işaretleme sonrası kayıt sayısı (600 + 1)", Object.keys(afterMark).length, 601);
+check("S2 işaretleme sonrası en eski yedek kaydı korunur", Boolean(afterMark["r0|2026-11-01T08:00"]), true);
+check("S2 işaretleme sonrası ilk 600 kaydın hepsi duruyor", logKeysOf(app) - 1, 600);
+app.close();
+
+// 4) Geçersiz kayıtlar doğrulamada ayıklanır; mesaj yine DEPODA KALAN sayıyı bildirir.
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(600, {invalid: 150})});
+check("S2 geçersiz kayıtlar ayıklanır", logKeysOf(app), 450);
+check("S2 ayıklama sonrası mesaj saklanan sayıyı bildirir", app.statusText(),
+  "1 ilaç kaydı ve 0 hatırlatıcı, 450 doz kaydı, 0 doz notu yedekten geri yüklendi.");
+app.close();
+
+// 5) Doğrulama sınırı aşan yedek: yazma yapılmadan, açık hatayla reddedilir.
+const keepMedicine = medicine({id: "keep", name: "Korunan İlaç"});
+const keepLog = {"r1|2026-01-02T08:00": {state: "taken"}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [keepMedicine], storage: {[LOG_STORE]: keepLog}});
+await tick();
+const beforeLimit = {
+  store: app.window.localStorage.getItem(STORE),
+  log: app.window.localStorage.getItem(LOG_STORE),
+  list: app.listText()
+};
+await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(20001)});
+check("S2 sınır aşımı: açık hata", /doz geçmişi çok büyük: 20001 kayıt, en fazla 20000 kayıt/.test(app.statusText()), true);
+check("S2 sınır aşımı: veri değişmedi bildirir", /Hiçbir veri değiştirilmedi/.test(app.statusText()), true);
+check("S2 sınır aşımı: mevcut ilaçlar korunur", app.window.localStorage.getItem(STORE), beforeLimit.store);
+check("S2 sınır aşımı: mevcut doz geçmişi korunur", app.window.localStorage.getItem(LOG_STORE), beforeLimit.log);
+check("S2 sınır aşımı: liste değişmedi", app.listText(), beforeLimit.list);
+check("S2 sınır aşımı: yedek girdisi temizlenir", app.document.getElementById("backupFileInput").value, "");
+
+// 6) 10 MB dosya sınırı: yazma yapılmadan reddedilir.
+const bigInput = app.document.getElementById("backupFileInput");
+Object.defineProperty(bigInput, "files", {configurable: true,
+  value: [{size: 10 * 1024 * 1024 + 1, text: async () => "{}"}]});
+bigInput.dispatchEvent(new app.window.Event("change", {bubbles: true}));
+await tick(60);
+check("S2 10 MB sınırı: açık hata", app.statusText(), "Yedek dosyası 10 MB sınırını aşıyor.");
+check("S2 10 MB sınırı: veri değişmedi",
+  [app.window.localStorage.getItem(STORE), app.window.localStorage.getItem(LOG_STORE)],
+  [beforeLimit.store, beforeLimit.log]);
+
+// 7) Depolama kotası hatası: doz geçmişi yazımı patlarsa önceki veriler aynen korunur.
+const restoreProto = Object.getPrototypeOf(app.window.localStorage);
+const restoreSetItem = restoreProto.setItem;
+restoreProto.setItem = function (key, value) {
+  if (key === LOG_STORE) throw new Error("kota dolu");
+  return restoreSetItem.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
+restoreProto.setItem = restoreSetItem;
+check("S2 kota hatası: kullanıcıya bildirilir", /depolama hatası oluştu; önceki veriler geri alındı/.test(app.statusText()), true);
+check("S2 kota hatası: ilaç listesi korunur", app.window.localStorage.getItem(STORE), beforeLimit.store);
+check("S2 kota hatası: doz geçmişi korunur", app.window.localStorage.getItem(LOG_STORE), beforeLimit.log);
+check("S2 kota hatası: liste ekranı değişmedi", app.listText(), beforeLimit.list);
+// Hata sonrası normal yükleme yine çalışır (atomik akış bozulmadı).
+await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(401)});
+check("S2 kota hatası sonrası yükleme çalışır", [app.saved()[0].name, logKeysOf(app)], ["Taze İlaç", 401]);
+
+// 8) v1 yedek: doz geçmişi bölümü yok, cihazdaki kayıtlar korunur; v2 tam yükler.
+app.close();
+app = createApp({when: [2026, 12, 24, 12, 0], records: [keepMedicine], storage: {[LOG_STORE]: keepLog}});
+await tick();
+await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip", medicines: [m8()]});
+check("S2 v1 yedek: geçmiş bölümü yok, cihazdaki kayıt korunur", logKeysOf(app), 1);
+check("S2 v1 yedek: durum metni", app.statusText(), "1 ilaç kaydı yedekten geri yüklendi.");
+await restoreInto(app, {...baseV2, medicines: [m8()], doseLog: doseLogOf(600)});
+check("S2 v2 yedek: 600 kayıt eksiksiz yüklenir", logKeysOf(app), 600);
+check("S2 v2 yedek: mesaj gerçek sayıyı bildirir", app.statusText(),
+  "1 ilaç kaydı ve 0 hatırlatıcı, 600 doz kaydı, 0 doz notu yedekten geri yüklendi.");
+app.close();
+
+// 9) PR #130 regresyonları bu akışta da geçerli: stok yeniden tabanlanır + bellek tazelenir.
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+await restoreInto(app, {...baseV2, reminders: [R8],
+  medicines: [medicine({id: "m8", name: "Taze İlaç", stock: 40, dailyUse: 2, stockUpdatedAt: "2026-09-01",
+    stockDoses: {"2026-09-01": 2}})], doseLog: doseLogOf(600)});
+check("S2 regresyon: S1 stok işareti geri yükleme gününe taşınır",
+  [app.saved()[0].stock, app.saved()[0].stockUpdatedAt, app.saved()[0].stockDoses], [40, "2026-12-25", {}]);
+check("S2 regresyon: bellek tazelenir (hatırlatıcı sayacı)",
+  app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
+check("S2 regresyon: bugünkü doz listesi çizilir",
+  app.document.querySelectorAll("#historyToday .history-dose-card").length, 1);
+check("S2 regresyon: kayıt sayısı kırpılmaz", logKeysOf(app), 600);
+app.close();
+
 const failed = results.filter(ok => !ok).length;
 console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
 process.exit(failed ? 1 : 0);

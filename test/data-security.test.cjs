@@ -50,10 +50,18 @@ check("kilit sayaçları yedek tercihlerine girmez",
   [/const \{lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, \.\.\.safe\} = settings;/.test(appJs),
     /lockFails, lockUntil, \.\.\.safe\} = data\.preferences;/.test(appJs)], [true, true]);
 check("geri yükleme atomik: hedef değerler önce hazırlanır",
-  [/const payload = new Map\(\[/.test(appJs), /limitReminderLogForRestore\(extras\.doseLog\)/.test(appJs),
+  [/const payload = new Map\(\[/.test(appJs),
+    /\[REMINDER_LOG_STORE, extras\.doseLog \? JSON\.stringify\(extras\.doseLog\) : null\]/.test(appJs),
     /önceki veriler geri alındı/.test(appJs)], [true, true, true]);
-check("geri yükleme budaması writeReminderLog ile aynı sınırdır",
-  appJs.slice(appJs.indexOf("function limitReminderLogForRestore"), appJs.indexOf("function readReminderLog")).includes("REMINDER_LOG_LIMIT"), true);
+check("geri yüklemede doz geçmişi kırpılmaz (S2)",
+  [/limitReminderLogForRestore/.test(appJs), /slice\(0, keys\.length - REMINDER_LOG_LIMIT\)/.test(appJs.slice(0, appJs.indexOf("function readReminderLog")))],
+  [false, false]);
+check("doz geçmişi sınırı yedek doğrulamasıyla tek kaynaktan gelir (S2)",
+  [/logKeys: REMINDER_LOG_LIMIT/.test(appJs), /en fazla "[\s\S]{0,40}limits\.logKeys/.test(appJs), /Hiçbir veri değiştirilmedi/.test(appJs)],
+  [true, true, true]);
+check("başarı mesajı depoda kalan sayıyı bildirir (S2)",
+  [/const storedCount = storeKey =>/.test(appJs), /storedParts\.push\(storedCount\(REMINDER_LOG_STORE\)/.test(appJs)],
+  [true, true]);
 check("sabitlenen kopya budamadan muaf",
   [/findIndex\(item => !item\.pinned\)/.test(appJs), /" · sabitlenmiş"/.test(appJs), /"Sabitlemeyi kaldır"/.test(appJs)], [true, true, true]);
 check("son yedek bilgisi saklanır ve gösterilir",
