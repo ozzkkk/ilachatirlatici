@@ -50,9 +50,14 @@ check("kilit sayaçları yedek tercihlerine girmez",
   [/const \{lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, \.\.\.safe\} = settings;/.test(appJs),
     /lockFails, lockUntil, \.\.\.safe\} = data\.preferences;/.test(appJs)], [true, true]);
 check("geri yükleme atomik: hedef değerler önce hazırlanır",
-  [/const payload = new Map\(\[/.test(appJs),
-    /\[REMINDER_LOG_STORE, extras\.doseLog \? JSON\.stringify\(extras\.doseLog\) : null\]/.test(appJs),
+  [/const payload = new Map\(plan\.filter\(section => section\.payload !== null\)/.test(appJs),
+    /const previous = new Map\(\[\.\.\.payload\.keys\(\)\]/.test(appJs),
     /önceki veriler geri alındı/.test(appJs)], [true, true, true]);
+check("onay metni ile yazma aynı plandan üretilir (S4)",
+  [/function buildRestorePlan\(data, extras, restored\)/.test(appJs),
+    /const plan = buildRestorePlan\(data, extras, restored\)/.test(appJs),
+    /restorePlanLines\(plan\)/.test(appJs),
+    /state: present \? \(raw \? "full" : "empty"\) : "absent"/.test(appJs)], [true, true, true, true]);
 check("geri yüklemede doz geçmişi kırpılmaz (S2)",
   [/limitReminderLogForRestore/.test(appJs), /slice\(0, keys\.length - REMINDER_LOG_LIMIT\)/.test(appJs.slice(0, appJs.indexOf("function readReminderLog")))],
   [false, false]);
