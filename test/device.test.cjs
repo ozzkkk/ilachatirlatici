@@ -691,7 +691,7 @@ const s3Proto = Object.getPrototypeOf(app.window.localStorage);
 const s3SetItem = s3Proto.setItem;
 let s3WriteFailed = false;
 s3Proto.setItem = function (key, value) {
-  if (key === REMINDER_STORE && !s3WriteFailed && value !== before.reminders) {
+  if (key === SETTINGS_STORE && !s3WriteFailed) {
     s3WriteFailed = true;
     throw new Error("kota dolu");
   }
