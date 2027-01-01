@@ -854,14 +854,20 @@ async function restoreBackupFile(file) {
     // birleşimi ayrı bir yazmayla kaydediyordu, artık aynı birleşim atomik kümede.
     if (extras.preferences) payload.set(SETTINGS_STORE, JSON.stringify({...settings, ...extras.preferences}));
     if (extras.view && extras.view.sortKey !== null) payload.set(SORT_STORE, extras.view.sortKey);
+    const restoreSafetyCopyAt = schema === 2 ? latestRestoreSafetyCopyAt() : null;
     const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
     try {
       for (const [storeKey, value] of payload) if (value !== null) localStorage.setItem(storeKey, value);
     } catch (writeError) {
-      for (const [storeKey, value] of previous) {
-        try { if (value === null) localStorage.removeItem(storeKey); else localStorage.setItem(storeKey, value); } catch {}
+      const rollbackFailures = restorePreviousValues(previous);
+      if (rollbackFailures.length) {
+        const safetyCopyAvailable = readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
+          && item.schema === SNAPSHOT_SCHEMA_VERSION && item.at === restoreSafetyCopyAt);
+        reconcileRestoreMemoryFromStorage();
+        $("status").textContent = restoreRollbackFailureMessage(writeError, rollbackFailures, safetyCopyAvailable);
+      } else {
+        $("status").textContent = "Yedek geri yüklenirken depolama hatası oluştu; önceki veriler geri alındı. Yedeği küçültüp yeniden deneyin.";
       }
-      $("status").textContent = "Yedek geri yüklenirken depolama hatası oluştu; önceki veriler geri alındı. Yedeği küçültüp yeniden deneyin.";
       return;
     }
     medicines = restored;
@@ -989,7 +995,7 @@ function pushRestoreSnapshot() {
   const snapshots = readSnapshots();
   const storedMedicines = snapshotStoredList(STORE);
   const storedReminders = snapshotStoredList(REMINDER_STORE);
-  snapshots.push({
+  const safetyCopy = {
     at: new Date().toISOString(),
     schema: SNAPSHOT_SCHEMA_VERSION,
     kind: SNAPSHOT_RESTORE_KIND,
@@ -999,11 +1005,21 @@ function pushRestoreSnapshot() {
     doseNotes: readDoseNotes(),
     preferences: backupPreferences(),
     view: {sortKey}
-  });
+  };
+  snapshots.push(safetyCopy);
   trimSnapshots(snapshots);
   if (!persistSnapshots(snapshots)) return false;
+  const stored = readSnapshots().some(item => item.at === safetyCopy.at
+    && item.kind === SNAPSHOT_RESTORE_KIND && item.schema === SNAPSHOT_SCHEMA_VERSION);
+  if (!stored) return false;
   if ($("snapshotDialog")?.open) renderSnapshots();
   return true;
+}
+function latestRestoreSafetyCopyAt() {
+  const snapshots = readSnapshots();
+  const latest = [...snapshots].reverse().find(item => item.kind === SNAPSHOT_RESTORE_KIND
+    && item.schema === SNAPSHOT_SCHEMA_VERSION);
+  return latest ? latest.at : null;
 }
 const fmtSnapshotWhen = at => {
   const d = new Date(at);
@@ -1081,6 +1097,43 @@ function snapshotSectionsOk(snapshot) {
   const isMap = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   return Array.isArray(snapshot.reminders) && isMap(snapshot.doseLog) && isMap(snapshot.doseNotes);
 }
+function restorePreviousValues(previous) {
+  const failed = [];
+  for (const [storeKey, value] of previous) {
+    try {
+      if (value === null) localStorage.removeItem(storeKey);
+      else localStorage.setItem(storeKey, value);
+      if (localStorage.getItem(storeKey) !== value) failed.push(storeKey);
+    } catch {
+      failed.push(storeKey);
+    }
+  }
+  return failed;
+}
+function reconcileRestoreMemoryFromStorage() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORE) || "[]");
+    medicines = Array.isArray(stored) ? stored.filter(item => item && typeof item === "object").map(normalizeMedicine) : [];
+  } catch { medicines = []; }
+  reminders = readReminders();
+  settings = readSettings();
+  sortKey = readStoredChoice(SORT_STORE, SORT_KEYS, "actualEnd");
+  selectedIds.clear();
+  currentPage = 1;
+  showingArchive = false;
+  applyTextScale();
+  applyTheme();
+  renderSettingsDialog();
+  refreshAfterRestore();
+}
+function restoreRollbackFailureMessage(writeError, failedKeys, safetyCopyAvailable) {
+  const detail = writeError && (writeError.message || String(writeError));
+  const keys = failedKeys.join(", ");
+  if (safetyCopyAvailable) {
+    return "Geri yükleme başarısız oldu ve önceki verilerin tamamı geri alınamadı. Depodaki durum kısmen değişmiş olabilir (geri alma hatası: " + keys + "). Otomatik geri dönüş kopyası Yedek Geçmişi'nde korundu. Kurtarmak için Menü > Yedek Geçmişi bölümünü açın; “Geri yükleme öncesi otomatik kopya” satırındaki “Geri yükle” düğmesine basın. İlk hata: " + detail;
+  }
+  return "Geri yükleme başarısız oldu ve geri alma tamamlanamadı (geri alma hatası: " + keys + "). Otomatik geri dönüş kopyası doğrulanamadı; kopyanın korunduğu garanti edilemiyor. Uygulamayı kapatmadan mevcut verileri dışa aktarmayı deneyin. İlk hata: " + detail;
+}
 function restoreSnapshot(snapshot) {
   const schema = snapshotSchemaOf(snapshot);
   if (!schema) return;
@@ -1131,14 +1184,20 @@ function restoreSnapshot(snapshot) {
     if (nextSettings) payload.set(SETTINGS_STORE, JSON.stringify(nextSettings));
     if (nextSortKey !== null) payload.set(SORT_STORE, nextSortKey);
   }
+  const restoreSafetyCopyAt = schema === 2 ? latestRestoreSafetyCopyAt() : null;
   const previous = new Map([...payload.keys()].map(storeKey => [storeKey, localStorage.getItem(storeKey)]));
   try {
     for (const [storeKey, value] of payload) localStorage.setItem(storeKey, value);
   } catch (error) {
-    for (const [storeKey, value] of previous) {
-      try { if (value === null) localStorage.removeItem(storeKey); else localStorage.setItem(storeKey, value); } catch {}
+    const rollbackFailures = restorePreviousValues(previous);
+    if (rollbackFailures.length) {
+      const safetyCopyAvailable = schema === 2 && readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
+        && item.schema === SNAPSHOT_SCHEMA_VERSION && item.at === restoreSafetyCopyAt);
+      reconcileRestoreMemoryFromStorage();
+      $("status").textContent = restoreRollbackFailureMessage(error, rollbackFailures, safetyCopyAvailable);
+    } else {
+      $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
     }
-    $("status").textContent = "Yedek geri yüklenemedi: " + (error.message || error);
     return;
   }
   medicines = restored;
