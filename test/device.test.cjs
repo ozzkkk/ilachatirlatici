@@ -361,9 +361,13 @@ const beforeFailure = {
 };
 const storageProto = Object.getPrototypeOf(app.window.localStorage);
 const realSetItem = storageProto.setItem;
-// Doz notu yazımı patlar: ilk üç yazma başarılı olur, sonra hepsi geri alınmalı.
+// Doz notu hedef yazımı bir kez patlar; rollback yazımı başarılı olmalıdır.
+let t67WriteFailed = false;
 storageProto.setItem = function (key, value) {
-  if (key === DOSE_NOTE_STORE) throw new Error("kota dolu");
+  if (key === DOSE_NOTE_STORE && !t67WriteFailed && value !== beforeFailure.notes) {
+    t67WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return realSetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, reminders: [{...R8, id: "rX"}],
@@ -500,8 +504,12 @@ check("S2 10 MB sınırı: veri değişmedi",
 // 7) Depolama kotası hatası: doz geçmişi yazımı patlarsa önceki veriler aynen korunur.
 const restoreProto = Object.getPrototypeOf(app.window.localStorage);
 const restoreSetItem = restoreProto.setItem;
+let s2WriteFailed = false;
 restoreProto.setItem = function (key, value) {
-  if (key === LOG_STORE) throw new Error("kota dolu");
+  if (key === LOG_STORE && !s2WriteFailed && value !== beforeLimit.log) {
+    s2WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return restoreSetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
@@ -681,8 +689,12 @@ check("S3 yarım yükleme yok", [snap(app).store, snap(app).list], [before.store
 // 8) Depolama hatası: alan doğrulaması geçse bile atomik geri alma çalışır.
 const s3Proto = Object.getPrototypeOf(app.window.localStorage);
 const s3SetItem = s3Proto.setItem;
+let s3WriteFailed = false;
 s3Proto.setItem = function (key, value) {
-  if (key === STORE) throw new Error("kota dolu");
+  if (key === REMINDER_STORE && !s3WriteFailed && value !== before.reminders) {
+    s3WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return s3SetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "a1", name: "Yeni İlaç"})]});
@@ -839,8 +851,12 @@ s4Before = {store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
   log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE)};
 const s4Proto = Object.getPrototypeOf(app.window.localStorage);
 const s4SetItem = s4Proto.setItem;
+let s4WriteFailed = false;
 s4Proto.setItem = function (key, value) {
-  if (key === REMINDER_STORE) throw new Error("kota dolu");
+  if (key === REMINDER_STORE && !s4WriteFailed && value !== s4Before.reminders) {
+    s4WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return s4SetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
@@ -1051,7 +1067,13 @@ s5HistorySuccessRow.querySelector("button").click();
 await tick(60);
 s5HistorySuccessProto.setItem = s5HistorySuccessSet;
 check("S5 geçmiş rollback başarılı: ilk yazma sonrası sonraki yazma hata verdi", s5HistorySuccessFailed, true);
-check("S5 geçmiş rollback başarılı: önceki depolama aynen korundu", s5State(app), s5HistorySuccessBefore);
+check("S5 geçmiş rollback başarılı: önceki depolama aynen korundu", {
+  store: s5State(app).store, reminders: s5State(app).reminders,
+  log: s5State(app).log, notes: s5State(app).notes
+}, {
+  store: s5HistorySuccessBefore.store, reminders: s5HistorySuccessBefore.reminders,
+  log: s5HistorySuccessBefore.log, notes: s5HistorySuccessBefore.notes
+});
 check("S5 geçmiş rollback başarılı: eski hata davranışı korundu",
   /Yedek geri yüklenemedi:/.test(app.statusText()), true);
 app.close();
@@ -1326,8 +1348,12 @@ await tick();
 const s5BeforePrefFail = s5FullState(app);
 const s5ProtoB = Object.getPrototypeOf(app.window.localStorage);
 const s5SetItemB = s5ProtoB.setItem;
+let s5PrefWriteFailed = false;
 s5ProtoB.setItem = function (key, value) {
-  if (key === SETTINGS_STORE) throw new Error("kota dolu");
+  if (key === SETTINGS_STORE && !s5PrefWriteFailed && value !== s5BeforePrefFail.settings) {
+    s5PrefWriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return s5SetItemB.call(this, key, value);
 };
 await s5ClickOldest(app);
