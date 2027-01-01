@@ -96,7 +96,7 @@ check("geri yükleme öncesi tam kopya şeması",
 check("kopya, geri yükleme yazmadan önce alınır ve tekrar içeriğe takılmaz",
   [appJs.indexOf("if (!pushRestoreSnapshot())") > 0,
     appJs.indexOf("if (!pushRestoreSnapshot())") < appJs.indexOf("const payload = new Map(plan.filter"),
-    /function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshots\.push\(\{/.test(appJs),
+    /function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshots\.push\(safetyCopy\)/.test(appJs),
     !/function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshotSignature/.test(appJs)],
   [true, true, true, true]);
 check("geri yükleme öncesi kopya listede ayırt edilir",
@@ -104,7 +104,7 @@ check("geri yükleme öncesi kopya listede ayırt edilir",
     /snapshot\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
     /Geri yükleme öncesi otomatik kopya oluşturulamadı/.test(appJs)], [true, true, true]);
 check("geçmişten geri yükleme de önce tam kopya alır (S5)",
-  [/if \(schema === 2\) \{\s*\n\s*if \(!pushRestoreSnapshot\(\)\)/.test(appJs),
+  [/function restoreSnapshot\(snapshot\)[\s\S]{0,1800}if \(!pushRestoreSnapshot\(\)\)/.test(appJs),
     appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot(")) > 0,
     appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot("))
       < appJs.indexOf("const payload = new Map([[STORE", appJs.indexOf("function restoreSnapshot("))],
