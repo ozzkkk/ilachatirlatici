@@ -569,6 +569,69 @@ function validateBackupExtras(data) {
   }
   return extras;
 }
+// Faz 4 / Issue #129 (S1): Yedekten gelen stok, dışa aktarma anındaki fotoğraftır.
+// Sayım işareti geçmişte kalırsa reconcileStock() aradaki günleri topluca düşürüp stoğu
+// sıfıra indiriyordu. Geri yüklemede sayım bugünden başlatılır: sınır, ilacın (yedekteki)
+// hatırlatıcı saatine göre bugün ya da yarın olur — yani normal bir açılışta hesaplanan
+// sınırın aynısı. Böylece bugün için toplu düşüm olmaz, ertesi günden itibaren normal
+// günlük düşüm sürer.
+function restoreBoundaryKey(m, reminderSource) {
+  const fallback = clockMinutes(settings.stockTime);
+  let threshold = fallback;
+  if (settings.stockTimeMode !== "fixed" && m && m.id) {
+    let earliest = Infinity;
+    for (const reminder of reminderSource || []) {
+      if (!reminder || !reminder.enabled || reminder.kind !== "medicine" || reminder.medicineId !== m.id) continue;
+      const minutes = clockMinutes(reminder.time, NaN);
+      if (Number.isFinite(minutes)) earliest = Math.min(earliest, minutes);
+    }
+    if (Number.isFinite(earliest)) threshold = earliest;
+  }
+  const now = new Date();
+  return addDaysToKey(todayKey(), now.getHours() * 60 + now.getMinutes() >= threshold ? 1 : 0);
+}
+// Günlük "Aldım" sayaçları (stockDoses) eski günlere ait olduğu için yeni sayıma
+// taşınmaz; aksi hâlde geri yüklemeden sonra "Atladım" iadesi stoğa fazladan ekler.
+// Stoğu bitmiş ilaçların durumu korunur (stock 0 + stockZeroAt olduğu gibi kalır).
+function rebaseRestoredStock(records, reminderSource) {
+  return records.map(m => {
+    const stock = Number(m.stock) || 0;
+    return {
+      ...m,
+      stockUpdatedAt: restoreBoundaryKey(m, reminderSource),
+      stockDoses: {},
+      stockZeroAt: stock <= 0 ? m.stockZeroAt : undefined
+    };
+  });
+}
+// Issue #131 (§8): geri yükleme sonrası bellek ve ekran tazeleme.
+// Doz geçmişi (doseLog) ve doz notları (doseNotes) bellekte kopya tutmaz: her okumada
+// depodan alınırlar (readReminderLog / readDoseNotes). Bu yüzden atomik yazma bittiğinde
+// kendiliğinden günceldirler. Hatırlatıcılar ise `reminders` dizisinde tutulur; geri
+// yükleme REMINDER_STORE'u değiştirdiği için bu dizi depodan yeniden okunmalıdır — aksi
+// hâlde uygulama yeniden açılana kadar "bugünkü doz" ve hatırlatıcı ekranı eski listeyi
+// gösteriyordu. Sıra önemlidir: önce bellek (reminders), sonra çizim, en son bildirim /
+// alarm eşitlemesi — böylece bildirimler de taze listeye göre planlanır.
+function refreshAfterRestore() {
+  reminders = readReminders();
+  // Çizim hatası geri yüklemeyi geri almaz: veri depoya yazıldı, ekran bir sonraki
+  // çizimde/yeniden açılışta tazelenir. Aksi hâlde kullanıcı "geri yüklenemedi" sanırdı.
+  try {
+    // Yedekte bulunmayan bir hatırlatıcının alarm penceresi açık kaldıysa kapatılır;
+    // aksi hâlde kullanıcı artık var olmayan bir dozu onaylayabiliyordu.
+    if (alarmCurrent && !reminders.some(item => item.id === alarmCurrent.reminder.id)) closeAlarm();
+    render();
+    renderHistory();
+    renderReminderList();
+    renderReminderBanner();
+    checkMedicineAlerts();
+    // force=true: açılışta yapılan senkronizasyon 30 saniyelik aralığı doldurduğu için
+    // zorlanmazsa yeni hatırlatıcılar planlanmazdı.
+    syncNativeNotifications(true);
+  } catch (error) {
+    console.warn("Geri yükleme sonrası ekran tazelenemedi:", error);
+  }
+}
 async function restoreBackupFile(file) {
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
@@ -577,8 +640,10 @@ async function restoreBackupFile(file) {
   }
   try {
     const data = JSON.parse(await file.text());
-    const restored = validateBackup(data);
     const extras = validateBackupExtras(data);
+    // Sayımı geri yükleme gününe tabanla (S1); yedekte hatırlatıcı varsa sınır onların
+    // saatine göre hesaplanır, yoksa cihazdaki liste kullanılır (v1 uyumluluğu).
+    const restored = rebaseRestoredStock(validateBackup(data), extras.reminders || reminders);
     const extrasParts = [];
     if (extras.reminders) extrasParts.push(extras.reminders.length + " hatırlatıcı");
     if (extras.doseLog) extrasParts.push(Object.keys(extras.doseLog).length + " doz kaydı");
@@ -624,9 +689,7 @@ async function restoreBackupFile(file) {
     currentPage = 1;
     showingArchive = false;
     renderSettingsDialog();
-    render();
-    checkMedicineAlerts();
-    syncNativeNotifications(true);
+    refreshAfterRestore();
     
     $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
       + " yedekten geri yüklendi.";
