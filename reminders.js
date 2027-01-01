@@ -6,7 +6,10 @@
 
 const REMINDER_STORE = "ilac-takip-reminders-v1";
 const REMINDER_LOG_STORE = "ilac-takip-reminder-log-v1";
-const REMINDER_LOG_LIMIT = 400;
+// Doz geçmişinin teknik üst sınırı (Faz 4 / #129 S2). Yedek doğrulamasındaki logKeys
+// sınırı bu sabitten türetilir ve geri yükleme artık kırpma yapmaz; iki taraf aynı
+// olmak zorunda, aksi hâlde yedekten gelen kayıtlar sessizce düşer.
+const REMINDER_LOG_LIMIT = 20000;
 const ALARM_TECH_LOG_STORE = "ilac-takip-alarm-tech-log-v1";
 const ALARM_TECH_LOG_LIMIT = 100;
 function readAlarmTechLog() {
