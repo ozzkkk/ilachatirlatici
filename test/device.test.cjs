@@ -93,6 +93,7 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
 const LOG_STORE = "ilac-takip-reminder-log-v1";
 const NOTE_STORE = "ilac-takip-dose-notes-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
+const SORT_STORE = "ilac-takip-sort-v1";
 const reminder = {
   id: "r1", kind: "medicine", medicineId: "m1", title: "", repeat: "daily", time: "08:00",
   weekday: 1, dayOfMonth: 1, startDate: "2026-12-18", endDate: "", enabled: true, createdAt: 0
@@ -1130,12 +1131,139 @@ await tick(40);
 const s5PrefRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
 s5PrefRows[s5PrefRows.length - 1].querySelector("button").click();
 await tick(60);
-const s5RestoredSettings = JSON.parse(app.window.localStorage.getItem("ilac-takip-settings-v1"));
+const s5RestoredSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
 check("S5 kopyadan tercihler geri yüklendi",
   [s5RestoredSettings.theme, s5RestoredSettings.daysBefore,
     app.document.documentElement.dataset.theme], ["dark", 5, "dark"]);
 check("S5 kopyadan liste sırası geri yüklendi",
-  app.window.localStorage.getItem("ilac-takip-sort-v1"), "actualEnd");
+  app.window.localStorage.getItem(SORT_STORE), "actualEnd");
+app.close();
+
+// --- S5 inceleme: tercih/sıra yazımı da atomik kümenin içinde mi? -----------
+// Geçmiş listesinden geri yüklemede altı anahtar (4 veri + tercihler + liste sırası) TEK
+// atomik blokta yazılmalı; ikinci bir yazma turu olmamalı.
+const s5Keys = [STORE, REMINDER_STORE, LOG_STORE, NOTE_STORE, SETTINGS_STORE, SORT_STORE];
+const s5FullState = target => ({
+  store: target.window.localStorage.getItem(STORE),
+  reminders: target.window.localStorage.getItem(REMINDER_STORE),
+  log: target.window.localStorage.getItem(LOG_STORE),
+  notes: target.window.localStorage.getItem(NOTE_STORE),
+  settings: target.window.localStorage.getItem(SETTINGS_STORE),
+  sort: target.window.localStorage.getItem(SORT_STORE)
+});
+// Kopya, cihaza bağlı güvenlik alanlarını da taşımaya çalışır: bunlar cihazda kalmalı.
+const s5AtomicCopy = {at: new Date(2026, 11, 23, 9, 45).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "a1", name: "Atomik Kopya"})], reminders: [], doseLog: {}, doseNotes: {},
+  preferences: {theme: "dark", daysBefore: 5, lockPin: "kopyadan-gelen", bioId: "kopya-bio",
+    lockEnabled: true}, view: {sortKey: "prescriptionDate"}};
+const s5AtomicDevice = () => createApp({when: [2026, 12, 24, 12, 0],
+  records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SETTINGS_STORE]: {theme: "light", lockPin: "e135dcd0c630d21a", bioId: "AQIDBA"},
+    [SNAPSHOT_STORE]: [s5AtomicCopy]}});
+const s5ClickOldest = async target => {
+  target.document.getElementById("openMenu").click();
+  target.document.getElementById("openSnapshots").click();
+  await tick(40);
+  const rows = [...target.document.querySelectorAll("#snapshotList .snapshot-row")];
+  rows[rows.length - 1].querySelector("button").click();
+  await tick(60);
+};
+
+// 14) Başarılı geri yükleme: altı anahtar tek blokta, her anahtar bir kez.
+app = s5AtomicDevice();
+await tick();
+const s5Writes = [];
+const s5ProtoA = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemA = s5ProtoA.setItem;
+s5ProtoA.setItem = function (key, value) { s5Writes.push(key); return s5SetItemA.call(this, key, value); };
+await s5ClickOldest(app);
+s5ProtoA.setItem = s5SetItemA;
+check("S5 atomik blok: altı anahtar sırayla ve bitişik",
+  s5Writes.filter(key => s5Keys.includes(key)), s5Keys);
+check("S5 atomik blok: tercih ve sıra anahtarı bir kez yazılır",
+  [s5Writes.filter(key => key === SETTINGS_STORE).length, s5Writes.filter(key => key === SORT_STORE).length],
+  [1, 1]);
+check("S5 atomik blok: tercih ve sıra uygulandı",
+  [JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).theme,
+    app.window.localStorage.getItem(SORT_STORE), app.document.documentElement.dataset.theme],
+  ["dark", "prescriptionDate", "dark"]);
+const s5AtomicSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+check("S5 atomik blok: kilit/biyometri cihazda kalır, kopyadan gelmez",
+  [s5AtomicSettings.lockPin, s5AtomicSettings.bioId, s5AtomicSettings.lockEnabled],
+  ["e135dcd0c630d21a", "AQIDBA", false]);
+app.close();
+
+// 15) Tercih yazımı kota hatası: hiçbir bölüm kısmen değişmez.
+app = s5AtomicDevice();
+await tick();
+const s5BeforePrefFail = s5FullState(app);
+const s5ProtoB = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemB = s5ProtoB.setItem;
+s5ProtoB.setItem = function (key, value) {
+  if (key === SETTINGS_STORE) throw new Error("kota dolu");
+  return s5SetItemB.call(this, key, value);
+};
+await s5ClickOldest(app);
+s5ProtoB.setItem = s5SetItemB;
+check("S5 tercih hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforePrefFail);
+check("S5 tercih hatası: kullanıcı bilgilendirilir", /geri yüklenemedi: kota dolu/.test(app.statusText()), true);
+check("S5 tercih hatası: ekran eski veriyi gösterir",
+  [app.saved().map(m => m.name), /Atomik Kopya/.test(app.listText())],
+  [["Cihaz İlacı"], false]);
+app.close();
+
+// 16) Liste sırası yazımı kota hatası: dört veri anahtarı da geri alınır.
+app = s5AtomicDevice();
+await tick();
+const s5BeforeSortFail = s5FullState(app);
+const s5ProtoC = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemC = s5ProtoC.setItem;
+s5ProtoC.setItem = function (key, value) {
+  if (key === SORT_STORE) throw new Error("kota dolu");
+  return s5SetItemC.call(this, key, value);
+};
+await s5ClickOldest(app);
+s5ProtoC.setItem = s5SetItemC;
+check("S5 sıra hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforeSortFail);
+check("S5 sıra hatası: kullanıcı bilgilendirilir", /geri yüklenemedi: kota dolu/.test(app.statusText()), true);
+app.close();
+
+// 17) Dosyadan geri yüklemede tercih hatası: aynı atomiklik garantisi.
+app = s5Device();
+await tick();
+const s5BeforeFilePrefFail = s5FullState(app);
+const s5ProtoD = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemD = s5ProtoD.setItem;
+s5ProtoD.setItem = function (key, value) {
+  if (key === SETTINGS_STORE) throw new Error("kota dolu");
+  return s5SetItemD.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm2", name: "Yeni Dosya İlacı"})],
+  preferences: {theme: "dark", daysBefore: 5}, view: {sortKey: "prescriptionDate"}});
+s5ProtoD.setItem = s5SetItemD;
+check("S5 dosya+tercih hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforeFilePrefFail);
+check("S5 dosya+tercih hatası: kullanıcı bilgilendirilir", /depolama hatası/.test(app.statusText()), true);
+app.close();
+
+// 18) Dosyadan başarılı geri yüklemede de tercih/sıra aynı blokta yazılır.
+app = s5Device();
+await tick();
+const s5FileWrites = [];
+const s5ProtoE = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemE = s5ProtoE.setItem;
+s5ProtoE.setItem = function (key, value) { s5FileWrites.push(key); return s5SetItemE.call(this, key, value); };
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm3", name: "Dosya İlacı"})],
+  preferences: {theme: "light", daysBefore: 3}, view: {sortKey: "actualEnd"}});
+s5ProtoE.setItem = s5SetItemE;
+check("S5 dosya atomik blok: tercih ve sıra veri anahtarlarıyla birlikte",
+  s5FileWrites.filter(key => s5Keys.includes(key)), s5Keys);
+check("S5 dosya atomik blok: tercih ve sıra anahtarı bir kez yazılır",
+  [s5FileWrites.filter(key => key === SETTINGS_STORE).length, s5FileWrites.filter(key => key === SORT_STORE).length],
+  [1, 1]);
+check("S5 dosya atomik blok: tercih ve sıra uygulandı",
+  [JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).theme,
+    app.window.localStorage.getItem(SORT_STORE)], ["light", "actualEnd"]);
 app.close();
 
 const failed = results.filter(ok => !ok).length;

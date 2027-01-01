@@ -106,6 +106,30 @@ check("kopya depodaki hâlin aynasıdır (S5)",
     /const storedMedicines = snapshotStoredList\(STORE\);/.test(appJs),
     /\(storedMedicines \|\| medicines\)\.map/.test(appJs),
     /\(storedReminders \|\| reminders\)\.map/.test(appJs)], [true, true, true, true]);
+// S5 inceleme: tercihler ve liste sırası atomik yazma kümesinin İÇİNDE olmalı; ikinci
+// (atomik olmayan) bir yazma turu kalmamalı.
+const fnBody = (startMarker, endMarker) => {
+  const start = appJs.indexOf(startMarker);
+  const end = appJs.indexOf(endMarker, start);
+  return start < 0 || end < 0 ? "" : appJs.slice(start, end);
+};
+const restoreSnapshotBody = fnBody("function restoreSnapshot(", "const esc=");
+const restoreBackupFileBody = fnBody("async function restoreBackupFile(", "const SNAPSHOT_STORE");
+check("tercih ve liste sırası atomik kümede yazılır (S5 inceleme)",
+  [/if \(nextSettings\) payload\.set\(SETTINGS_STORE, JSON\.stringify\(nextSettings\)\);/.test(appJs),
+    /if \(nextSortKey !== null\) payload\.set\(SORT_STORE, nextSortKey\);/.test(appJs),
+    /if \(extras\.preferences\) payload\.set\(SETTINGS_STORE, JSON\.stringify\(\{\.\.\.settings, \.\.\.extras\.preferences\}\)\);/.test(appJs),
+    /if \(extras\.view && extras\.view\.sortKey !== null\) payload\.set\(SORT_STORE, extras\.view\.sortKey\);/.test(appJs),
+    restoreSnapshotBody.length > 0 && !/persistSettings\(/.test(restoreSnapshotBody)
+      && !/writeStoredChoice\(SORT_STORE/.test(restoreSnapshotBody),
+    restoreBackupFileBody.length > 0 && !/persistSettings\(/.test(restoreBackupFileBody)
+      && !/writeStoredChoice\(SORT_STORE/.test(restoreBackupFileBody)],
+  [true, true, true, true, true, true]);
+check("kilit/biyometri kopyadan geri yüklenmez (S5 inceleme)",
+  [/nextSettings = normalizeSettings\(\{\.\.\.settings, \.\.\.safe, lockPin: settings\.lockPin,/.test(appJs),
+    /lockEnabled: settings\.lockEnabled, lockMinutes: settings\.lockMinutes, bioId: settings\.bioId\}\);/.test(appJs),
+    /const \{lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, \.\.\.safe\} = snapshot\.preferences;/.test(appJs)],
+  [true, true, true]);
 check("eski (şema 1) kopyalar okunabilir",
   [/function snapshotSchemaOf\(snapshot\)/.test(appJs),
     /return snapshot\.schema === SNAPSHOT_SCHEMA_VERSION \? 2 : 1;/.test(appJs)], [true, true]);
