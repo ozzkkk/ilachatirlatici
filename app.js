@@ -604,6 +604,34 @@ function rebaseRestoredStock(records, reminderSource) {
     };
   });
 }
+// Issue #131 (§8): geri yükleme sonrası bellek ve ekran tazeleme.
+// Doz geçmişi (doseLog) ve doz notları (doseNotes) bellekte kopya tutmaz: her okumada
+// depodan alınırlar (readReminderLog / readDoseNotes). Bu yüzden atomik yazma bittiğinde
+// kendiliğinden günceldirler. Hatırlatıcılar ise `reminders` dizisinde tutulur; geri
+// yükleme REMINDER_STORE'u değiştirdiği için bu dizi depodan yeniden okunmalıdır — aksi
+// hâlde uygulama yeniden açılana kadar "bugünkü doz" ve hatırlatıcı ekranı eski listeyi
+// gösteriyordu. Sıra önemlidir: önce bellek (reminders), sonra çizim, en son bildirim /
+// alarm eşitlemesi — böylece bildirimler de taze listeye göre planlanır.
+function refreshAfterRestore() {
+  reminders = readReminders();
+  // Çizim hatası geri yüklemeyi geri almaz: veri depoya yazıldı, ekran bir sonraki
+  // çizimde/yeniden açılışta tazelenir. Aksi hâlde kullanıcı "geri yüklenemedi" sanırdı.
+  try {
+    // Yedekte bulunmayan bir hatırlatıcının alarm penceresi açık kaldıysa kapatılır;
+    // aksi hâlde kullanıcı artık var olmayan bir dozu onaylayabiliyordu.
+    if (alarmCurrent && !reminders.some(item => item.id === alarmCurrent.reminder.id)) closeAlarm();
+    render();
+    renderHistory();
+    renderReminderList();
+    renderReminderBanner();
+    checkMedicineAlerts();
+    // force=true: açılışta yapılan senkronizasyon 30 saniyelik aralığı doldurduğu için
+    // zorlanmazsa yeni hatırlatıcılar planlanmazdı.
+    syncNativeNotifications(true);
+  } catch (error) {
+    console.warn("Geri yükleme sonrası ekran tazelenemedi:", error);
+  }
+}
 async function restoreBackupFile(file) {
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
@@ -661,9 +689,7 @@ async function restoreBackupFile(file) {
     currentPage = 1;
     showingArchive = false;
     renderSettingsDialog();
-    render();
-    checkMedicineAlerts();
-    syncNativeNotifications(true);
+    refreshAfterRestore();
     
     $("status").textContent = restored.length + " ilaç kaydı" + (extrasParts.length ? " ve " + extrasParts.join(", ") : "")
       + " yedekten geri yüklendi.";

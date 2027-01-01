@@ -291,6 +291,113 @@ app.document.querySelector("#historyToday .dose-skipped").click();
 check("S1 işaret sonrası stok şişmez (Atladım iadesi)", app.saved()[0].stock, 8);
 app.close();
 
+// ---------------------------------------------------------------------------
+// Issue #131 (§8): geri yükleme sonrası bellek ve ekranlar ANINDA tazelenir.
+// Yedekleme "reminders" dizisini depoya yazıyordu ama bellekteki kopyayı
+// yenilemiyordu; bu yüzden uygulama yeniden açılana kadar "bugünkü doz" listesi ve
+// hatırlatıcı ekranı eski veriyi gösteriyordu. (Doz geçmişi/notları bellekte kopya
+// tutmadığı için depodan her okumada günceldir.)
+// ---------------------------------------------------------------------------
+const DOSE_NOTE_STORE = "ilac-takip-dose-notes-v1";
+const R8 = {id: "r8", kind: "medicine", medicineId: "m8", repeat: "daily", time: "08:00",
+  startDate: "2026-12-20", endDate: "", enabled: true, createdAt: Date.UTC(2026, 11, 17)};
+const m8 = () => medicine({id: "m8", name: "Taze İlaç", stock: 20, dailyUse: 2, stockUpdatedAt: "2026-12-23"});
+const todayDoseKey = "r8|2026-12-24T08:00";
+// Tam ekran alarm köprüsü taklidi: geri yükleme sonrası planlanan alarm kimlikleri.
+const alarmSyncs = [];
+const nativeStub = win => {
+  win.Capacitor = {isNativePlatform: () => true, Plugins: {FullScreenAlarm: {
+    cancelAll: async () => {},
+    schedule: async payload => {
+      alarmSyncs.push(payload.alarms.map(alarm => alarm.id));
+      return {count: payload.alarms.length, exact: true};
+    }
+  }}};
+};
+
+// 1) Yedekten gelen hatırlatıcı anında görünür (hatırlatıcı ekranı + bugünün dozları).
+app = createApp({when: [2026, 12, 24, 12, 0], records: [], stub: nativeStub});
+await tick();
+check("T67 açılışta hatırlatıcı yok", app.document.getElementById("reminderCount").textContent, "");
+check("T67 açılışta bugünkü doz yok", app.document.querySelectorAll("#historyToday .history-dose-card").length, 0);
+alarmSyncs.length = 0;
+await restoreInto(app, {...baseV2, reminders: [R8], medicines: [m8()]});
+check("T67 geri yükleme sonrası hatırlatıcı sayısı", app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
+check("T67 geri yükleme sonrası hatırlatıcı satırı", app.document.querySelectorAll("#reminderList .reminder-row").length, 1);
+check("T67 hatırlatıcı satırında ilaç adı", /Taze İlaç/.test(app.document.getElementById("reminderList").textContent), true);
+check("T67 geri yükleme sonrası bugünkü doz listesi", app.document.querySelectorAll("#historyToday .history-dose-card").length, 1);
+const restoredBanner = app.document.getElementById("reminderBanner");
+check("T67 'kullanılmadı' uyarısı anında çizilir",
+  [restoredBanner.classList.contains("hidden"), /Taze İlaç/.test(restoredBanner.textContent)], [false, true]);
+check("T67 bildirim/alarm senkronu zorunlu çalıştı",
+  alarmSyncs.some(ids => ids.some(id => String(id).startsWith("r8|"))), true);
+// Aynı liste ikinci kez yedeklenip geri yüklenirse ekran yinelenen satır üretmez.
+await restoreInto(app, {...baseV2, reminders: [R8], medicines: [m8()]});
+check("T67 ikinci geri yükleme satırları çoğaltmaz",
+  [app.document.querySelectorAll("#reminderList .reminder-row").length,
+   app.document.querySelectorAll("#historyToday .history-dose-card").length], [1, 1]);
+
+// 2) Yedekten gelen doz geçmişi ve doz notu anında yansır.
+await restoreInto(app, {...baseV2, reminders: [R8], medicines: [m8()],
+  doseLog: {[todayDoseKey]: {state: "taken", due: "2026-12-24T05:00:00.000Z",
+    at: Date.UTC(2026, 11, 24, 9, 0), name: "Taze İlaç", medicineId: "m8"}},
+  doseNotes: {[todayDoseKey]: {reason: "unuttum", note: "Kahvaltıyı kaçırdım", at: "2026-12-24T09:00"}}});
+check("T67 doz geçmişi anında yansır", app.document.querySelector("#historyToday .dose-taken").textContent, "Alındı");
+check("T67 doz notu anında yansır",
+  app.document.querySelector("#historyToday .history-dose-note").textContent, "Unuttum · Kahvaltıyı kaçırdım");
+check("T67 'kullanılmadı' uyarısı alınan dozda gizlenir",
+  app.document.getElementById("reminderBanner").classList.contains("hidden"), true);
+
+// 3) Başarısız geri yükleme: atomik geri alma korunur, ekran ve bellek tutarlı kalır.
+const beforeFailure = {
+  list: app.listText(),
+  reminderCount: app.document.getElementById("reminderCount").textContent,
+  doseCards: app.document.querySelectorAll("#historyToday .history-dose-card").length,
+  store: app.window.localStorage.getItem(STORE),
+  reminders: app.window.localStorage.getItem(REMINDER_STORE),
+  log: app.window.localStorage.getItem(LOG_STORE),
+  notes: app.window.localStorage.getItem(DOSE_NOTE_STORE)
+};
+const storageProto = Object.getPrototypeOf(app.window.localStorage);
+const realSetItem = storageProto.setItem;
+// Doz notu yazımı patlar: ilk üç yazma başarılı olur, sonra hepsi geri alınmalı.
+storageProto.setItem = function (key, value) {
+  if (key === DOSE_NOTE_STORE) throw new Error("kota dolu");
+  return realSetItem.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, reminders: [{...R8, id: "rX"}],
+  medicines: [medicine({id: "mx", name: "Bozuk Yedek"})],
+  doseNotes: {["rX|2026-12-24T08:00"]: {note: "x", at: "2026-12-24T09:00"}}});
+storageProto.setItem = realSetItem;
+check("T67 hata: durum metni depolama hatasını bildirir", /depolama hatası/.test(app.statusText()), true);
+check("T67 hata: liste değişmedi", app.listText(), beforeFailure.list);
+check("T67 hata: ilaç deposu geri alındı", app.window.localStorage.getItem(STORE), beforeFailure.store);
+check("T67 hata: hatırlatıcı deposu geri alındı", app.window.localStorage.getItem(REMINDER_STORE), beforeFailure.reminders);
+check("T67 hata: doz geçmişi geri alındı", app.window.localStorage.getItem(LOG_STORE), beforeFailure.log);
+check("T67 hata: doz notları geri alındı", app.window.localStorage.getItem(DOSE_NOTE_STORE), beforeFailure.notes);
+check("T67 hata: hatırlatıcı ekranı korunur",
+  app.document.getElementById("reminderCount").textContent, beforeFailure.reminderCount);
+check("T67 hata: bugünkü dozlar korunur",
+  app.document.querySelectorAll("#historyToday .history-dose-card").length, beforeFailure.doseCards);
+check("T67 hata: bugünkü doz durumu korunur",
+  app.document.querySelector("#historyToday .dose-taken").textContent, "Alındı");
+check("T67 hata: yedek girdisi temizlenir", app.document.getElementById("backupFileInput").value, "");
+
+// 4) Hatadan sonra yeni yedek yine yüklenebilir (atomik mekanizma bozulmadı).
+await restoreInto(app, {...baseV2, reminders: [R8], medicines: [m8()]});
+check("T67 hata sonrası yeni yedek yüklenir", app.saved()[0].name, "Taze İlaç");
+check("T67 hata sonrası hatırlatıcı tazelenir",
+  app.document.getElementById("reminderCount").textContent, "1 hatırlatıcı");
+
+// 5) Yedekte hatırlatıcı yoksa cihazdaki hatırlatıcılar silinmez (v1 uyumu).
+await restoreInto(app, {format: "ilac-takip-backup", version: 1, app: "İlaç Takip",
+  medicines: [m8()]});
+check("T67 hatırlatıcısız yedek: cihazdaki hatırlatıcı korunur",
+  app.document.querySelectorAll("#reminderList .reminder-row").length, 1);
+check("T67 hatırlatıcısız yedek: bugünkü doz listesi korunur",
+  app.document.querySelectorAll("#historyToday .history-dose-card").length, 1);
+app.close();
+
 const failed = results.filter(ok => !ok).length;
 console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
 process.exit(failed ? 1 : 0);
