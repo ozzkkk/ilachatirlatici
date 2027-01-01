@@ -1186,7 +1186,7 @@ function restoreSnapshot(snapshot) {
   } catch (error) {
     const rollbackFailures = restorePreviousValues(previous);
     if (rollbackFailures.length) {
-      const safetyCopyAvailable = schema === 2 && readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
+      const safetyCopyAvailable = Boolean(restoreSafetyCopyAt) && readSnapshots().some(item => item.kind === SNAPSHOT_RESTORE_KIND
         && item.schema === SNAPSHOT_SCHEMA_VERSION && item.at === restoreSafetyCopyAt);
       reconcileRestoreMemoryFromStorage();
       $("status").textContent = restoreRollbackFailureMessage(error, rollbackFailures, safetyCopyAvailable);
