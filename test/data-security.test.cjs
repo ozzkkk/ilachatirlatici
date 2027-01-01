@@ -90,6 +90,22 @@ check("geri yükleme öncesi kopya listede ayırt edilir",
   [/SNAPSHOT_KIND_LABELS = \{restore: "Geri yükleme öncesi otomatik kopya"\}/.test(appJs),
     /snapshot\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
     /Geri yükleme öncesi otomatik kopya oluşturulamadı/.test(appJs)], [true, true, true]);
+check("geçmişten geri yükleme de önce tam kopya alır (S5)",
+  [/if \(schema === 2\) \{\s*\n\s*if \(!pushRestoreSnapshot\(\)\)/.test(appJs),
+    appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot(")) > 0,
+    appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot("))
+      < appJs.indexOf("const payload = new Map([[STORE", appJs.indexOf("function restoreSnapshot("))],
+  [true, true, true]);
+check("bozuk şema 2 kopyası yazmadan reddedilir (S5)",
+  [/function snapshotSectionsOk\(snapshot\)/.test(appJs),
+    /if \(schema === 2 && !snapshotSectionsOk\(snapshot\)\)/.test(appJs),
+    appJs.indexOf("!snapshotSectionsOk(snapshot)") < appJs.indexOf("const payload = new Map([[STORE")],
+  [true, true, true]);
+check("kopya depodaki hâlin aynasıdır (S5)",
+  [/function snapshotStoredList\(storeKey\)/.test(appJs),
+    /const storedMedicines = snapshotStoredList\(STORE\);/.test(appJs),
+    /\(storedMedicines \|\| medicines\)\.map/.test(appJs),
+    /\(storedReminders \|\| reminders\)\.map/.test(appJs)], [true, true, true, true]);
 check("eski (şema 1) kopyalar okunabilir",
   [/function snapshotSchemaOf\(snapshot\)/.test(appJs),
     /return snapshot\.schema === SNAPSHOT_SCHEMA_VERSION \? 2 : 1;/.test(appJs)], [true, true]);

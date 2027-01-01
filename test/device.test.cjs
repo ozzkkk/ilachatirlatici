@@ -1070,6 +1070,74 @@ check("S5 regresyon: kopya tam veriyi taşır",
   Object.keys(app.snapshots().slice(-1)[0].doseLog).length, 0);
 app.close();
 
+// 11) Geçmiş listesinden şema 2 kopyası geri yüklenirken de TAM kopya alınır: bu yol da
+// dört anahtarı birden değiştirdiği için yalnız ilaçları saklayan kopya yetersizdi.
+const s5FullCopy = {at: new Date(2026, 11, 22, 9, 30).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "old2", name: "Eski Tam Kopya"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SNAPSHOT_STORE]: [s5FullCopy]}});
+await tick();
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5FullRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+s5FullRows[s5FullRows.length - 1].querySelector("button").click();
+await tick(60);
+s5Snaps = app.snapshots();
+const s5Rollback = s5Snaps[s5Snaps.length - 1];
+check("S5 geçmişten geri yüklemede tam kopya alınır",
+  [s5Rollback.kind, s5Rollback.schema, s5Rollback.medicines.map(m => m.name)], ["restore", 2, ["Cihaz İlacı"]]);
+check("S5 tam kopya önceki tüm bölümleri taşır",
+  [s5Rollback.reminders.map(item => item.id), Object.keys(s5Rollback.doseLog), Object.keys(s5Rollback.doseNotes)],
+  [["pr1"], Object.keys(s5Log), Object.keys(s5Notes)]);
+check("S5 geçmişten geri yükleme kopyayı uyguladı",
+  [app.saved().map(m => m.name), s5State(app).reminders, s5State(app).log],
+  [["Eski Tam Kopya"], "[]", "{}"]);
+app.close();
+
+// 12) Bozuk/eksik şema 2 kopyası hiçbir anahtarı değiştirmez ve kullanıcıya bildirilir.
+const s5Broken = {at: new Date(2026, 11, 21, 9, 0).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "b1", name: "Bozuk Kopya"})], reminders: {}, doseLog: {}, doseNotes: {}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SNAPSHOT_STORE]: [s5Broken]}});
+await tick();
+const s5BeforeBroken = s5State(app);
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5BrokenRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+check("S5 bozuk kopya satırı sayı uydurmaz",
+  /0 hatırlatıcı/.test(s5BrokenRows[s5BrokenRows.length - 1].textContent), true);
+s5BrokenRows[s5BrokenRows.length - 1].querySelector("button").click();
+await tick(40);
+check("S5 bozuk kopya veriyi değiştirmez", s5State(app), s5BeforeBroken);
+check("S5 bozuk kopya bildirilir", /bozuk/.test(app.statusText()), true);
+app.close();
+
+// 13) Kopyadan tercihler ve liste sırası da geri gelir (görünüm ayarları).
+const s5PrefCopy = {at: new Date(2026, 11, 23, 8, 15).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "p1", name: "Tercih Kopyası"})], reminders: [], doseLog: {}, doseNotes: {},
+  preferences: {theme: "dark", daysBefore: 5}, view: {sortKey: "actualEnd"}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[SNAPSHOT_STORE]: [s5PrefCopy]}});
+await tick();
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5PrefRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+s5PrefRows[s5PrefRows.length - 1].querySelector("button").click();
+await tick(60);
+const s5RestoredSettings = JSON.parse(app.window.localStorage.getItem("ilac-takip-settings-v1"));
+check("S5 kopyadan tercihler geri yüklendi",
+  [s5RestoredSettings.theme, s5RestoredSettings.daysBefore,
+    app.document.documentElement.dataset.theme], ["dark", 5, "dark"]);
+check("S5 kopyadan liste sırası geri yüklendi",
+  app.window.localStorage.getItem("ilac-takip-sort-v1"), "actualEnd");
+app.close();
+
 const failed = results.filter(ok => !ok).length;
 console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
 process.exit(failed ? 1 : 0);
