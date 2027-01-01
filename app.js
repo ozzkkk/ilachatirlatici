@@ -1297,6 +1297,12 @@ function reminderIsLive(reminder) {
   const medicine = medicines.find(item => item.id === reminder.medicineId);
   return Boolean(medicine) && !medicine.archived;
 }
+// İlaç arşivlenip/silinince hatırlatıcı "canlı"lığı değişir; üst uyarı ve zamanlanmış
+// yerel bildirimler bir sonraki tazelemeyi beklemeden hemen güncellenir (denetim B3).
+function refreshAfterMedicineVisibilityChange() {
+  renderReminderBanner();
+  syncNativeNotifications(true);
+}
 // Ekranın üstündeki "kullanılmadı" uyarısı: son 24 saatte kullanılmayan ilaç dozları.
 function missedMedicineDoses(now = new Date()) {
   const log = readReminderLog();
@@ -2659,6 +2665,7 @@ function archiveSelected() {
   currentPage = 1;
   medicines = medicines.map(m => selectedIds.has(m.id) ? {...m,archived:nextArchived} : m);
   selectedIds.clear(); save();
+  refreshAfterMedicineVisibilityChange();
   $("status").textContent = chosen.length+(nextArchived?" ilaç arşive kaldırıldı.":" ilaç arşivden çıkarıldı.");
 }
 $("bulkArchive").addEventListener("click", archiveSelected);
@@ -4372,10 +4379,12 @@ function removeMedicineWithUndo(id) {
   medicines = medicines.filter(item => item.id !== id);
   selectedIds.delete(id);
   save();
+  refreshAfterMedicineVisibilityChange();
   $("status").textContent = (removed.name || "İlaç") + " silindi. Geri almak için “Geri al”a dokunun.";
   showUndo("“" + (removed.name || "İlaç") + "” silindi.", () => {
     medicines = [...medicines.slice(0, Math.min(index, medicines.length)), removed, ...medicines.slice(Math.min(index, medicines.length))];
     save();
+    refreshAfterMedicineVisibilityChange();
     $("status").textContent = (removed.name || "İlaç") + " geri getirildi.";
   });
   return true;

@@ -213,6 +213,16 @@ app.close();
     storage: { [REMINDER_STORE]: [reminder({ time: "08:00", createdAt: Date.UTC(2026, 11, 17) })] } });
   await tick();
   check("aktif ilacın kaçırılan dozu uyarı üretir", /Kullanılmadı/.test(app.document.getElementById("reminderBanner").textContent), true);
+
+  // Silme sonrası üst uyarı bir sonraki tazelemeyi beklemeden kalkar (denetim B3).
+  const banner = () => app.document.getElementById("reminderBanner").textContent;
+  const before = /Kullanılmadı/.test(banner());
+  const swipe = (type, x) => new app.window.MouseEvent(type, { clientX: x, clientY: 300, bubbles: true });
+  const row = app.document.querySelector(".medicine-row .medicine-title");
+  row.dispatchEvent(swipe("pointerdown", 320));
+  row.dispatchEvent(swipe("pointermove", 220));
+  row.dispatchEvent(swipe("pointerup", 220));
+  check("silme sonrası üst uyarı hemen kalkar", [before, /Kullanılmadı/.test(banner())], [true, false]);
   app.close();
   const failed = results.filter(ok => !ok).length;
   console.log(failed ? "\n" + failed + " kontrol başarısız" : "\nTüm " + results.length + " kontrol geçti");
