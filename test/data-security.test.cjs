@@ -53,6 +53,19 @@ check("geri yükleme atomik: hedef değerler önce hazırlanır",
   [/const payload = new Map\(plan\.filter\(section => section\.payload !== null\)/.test(appJs),
     /const previous = new Map\(\[\.\.\.payload\.keys\(\)\]/.test(appJs),
     /önceki veriler geri alındı/.test(appJs)], [true, true, true]);
+check("geri alma her anahtar için doğrulanır ve başarısız anahtarlar raporlanır (S5)",
+  [/function restorePreviousValues\(previous\)/.test(appJs),
+    /if \(localStorage\.getItem\(storeKey\) !== value\) failed\.push\(storeKey\)/.test(appJs),
+    /const rollbackFailures = restorePreviousValues\(previous\)/g.test(appJs)
+      && (appJs.match(/const rollbackFailures = restorePreviousValues\(previous\)/g) || []).length === 2],
+  [true, true, true]);
+check("rollback başarısızsa güvenlik kopyası doğrulanır ve kurtarma yolu gösterilir (S5)",
+  [/latestRestoreSafetyCopyAt\(\)/.test(appJs),
+    /readSnapshots\(\)\.some\(item => item\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /Otomatik geri dönüş kopyası Yedek Geçmişi'nde korundu/.test(appJs),
+    /Geri yükleme öncesi otomatik kopya/.test(appJs),
+    /reconcileRestoreMemoryFromStorage\(\)/.test(appJs)],
+  [true, true, true, true, true]);
 check("onay metni ile yazma aynı plandan üretilir (S4)",
   [/function buildRestorePlan\(data, extras, restored\)/.test(appJs),
     /const plan = buildRestorePlan\(data, extras, restored\)/.test(appJs),
