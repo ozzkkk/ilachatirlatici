@@ -53,6 +53,19 @@ check("geri yükleme atomik: hedef değerler önce hazırlanır",
   [/const payload = new Map\(plan\.filter\(section => section\.payload !== null\)/.test(appJs),
     /const previous = new Map\(\[\.\.\.payload\.keys\(\)\]/.test(appJs),
     /önceki veriler geri alındı/.test(appJs)], [true, true, true]);
+check("geri alma her anahtar için doğrulanır ve başarısız anahtarlar raporlanır (S5)",
+  [/function restorePreviousValues\(previous\)/.test(appJs),
+    /if \(localStorage\.getItem\(storeKey\) !== value\) failed\.push\(storeKey\)/.test(appJs),
+    /const rollbackFailures = restorePreviousValues\(previous\)/g.test(appJs)
+      && (appJs.match(/const rollbackFailures = restorePreviousValues\(previous\)/g) || []).length === 2],
+  [true, true, true]);
+check("rollback başarısızsa güvenlik kopyası doğrulanır ve kurtarma yolu gösterilir (S5)",
+  [/latestRestoreSafetyCopyAt\(\)/.test(appJs),
+    /readSnapshots\(\)\.some\(item => item\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /Otomatik geri dönüş kopyası Yedek Geçmişi'nde korundu/.test(appJs),
+    /Geri yükleme öncesi otomatik kopya/.test(appJs),
+    /reconcileRestoreMemoryFromStorage\(\)/.test(appJs)],
+  [true, true, true, true, true]);
 check("onay metni ile yazma aynı plandan üretilir (S4)",
   [/function buildRestorePlan\(data, extras, restored\)/.test(appJs),
     /const plan = buildRestorePlan\(data, extras, restored\)/.test(appJs),
@@ -68,7 +81,71 @@ check("başarı mesajı depoda kalan sayıyı bildirir (S2)",
   [/const storedCount = storeKey =>/.test(appJs), /storedParts\.push\(storedCount\(REMINDER_LOG_STORE\)/.test(appJs)],
   [true, true]);
 check("sabitlenen kopya budamadan muaf",
-  [/findIndex\(item => !item\.pinned\)/.test(appJs), /" · sabitlenmiş"/.test(appJs), /"Sabitlemeyi kaldır"/.test(appJs)], [true, true, true]);
+  [/function snapshotPruneIndex\(list\)/.test(appJs),
+    /!item\.pinned && item\.kind !== SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /" · sabitlenmiş"/.test(appJs), /"Sabitlemeyi kaldır"/.test(appJs)], [true, true, true, true]);
+// S5 (#139): geri yükleme öncesi otomatik tam kopya.
+check("geri yükleme öncesi tam kopya şeması",
+  [/const SNAPSHOT_SCHEMA_VERSION = 2;/.test(appJs),
+    /schema: SNAPSHOT_SCHEMA_VERSION/.test(appJs),
+    /kind: SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /reminders: reminders\.map\(item => \(\{\.\.\.item\}\)\)/.test(appJs),
+    /doseLog: readReminderLog\(\),\s*\n\s*doseNotes: readDoseNotes\(\)/.test(appJs),
+    /preferences: backupPreferences\(\),\s*\n\s*view: \{sortKey\}/.test(appJs)],
+  [true, true, true, true, true, true]);
+check("kopya, geri yükleme yazmadan önce alınır ve tekrar içeriğe takılmaz",
+  [appJs.indexOf("if (!pushRestoreSnapshot())") > 0,
+    appJs.indexOf("if (!pushRestoreSnapshot())") < appJs.indexOf("const payload = new Map(plan.filter"),
+    /function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshots\.push\(safetyCopy\)/.test(appJs),
+    !/function pushRestoreSnapshot\(\)[\s\S]{0,900}snapshotSignature/.test(appJs)],
+  [true, true, true, true]);
+check("geri yükleme öncesi kopya listede ayırt edilir",
+  [/SNAPSHOT_KIND_LABELS = \{restore: "Geri yükleme öncesi otomatik kopya"\}/.test(appJs),
+    /snapshot\.kind === SNAPSHOT_RESTORE_KIND/.test(appJs),
+    /Geri yükleme öncesi otomatik kopya oluşturulamadı/.test(appJs)], [true, true, true]);
+check("geçmişten geri yükleme de önce tam kopya alır (S5)",
+  [/function restoreSnapshot\(snapshot\)[\s\S]{0,1800}if \(!pushRestoreSnapshot\(\)\)/.test(appJs),
+    appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot(")) > 0,
+    appJs.indexOf("if (!pushRestoreSnapshot())", appJs.indexOf("function restoreSnapshot("))
+      < appJs.indexOf("const payload = new Map([[STORE", appJs.indexOf("function restoreSnapshot("))],
+  [true, true, true]);
+check("bozuk şema 2 kopyası yazmadan reddedilir (S5)",
+  [/function snapshotSectionsOk\(snapshot\)/.test(appJs),
+    /if \(schema === 2 && !snapshotSectionsOk\(snapshot\)\)/.test(appJs),
+    appJs.indexOf("!snapshotSectionsOk(snapshot)") < appJs.indexOf("const payload = new Map([[STORE")],
+  [true, true, true]);
+check("kopya depodaki hâlin aynasıdır (S5)",
+  [/function snapshotStoredList\(storeKey\)/.test(appJs),
+    /const storedMedicines = snapshotStoredList\(STORE\);/.test(appJs),
+    /\(storedMedicines \|\| medicines\)\.map/.test(appJs),
+    /\(storedReminders \|\| reminders\)\.map/.test(appJs)], [true, true, true, true]);
+// S5 inceleme: tercihler ve liste sırası atomik yazma kümesinin İÇİNDE olmalı; ikinci
+// (atomik olmayan) bir yazma turu kalmamalı.
+const fnBody = (startMarker, endMarker) => {
+  const start = appJs.indexOf(startMarker);
+  const end = appJs.indexOf(endMarker, start);
+  return start < 0 || end < 0 ? "" : appJs.slice(start, end);
+};
+const restoreSnapshotBody = fnBody("function restoreSnapshot(", "const esc=");
+const restoreBackupFileBody = fnBody("async function restoreBackupFile(", "const SNAPSHOT_STORE");
+check("tercih ve liste sırası atomik kümede yazılır (S5 inceleme)",
+  [/if \(nextSettings\) payload\.set\(SETTINGS_STORE, JSON\.stringify\(nextSettings\)\);/.test(appJs),
+    /if \(nextSortKey !== null\) payload\.set\(SORT_STORE, nextSortKey\);/.test(appJs),
+    /if \(extras\.preferences\) payload\.set\(SETTINGS_STORE, JSON\.stringify\(\{\.\.\.settings, \.\.\.extras\.preferences\}\)\);/.test(appJs),
+    /if \(extras\.view && extras\.view\.sortKey !== null\) payload\.set\(SORT_STORE, extras\.view\.sortKey\);/.test(appJs),
+    restoreSnapshotBody.length > 0 && !/persistSettings\(/.test(restoreSnapshotBody)
+      && !/writeStoredChoice\(SORT_STORE/.test(restoreSnapshotBody),
+    restoreBackupFileBody.length > 0 && !/persistSettings\(/.test(restoreBackupFileBody)
+      && !/writeStoredChoice\(SORT_STORE/.test(restoreBackupFileBody)],
+  [true, true, true, true, true, true]);
+check("kilit/biyometri kopyadan geri yüklenmez (S5 inceleme)",
+  [/nextSettings = normalizeSettings\(\{\.\.\.settings, \.\.\.safe, lockPin: settings\.lockPin,/.test(appJs),
+    /lockEnabled: settings\.lockEnabled, lockMinutes: settings\.lockMinutes, bioId: settings\.bioId\}\);/.test(appJs),
+    /const \{lockPin, bioId, lockEnabled, lockMinutes, lockFails, lockUntil, \.\.\.safe\} = snapshot\.preferences;/.test(appJs)],
+  [true, true, true]);
+check("eski (şema 1) kopyalar okunabilir",
+  [/function snapshotSchemaOf\(snapshot\)/.test(appJs),
+    /return snapshot\.schema === SNAPSHOT_SCHEMA_VERSION \? 2 : 1;/.test(appJs)], [true, true]);
 check("son yedek bilgisi saklanır ve gösterilir",
   [/LAST_BACKUP_STORE = "ilac-takip-last-backup-v1"/.test(appJs), /recordBackupInfo\(payload, blob\.size\)/.test(appJs),
     /"Son yedek: "/.test(appJs), /yedek biçimi: /.test(appJs)], [true, true, true, true]);

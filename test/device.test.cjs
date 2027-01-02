@@ -93,6 +93,7 @@ const REMINDER_STORE = "ilac-takip-reminders-v1";
 const LOG_STORE = "ilac-takip-reminder-log-v1";
 const NOTE_STORE = "ilac-takip-dose-notes-v1";
 const SETTINGS_STORE = "ilac-takip-settings-v1";
+const SORT_STORE = "ilac-takip-sort-v1";
 const reminder = {
   id: "r1", kind: "medicine", medicineId: "m1", title: "", repeat: "daily", time: "08:00",
   weekday: 1, dayOfMonth: 1, startDate: "2026-12-18", endDate: "", enabled: true, createdAt: 0
@@ -360,9 +361,13 @@ const beforeFailure = {
 };
 const storageProto = Object.getPrototypeOf(app.window.localStorage);
 const realSetItem = storageProto.setItem;
-// Doz notu yazımı patlar: ilk üç yazma başarılı olur, sonra hepsi geri alınmalı.
+// Doz notu hedef yazımı bir kez patlar; rollback yazımı başarılı olmalıdır.
+let t67WriteFailed = false;
 storageProto.setItem = function (key, value) {
-  if (key === DOSE_NOTE_STORE) throw new Error("kota dolu");
+  if (key === DOSE_NOTE_STORE && !t67WriteFailed && value !== beforeFailure.notes) {
+    t67WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return realSetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, reminders: [{...R8, id: "rX"}],
@@ -499,8 +504,12 @@ check("S2 10 MB sınırı: veri değişmedi",
 // 7) Depolama kotası hatası: doz geçmişi yazımı patlarsa önceki veriler aynen korunur.
 const restoreProto = Object.getPrototypeOf(app.window.localStorage);
 const restoreSetItem = restoreProto.setItem;
+let s2WriteFailed = false;
 restoreProto.setItem = function (key, value) {
-  if (key === LOG_STORE) throw new Error("kota dolu");
+  if (key === LOG_STORE && !s2WriteFailed && value !== beforeLimit.log) {
+    s2WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return restoreSetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [m8()], reminders: [R8], doseLog: doseLogOf(600)});
@@ -680,8 +689,12 @@ check("S3 yarım yükleme yok", [snap(app).store, snap(app).list], [before.store
 // 8) Depolama hatası: alan doğrulaması geçse bile atomik geri alma çalışır.
 const s3Proto = Object.getPrototypeOf(app.window.localStorage);
 const s3SetItem = s3Proto.setItem;
+let s3WriteFailed = false;
 s3Proto.setItem = function (key, value) {
-  if (key === STORE) throw new Error("kota dolu");
+  if (key === SETTINGS_STORE && !s3WriteFailed) {
+    s3WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return s3SetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "a1", name: "Yeni İlaç"})]});
@@ -838,8 +851,12 @@ s4Before = {store: s4Store(app, STORE), reminders: s4Store(app, REMINDER_STORE),
   log: s4Store(app, LOG_STORE), notes: s4Store(app, DOSE_NOTE_STORE)};
 const s4Proto = Object.getPrototypeOf(app.window.localStorage);
 const s4SetItem = s4Proto.setItem;
+let s4WriteFailed = false;
 s4Proto.setItem = function (key, value) {
-  if (key === REMINDER_STORE) throw new Error("kota dolu");
+  if (key === REMINDER_STORE && !s4WriteFailed && value !== s4Before.reminders) {
+    s4WriteFailed = true;
+    throw new Error("kota dolu");
+  }
   return s4SetItem.call(this, key, value);
 };
 await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
@@ -867,6 +884,538 @@ check("S4 regresyon: S3 eşleşen kayıtlar için uyarı yok",
   /eşleşen bir hatırlatıcıya ait değil/.test(s4Prompts[0]), false);
 check("S4 regresyon: önizleme sayısı gerçek yazmayla aynı",
   /• Doz geçmişi: yedekte 600 kayıt — cihazdaki 0 kayıt değiştirilecek/.test(s4Prompts[0]), true);
+app.close();
+
+// ---------------------------------------------------------------------------
+// Faz 4 / #129 S5 — Issue #139: dosyadan geri yüklemeden önce otomatik tam kopya.
+// Önceki davranış: dosya geri yüklemesi hiç kopya almıyordu; yanlış yedek seçen
+// kullanıcı o anki verisini kurtaramıyordu.
+// ---------------------------------------------------------------------------
+const s5Reminder = {id: "pr1", kind: "medicine", medicineId: "pm1", repeat: "daily", time: "08:00",
+  startDate: "2026-12-01", endDate: "", enabled: true, createdAt: Date.UTC(2026, 11, 1)};
+const s5Log = {"pr1|2026-12-20T08:00": {state: "taken"}, "pr1|2026-12-21T08:00": {state: "skipped"}};
+const s5Notes = {"pr1|2026-12-20T08:00": {note: "cihaz notu", reason: "unuttum", at: ""}};
+const s5Device = () => createApp({when: [2026, 12, 24, 12, 0],
+  records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes}});
+const s5State = target => ({
+  store: target.window.localStorage.getItem(STORE),
+  reminders: target.window.localStorage.getItem(REMINDER_STORE),
+  log: target.window.localStorage.getItem(LOG_STORE),
+  notes: target.window.localStorage.getItem(DOSE_NOTE_STORE),
+  snapshots: target.window.localStorage.getItem(SNAPSHOT_STORE)
+});
+
+// 1) Kabul edilen geri yüklemeden ÖNCE tam kopya alınır ve eski verinin aynısıdır.
+app = s5Device();
+await tick();
+const s5Seeded = app.snapshots().length;
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+let s5Snaps = app.snapshots();
+const s5Guard = s5Snaps[s5Snaps.length - 1];
+check("S5 kopya eklendi", s5Snaps.length, s5Seeded + 1);
+check("S5 kopya şeması ve türü", [s5Guard.schema, s5Guard.kind], [2, "restore"]);
+check("S5 kopya önceki ilaçları taşır", s5Guard.medicines.map(m => m.name), ["Cihaz İlacı"]);
+check("S5 kopya tüm bölümleri taşır", [
+  s5Guard.reminders.map(item => item.id),
+  Object.keys(s5Guard.doseLog),
+  Object.keys(s5Guard.doseNotes),
+  typeof s5Guard.preferences,
+  s5Guard.view && Object.prototype.hasOwnProperty.call(s5Guard.view, "sortKey")
+], [["pr1"], Object.keys(s5Log), Object.keys(s5Notes), "object", true]);
+check("S5 kopya kilitle ilgili alanları taşımaz",
+  Object.prototype.hasOwnProperty.call(s5Guard.preferences, "lockPin"), false);
+check("S5 restore gerçekten uygulandı (boş bölümler silindi)",
+  [s5State(app).reminders, s5State(app).log, s5State(app).notes], ["[]", "{}", "{}"]);
+
+// 2) Geçmiş listesinde ayırt edilir: etiket + tarih/saat.
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5Rows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+check("S5 liste etiketi görünür",
+  s5Rows.some(row => /Geri yükleme öncesi otomatik kopya/.test(row.textContent)), true);
+check("S5 satırında tarih/saat ve bölüm sayıları",
+  /(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})/.test(s5Rows[0].textContent)
+  && /1 ilaç, 1 hatırlatıcı, 2 doz kaydı, 1 not/.test(s5Rows[0].textContent), true);
+app.close();
+
+// 3) Kullanıcı onayı iptal ederse kopya oluşmaz, hiçbir veri değişmez.
+app = s5Device();
+await tick();
+let s5Before = s5State(app);
+app.window.confirm = () => false;
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+check("S5 iptalde kopya oluşmaz ve veri değişmez", s5State(app), s5Before);
+app.close();
+
+// 4) Kopya yazılamazsa geri yükleme başlamaz; tüm veri aynı kalır ve kullanıcı bilgilendirilir.
+app = s5Device();
+await tick();
+s5Before = s5State(app);
+const s5Proto = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItem = s5Proto.setItem;
+s5Proto.setItem = function (key, value) {
+  if (key === SNAPSHOT_STORE) throw new Error("kota dolu");
+  return s5SetItem.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+s5Proto.setItem = s5SetItem;
+check("S5 kopya hatası: açık hata", /Geri yükleme öncesi otomatik kopya oluşturulamadı[\s\S]*hiçbir veri değiştirilmedi/.test(app.statusText()), true);
+check("S5 kopya hatası: hiçbir veri değişmedi", s5State(app), s5Before);
+check("S5 kopya hatası: yedek girdisi temizlendi", app.document.getElementById("backupFileInput").value, "");
+// Hata sonrası normal yükleme yine çalışır.
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})]});
+check("S5 kopya hatası sonrası yükleme çalışır", app.saved().map(m => m.name), ["Yeni İlaç"]);
+app.close();
+
+// 5) Kopya başarılı, restore yazımı başarısız: atomik geri alma çalışır, kopya korunur.
+app = s5Device();
+await tick();
+s5Before = s5State(app);
+const s5Seeded2 = app.snapshots().length;
+const s5Proto2 = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItem2 = s5Proto2.setItem;
+let s5WriteFailed2 = false;
+s5Proto2.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5WriteFailed2 && value !== s5Before.reminders) {
+    s5WriteFailed2 = true;
+    throw new Error("kota dolu");
+  }
+  return s5SetItem2.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+s5Proto2.setItem = s5SetItem2;
+check("S5 restore hatası: atomik geri alma",
+  [s5State(app).store, s5State(app).reminders, s5State(app).log, s5State(app).notes],
+  [s5Before.store, s5Before.reminders, s5Before.log, s5Before.notes]);
+check("S5 restore hatası: kullanıcıya bildirilir", /depolama hatası/.test(app.statusText()), true);
+s5Snaps = app.snapshots();
+check("S5 restore hatası: kopya korunur", [s5Snaps.length, s5Snaps[s5Snaps.length - 1].medicines.map(m => m.name)],
+  [s5Seeded2 + 1, ["Cihaz İlacı"]]);
+app.close();
+
+// 5b) Dosyadan geri yükleme: ilk yazma başarılı, sonraki yazma başarısız;
+ // geri alma da başarısızsa kopya ve kurtarma yolu açıkça bildirilir.
+app = s5Device();
+await tick();
+const s5BeforeRollbackFailure = s5State(app);
+const s5ProtoRollback = Object.getPrototypeOf(app.window.localStorage);
+const s5SetRollback = s5ProtoRollback.setItem;
+let s5TargetWriteFailed = false;
+let s5RollbackWriteFailed = false;
+s5ProtoRollback.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5TargetWriteFailed && value !== s5BeforeRollbackFailure.reminders) {
+    s5TargetWriteFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  if (key === STORE && s5TargetWriteFailed && !s5RollbackWriteFailed && value === s5BeforeRollbackFailure.store) {
+    s5RollbackWriteFailed = true;
+    throw new Error("geri alma hatası");
+  }
+  return s5SetRollback.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+s5ProtoRollback.setItem = s5SetRollback;
+check("S5 dosya rollback hatası: iki hata da tetiklendi",
+  [s5TargetWriteFailed, s5RollbackWriteFailed], [true, true]);
+check("S5 dosya rollback hatası: yanlış geri alındı mesajı yok",
+  /önceki veriler geri alındı/.test(app.statusText()), false);
+check("S5 dosya rollback hatası: ayrı açık uyarı ve kurtarma yolu",
+  [/geri alınamadı/.test(app.statusText()), /Yedek Geçmişi/.test(app.statusText()),
+    /Geri yükleme öncesi otomatik kopya/.test(app.statusText()), /Geri yükle/.test(app.statusText())],
+  [true, true, true, true]);
+check("S5 dosya rollback hatası: güvenlik kopyası depoda",
+  app.snapshots().some(item => item.kind === "restore" && item.schema === 2), true);
+check("S5 dosya rollback hatası: bellek depodaki kısmi duruma eşitlendi",
+  app.saved().map(item => item.name), ["Yeni İlaç"]);
+app.close();
+
+// 5c) Geçmişten geri yükleme: ilk yazma başarılı, sonraki yazma başarısız;
+ // rollback başarılıysa eski depolama durumu korunur.
+app = s5Device();
+await tick();
+const s5HistorySuccessTarget = {
+  at: new Date(2026, 11, 19, 10, 0).toISOString(), schema: 2, kind: "manual",
+  medicines: [medicine({id: "history-success", name: "Başarılı Rollback Hedefi"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {sortKey: "actualEnd"}
+};
+app.window.localStorage.setItem(SNAPSHOT_STORE,
+  JSON.stringify([...app.snapshots(), s5HistorySuccessTarget]));
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5HistorySuccessRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+const s5HistorySuccessRow = s5HistorySuccessRows[0];
+const s5HistorySuccessBefore = s5State(app);
+const s5HistorySuccessProto = Object.getPrototypeOf(app.window.localStorage);
+const s5HistorySuccessSet = s5HistorySuccessProto.setItem;
+let s5HistorySuccessFailed = false;
+s5HistorySuccessProto.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5HistorySuccessFailed && value !== s5HistorySuccessBefore.reminders) {
+    s5HistorySuccessFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  return s5HistorySuccessSet.call(this, key, value);
+};
+s5HistorySuccessRow.querySelector("button").click();
+await tick(60);
+s5HistorySuccessProto.setItem = s5HistorySuccessSet;
+check("S5 geçmiş rollback başarılı: ilk yazma sonrası sonraki yazma hata verdi", s5HistorySuccessFailed, true);
+check("S5 geçmiş rollback başarılı: önceki depolama aynen korundu", {
+  store: s5State(app).store, reminders: s5State(app).reminders,
+  log: s5State(app).log, notes: s5State(app).notes
+}, {
+  store: s5HistorySuccessBefore.store, reminders: s5HistorySuccessBefore.reminders,
+  log: s5HistorySuccessBefore.log, notes: s5HistorySuccessBefore.notes
+});
+check("S5 geçmiş rollback başarılı: eski hata davranışı korundu",
+  /Yedek geri yüklenemedi:/.test(app.statusText()), true);
+app.close();
+
+// 5c) Geçmişten geri yükleme: aynı iki aşamalı hata ve güvenlik kopyası kontrolü.
+app = s5Device();
+await tick();
+const s5HistoryTarget = {
+  at: new Date(2026, 11, 19, 10, 0).toISOString(), schema: 2, kind: "manual",
+  medicines: [medicine({id: "history-new", name: "Geçmiş Hedef"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {sortKey: "actualEnd"}
+};
+app.window.localStorage.setItem(SNAPSHOT_STORE,
+  JSON.stringify([...app.snapshots(), s5HistoryTarget]));
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5HistoryRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+const s5HistoryRow = s5HistoryRows[0];
+if (!s5HistoryRow) throw new Error("S5 geçmiş hedef kopyası bulunamadı");
+const s5HistoryBefore = s5State(app);
+const s5HistoryProto = Object.getPrototypeOf(app.window.localStorage);
+const s5HistorySet = s5HistoryProto.setItem;
+let s5HistoryTargetFailed = false;
+let s5HistoryRollbackFailed = false;
+s5HistoryProto.setItem = function (key, value) {
+  if (key === REMINDER_STORE && !s5HistoryTargetFailed && value !== s5HistoryBefore.reminders) {
+    s5HistoryTargetFailed = true;
+    throw new Error("hedef yazma hatası");
+  }
+  if (key === STORE && s5HistoryTargetFailed && !s5HistoryRollbackFailed && value === s5HistoryBefore.store) {
+    s5HistoryRollbackFailed = true;
+    throw new Error("geri alma hatası");
+  }
+  return s5HistorySet.call(this, key, value);
+};
+s5HistoryRow.querySelector("button").click();
+await tick(60);
+s5HistoryProto.setItem = s5HistorySet;
+check("S5 geçmiş rollback hatası: iki hata da tetiklendi",
+  [s5HistoryTargetFailed, s5HistoryRollbackFailed], [true, true]);
+check("S5 geçmiş rollback hatası: yanlış geri alındı mesajı yok",
+  /önceki veriler geri alındı/.test(app.statusText()), false);
+check("S5 geçmiş rollback hatası: ayrı açık uyarı ve kurtarma yolu",
+  [/geri alınamadı/.test(app.statusText()), /Yedek Geçmişi/.test(app.statusText()),
+    /Geri yükleme öncesi otomatik kopya/.test(app.statusText()), /Geri yükle/.test(app.statusText())],
+  [true, true, true, true]);
+check("S5 geçmiş rollback hatası: güvenlik kopyası depoda",
+  app.snapshots().some(item => item.kind === "restore" && item.schema === 2), true);
+check("S5 geçmiş rollback hatası: bellek depodaki kısmi duruma eşitlendi",
+  app.saved().map(item => item.name), ["Geçmiş Hedef"]);
+app.close();
+
+// 6) Geri yükleme öncesi kopya, gerçekten önceki hâle döndürür (tam kapsam).
+app = s5Device();
+await tick();
+s5Before = s5State(app);
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})],
+  reminders: [], doseLog: {}, doseNotes: {}});
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+app.document.querySelector("#snapshotList .snapshot-row button").click();
+await tick(60);
+check("S5 kopyadan geri dönüş: ilaçlar", app.saved().map(m => m.name), ["Cihaz İlacı"]);
+check("S5 kopyadan geri dönüş: hatırlatıcı/geçmiş/not",
+  [JSON.parse(s5State(app).reminders).map(item => [item.id, item.time, item.medicineId]),
+    s5State(app).log, s5State(app).notes],
+  [[["pr1", "08:00", "pm1"]], s5Before.log, s5Before.notes]);
+app.close();
+
+// 7) Eski (şema 1) kopyalar okunur ve yalnız ilaçları geri yükler.
+const legacySnapshots = [{at: new Date(2026, 11, 20, 10, 0).toISOString(),
+  medicines: [medicine({id: "lm1", name: "Eski Kopya İlacı"})]}];
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine()],
+  storage: {[SNAPSHOT_STORE]: legacySnapshots, [REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log}});
+await tick();
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5LegacyRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+const s5LegacyRow = s5LegacyRows[s5LegacyRows.length - 1];
+check("S5 eski kopya listede bölüm sayısı yazmaz",
+  /1 ilaç/.test(s5LegacyRow.textContent) && !/hatırlatıcı/.test(s5LegacyRow.textContent), true);
+s5LegacyRow.querySelector("button").click();
+await tick(60);
+check("S5 eski kopya yalnız ilaçları geri yükler",
+  [app.saved().map(m => m.name), s5State(app).log], [["Eski Kopya İlacı"], JSON.stringify(s5Log)]);
+app.close();
+
+// 8) Budama: geri yükleme kopyası sessizce silinmez, sabitlenmiş kopyalar korunur.
+const s5SeededList = Array.from({length: 12}, (_, index) => ({
+  at: new Date(2026, 11, index + 1, 10, 0).toISOString(),
+  medicines: [medicine({id: "k" + index, name: "Kopya " + (index + 1)})],
+  pinned: index === 11
+}));
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine()],
+  storage: {[SNAPSHOT_STORE]: s5SeededList, [REMINDER_STORE]: [s5Reminder]}});
+await tick();
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm1", name: "Yeni İlaç"})]});
+s5Snaps = app.snapshots();
+check("S5 budama: liste sınırı korunur", s5Snaps.length <= 10, true);
+check("S5 budama: geri yükleme kopyası duruyor",
+  s5Snaps.some(item => item.kind === "restore" && item.schema === 2), true);
+check("S5 budama: sabitlenmiş kopya korunur",
+  s5Snaps.some(item => item.pinned && item.medicines[0].name === "Kopya 12"), true);
+check("S5 budama: en eski otomatik kopya düştü",
+  s5Snaps.some(item => item.medicines[0].name === "Kopya 1"), false);
+app.close();
+
+// 9) Aynı içerik tekrar tekrar yüklenirse her seferinde kopya alınır (tekrar atlaması yok).
+app = s5Device();
+await tick();
+const s5Seeded3 = app.snapshots().length;
+const samePayload = {...baseV2, medicines: [medicine({id: "nm1", name: "Aynı İlaç"})]};
+await restoreInto(app, samePayload);
+await restoreInto(app, samePayload);
+s5Snaps = app.snapshots();
+check("S5 tekrar yüklemede kopya atlanmaz",
+  [s5Snaps.length, s5Snaps.slice(-2).every(item => item.kind === "restore")],
+  [s5Seeded3 + 2, true]);
+check("S5 ikinci kopya da önceki durumu taşır",
+  s5Snaps[s5Snaps.length - 1].medicines.map(m => m.name), ["Aynı İlaç"]);
+app.close();
+
+// 10) S1–S4 regresyonları bu akışta da geçerli.
+app = createApp({when: [2026, 12, 24, 12, 0], records: []});
+await tick();
+const s5Prompts = [];
+app.window.confirm = message => { s5Prompts.push(message); return true; };
+await restoreInto(app, {...baseV2, reminders: [R8],
+  medicines: [medicine({id: "m8", name: "Taze İlaç", stock: 40, dailyUse: 2,
+    stockUpdatedAt: "2026-09-01", stockDoses: {"2026-09-01": 2}})],
+  doseLog: doseLogOf(600)});
+check("S5 regresyon: S4 önizlemesi gösterilir",
+  /Yedekten geri yükleme önizlemesi:/.test(s5Prompts[0]), true);
+check("S5 regresyon: S1 stok işareti taşındı",
+  [app.saved()[0].stock, app.saved()[0].stockUpdatedAt], [40, "2026-12-25"]);
+check("S5 regresyon: S2 kırpma yok", logKeysOf(app), 600);
+check("S5 regresyon: S3 eşleşmeyen uyarısı yok",
+  /eşleşen bir hatırlatıcıya ait değil/.test(app.statusText()), false);
+check("S5 regresyon: kopya tam veriyi taşır",
+  Object.keys(app.snapshots().slice(-1)[0].doseLog).length, 0);
+app.close();
+
+// 11) Geçmiş listesinden şema 2 kopyası geri yüklenirken de TAM kopya alınır: bu yol da
+// dört anahtarı birden değiştirdiği için yalnız ilaçları saklayan kopya yetersizdi.
+const s5FullCopy = {at: new Date(2026, 11, 22, 9, 30).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "old2", name: "Eski Tam Kopya"})],
+  reminders: [], doseLog: {}, doseNotes: {}, preferences: {}, view: {}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SNAPSHOT_STORE]: [s5FullCopy]}});
+await tick();
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5FullRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+s5FullRows[s5FullRows.length - 1].querySelector("button").click();
+await tick(60);
+s5Snaps = app.snapshots();
+const s5Rollback = s5Snaps[s5Snaps.length - 1];
+check("S5 geçmişten geri yüklemede tam kopya alınır",
+  [s5Rollback.kind, s5Rollback.schema, s5Rollback.medicines.map(m => m.name)], ["restore", 2, ["Cihaz İlacı"]]);
+check("S5 tam kopya önceki tüm bölümleri taşır",
+  [s5Rollback.reminders.map(item => item.id), Object.keys(s5Rollback.doseLog), Object.keys(s5Rollback.doseNotes)],
+  [["pr1"], Object.keys(s5Log), Object.keys(s5Notes)]);
+check("S5 geçmişten geri yükleme kopyayı uyguladı",
+  [app.saved().map(m => m.name), s5State(app).reminders, s5State(app).log],
+  [["Eski Tam Kopya"], "[]", "{}"]);
+app.close();
+
+// 12) Bozuk/eksik şema 2 kopyası hiçbir anahtarı değiştirmez ve kullanıcıya bildirilir.
+const s5Broken = {at: new Date(2026, 11, 21, 9, 0).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "b1", name: "Bozuk Kopya"})], reminders: {}, doseLog: {}, doseNotes: {}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SNAPSHOT_STORE]: [s5Broken]}});
+await tick();
+const s5BeforeBroken = s5State(app);
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5BrokenRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+check("S5 bozuk kopya satırı sayı uydurmaz",
+  /0 hatırlatıcı/.test(s5BrokenRows[s5BrokenRows.length - 1].textContent), true);
+s5BrokenRows[s5BrokenRows.length - 1].querySelector("button").click();
+await tick(40);
+check("S5 bozuk kopya veriyi değiştirmez", s5State(app), s5BeforeBroken);
+check("S5 bozuk kopya bildirilir", /bozuk/.test(app.statusText()), true);
+app.close();
+
+// 13) Kopyadan tercihler ve liste sırası da geri gelir (görünüm ayarları).
+const s5PrefCopy = {at: new Date(2026, 11, 23, 8, 15).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "p1", name: "Tercih Kopyası"})], reminders: [], doseLog: {}, doseNotes: {},
+  preferences: {theme: "dark", daysBefore: 5}, view: {sortKey: "actualEnd"}};
+app = createApp({when: [2026, 12, 24, 12, 0], records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[SNAPSHOT_STORE]: [s5PrefCopy]}});
+await tick();
+app.document.getElementById("openMenu").click();
+app.document.getElementById("openSnapshots").click();
+await tick(40);
+const s5PrefRows = [...app.document.querySelectorAll("#snapshotList .snapshot-row")];
+s5PrefRows[s5PrefRows.length - 1].querySelector("button").click();
+await tick(60);
+const s5RestoredSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+check("S5 kopyadan tercihler geri yüklendi",
+  [s5RestoredSettings.theme, s5RestoredSettings.daysBefore,
+    app.document.documentElement.dataset.theme], ["dark", 5, "dark"]);
+check("S5 kopyadan liste sırası geri yüklendi",
+  app.window.localStorage.getItem(SORT_STORE), "actualEnd");
+app.close();
+
+// --- S5 inceleme: tercih/sıra yazımı da atomik kümenin içinde mi? -----------
+// Geçmiş listesinden geri yüklemede altı anahtar (4 veri + tercihler + liste sırası) TEK
+// atomik blokta yazılmalı; ikinci bir yazma turu olmamalı.
+const s5Keys = [STORE, REMINDER_STORE, LOG_STORE, NOTE_STORE, SETTINGS_STORE, SORT_STORE];
+const s5FullState = target => ({
+  store: target.window.localStorage.getItem(STORE),
+  reminders: target.window.localStorage.getItem(REMINDER_STORE),
+  log: target.window.localStorage.getItem(LOG_STORE),
+  notes: target.window.localStorage.getItem(NOTE_STORE),
+  settings: target.window.localStorage.getItem(SETTINGS_STORE),
+  sort: target.window.localStorage.getItem(SORT_STORE)
+});
+// Kopya, cihaza bağlı güvenlik alanlarını da taşımaya çalışır: bunlar cihazda kalmalı.
+const s5AtomicCopy = {at: new Date(2026, 11, 23, 9, 45).toISOString(), schema: 2, kind: "restore",
+  medicines: [medicine({id: "a1", name: "Atomik Kopya"})], reminders: [], doseLog: {}, doseNotes: {},
+  preferences: {theme: "dark", daysBefore: 5, lockPin: "kopyadan-gelen", bioId: "kopya-bio",
+    lockEnabled: true}, view: {sortKey: "prescriptionDate"}};
+const s5AtomicDevice = () => createApp({when: [2026, 12, 24, 12, 0],
+  records: [medicine({id: "pm1", name: "Cihaz İlacı"})],
+  storage: {[REMINDER_STORE]: [s5Reminder], [LOG_STORE]: s5Log, [DOSE_NOTE_STORE]: s5Notes,
+    [SETTINGS_STORE]: {theme: "light", lockPin: "e135dcd0c630d21a", bioId: "AQIDBA"},
+    [SNAPSHOT_STORE]: [s5AtomicCopy]}});
+const s5ClickOldest = async target => {
+  target.document.getElementById("openMenu").click();
+  target.document.getElementById("openSnapshots").click();
+  await tick(40);
+  const rows = [...target.document.querySelectorAll("#snapshotList .snapshot-row")];
+  rows[rows.length - 1].querySelector("button").click();
+  await tick(60);
+};
+
+// 14) Başarılı geri yükleme: altı anahtar tek blokta, her anahtar bir kez.
+app = s5AtomicDevice();
+await tick();
+const s5Writes = [];
+const s5ProtoA = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemA = s5ProtoA.setItem;
+s5ProtoA.setItem = function (key, value) { s5Writes.push(key); return s5SetItemA.call(this, key, value); };
+await s5ClickOldest(app);
+s5ProtoA.setItem = s5SetItemA;
+check("S5 atomik blok: altı anahtar sırayla ve bitişik",
+  s5Writes.filter(key => s5Keys.includes(key)), s5Keys);
+check("S5 atomik blok: tercih ve sıra anahtarı bir kez yazılır",
+  [s5Writes.filter(key => key === SETTINGS_STORE).length, s5Writes.filter(key => key === SORT_STORE).length],
+  [1, 1]);
+check("S5 atomik blok: tercih ve sıra uygulandı",
+  [JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).theme,
+    app.window.localStorage.getItem(SORT_STORE), app.document.documentElement.dataset.theme],
+  ["dark", "prescriptionDate", "dark"]);
+const s5AtomicSettings = JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE));
+check("S5 atomik blok: kilit/biyometri cihazda kalır, kopyadan gelmez",
+  [s5AtomicSettings.lockPin, s5AtomicSettings.bioId, s5AtomicSettings.lockEnabled],
+  ["e135dcd0c630d21a", "AQIDBA", false]);
+app.close();
+
+// 15) Tercih yazımı kota hatası: hiçbir bölüm kısmen değişmez.
+app = s5AtomicDevice();
+await tick();
+const s5BeforePrefFail = s5FullState(app);
+const s5ProtoB = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemB = s5ProtoB.setItem;
+let s5PrefWriteFailed = false;
+s5ProtoB.setItem = function (key, value) {
+  if (key === SETTINGS_STORE && !s5PrefWriteFailed && value !== s5BeforePrefFail.settings) {
+    s5PrefWriteFailed = true;
+    throw new Error("kota dolu");
+  }
+  return s5SetItemB.call(this, key, value);
+};
+await s5ClickOldest(app);
+s5ProtoB.setItem = s5SetItemB;
+check("S5 tercih hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforePrefFail);
+check("S5 tercih hatası: kullanıcı bilgilendirilir", /geri yüklenemedi: kota dolu/.test(app.statusText()), true);
+check("S5 tercih hatası: ekran eski veriyi gösterir",
+  [app.saved().map(m => m.name), /Atomik Kopya/.test(app.listText())],
+  [["Cihaz İlacı"], false]);
+app.close();
+
+// 16) Liste sırası yazımı kota hatası: dört veri anahtarı da geri alınır.
+app = s5AtomicDevice();
+await tick();
+const s5BeforeSortFail = s5FullState(app);
+const s5ProtoC = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemC = s5ProtoC.setItem;
+s5ProtoC.setItem = function (key, value) {
+  if (key === SORT_STORE) throw new Error("kota dolu");
+  return s5SetItemC.call(this, key, value);
+};
+await s5ClickOldest(app);
+s5ProtoC.setItem = s5SetItemC;
+check("S5 sıra hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforeSortFail);
+check("S5 sıra hatası: kullanıcı bilgilendirilir", /geri yüklenemedi: kota dolu/.test(app.statusText()), true);
+app.close();
+
+// 17) Dosyadan geri yüklemede tercih hatası: aynı atomiklik garantisi.
+app = s5Device();
+await tick();
+const s5BeforeFilePrefFail = s5FullState(app);
+const s5ProtoD = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemD = s5ProtoD.setItem;
+s5ProtoD.setItem = function (key, value) {
+  if (key === SETTINGS_STORE) throw new Error("kota dolu");
+  return s5SetItemD.call(this, key, value);
+};
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm2", name: "Yeni Dosya İlacı"})],
+  preferences: {theme: "dark", daysBefore: 5}, view: {sortKey: "prescriptionDate"}});
+s5ProtoD.setItem = s5SetItemD;
+check("S5 dosya+tercih hatası: hiçbir bölüm değişmez", s5FullState(app), s5BeforeFilePrefFail);
+check("S5 dosya+tercih hatası: kullanıcı bilgilendirilir", /depolama hatası/.test(app.statusText()), true);
+app.close();
+
+// 18) Dosyadan başarılı geri yüklemede de tercih/sıra aynı blokta yazılır.
+app = s5Device();
+await tick();
+const s5FileWrites = [];
+const s5ProtoE = Object.getPrototypeOf(app.window.localStorage);
+const s5SetItemE = s5ProtoE.setItem;
+s5ProtoE.setItem = function (key, value) { s5FileWrites.push(key); return s5SetItemE.call(this, key, value); };
+await restoreInto(app, {...baseV2, medicines: [medicine({id: "nm3", name: "Dosya İlacı"})],
+  preferences: {theme: "light", daysBefore: 3}, view: {sortKey: "actualEnd"}});
+s5ProtoE.setItem = s5SetItemE;
+check("S5 dosya atomik blok: tercih ve sıra veri anahtarlarıyla birlikte",
+  s5FileWrites.filter(key => s5Keys.includes(key)), s5Keys);
+check("S5 dosya atomik blok: tercih ve sıra anahtarı bir kez yazılır",
+  [s5FileWrites.filter(key => key === SETTINGS_STORE).length, s5FileWrites.filter(key => key === SORT_STORE).length],
+  [1, 1]);
+check("S5 dosya atomik blok: tercih ve sıra uygulandı",
+  [JSON.parse(app.window.localStorage.getItem(SETTINGS_STORE)).theme,
+    app.window.localStorage.getItem(SORT_STORE)], ["light", "actualEnd"]);
 app.close();
 
 const failed = results.filter(ok => !ok).length;
